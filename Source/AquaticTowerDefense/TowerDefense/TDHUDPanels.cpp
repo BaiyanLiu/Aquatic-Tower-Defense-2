@@ -478,7 +478,7 @@ void ATDHUD::DrawTowerPanel(ATDGameMode* GameMode, ATDPlayerController* PC, ATDT
 		if (Tower->IsSupportTower())
 		{
 			StatRows.Add(ColorizeEffects(Tower->GetSpecialText(), FLinearColor::White));
-			StatRows.Add(ColorizeEffects(Stats.AuraXpTrickle > 0.0f ? FString::Printf(TEXT("Towers in the aura gain +%.1f XP per second"), Stats.AuraXpTrickle) : FString(TEXT("Strongest aura of each kind applies")), InfoText));
+			StatRows.Add(ColorizeEffects(Stats.AuraXpTrickle > 0.0f ? FString::Printf(TEXT("Aura gives +%.1f XP/s"), Stats.AuraXpTrickle) : FString(TEXT("Strongest aura of each kind applies")), InfoText));
 		}
 		else
 		{
@@ -502,10 +502,10 @@ void ATDHUD::DrawTowerPanel(ATDGameMode* GameMode, ATDPlayerController* PC, ATDT
 			};
 			TArray<TPair<FString, FLinearColor>> Effects;
 			if (Stats.PoisonPerTick > 0.0f && Type != ETDTowerType::Lionfish) Effects.Add({ FString::Printf(TEXT("poison %.1f"), Stats.PoisonPerTick), StatDot });
-			if (Stats.OnHitSlow > 0.0f) Effects.Add({ FString::Printf(TEXT("slow %d%%"), FMath::RoundToInt(Stats.OnHitSlow * 100)), StatControl });
+			if (Stats.OnHitSlow > 0.0f) Effects.Add({ FString::Printf(TEXT("slow %d%%"), FMath::RoundToInt(Stats.OnHitSlow * 100)), StatSlow });
 			if (Stats.ExtraSplash > 0.0f) Effects.Add({ FString::Printf(TEXT("splash %.2f tiles"), Stats.ExtraSplash), StatArea });
 			if (Stats.ExtraChain > 0) Effects.Add({ FString::Printf(TEXT("chain +%d targets"), Stats.ExtraChain), StatArea });
-			if (Stats.StunChance > 0.0f) Effects.Add({ FString::Printf(TEXT("stun %d%%"), FMath::RoundToInt(Stats.StunChance * 100)), StatControl });
+			if (Stats.StunChance > 0.0f) Effects.Add({ FString::Printf(TEXT("stun %d%%"), FMath::RoundToInt(Stats.StunChance * 100)), StatStun });
 			StatRows.Add(Listed(TEXT("On hit: "), Effects, TEXT("No extra on-hit effects")));
 
 			TArray<TPair<FString, FLinearColor>> Auras;
@@ -573,7 +573,7 @@ void ATDHUD::DrawTowerPanel(ATDGameMode* GameMode, ATDPlayerController* PC, ATDT
 		const float Fraction = Tower->IsMaxLevel() ? 1.0f : FMath::Clamp(Tower->GetXp() / FMath::Max(1, Tower->GetXpToNext()), 0.0f, 1.0f);
 		const FString XpText = Tower->IsMaxLevel() ? FString(TEXT("MAX LEVEL"))
 			: FString::Printf(TEXT("XP %d / %d"), FMath::FloorToInt(Tower->GetXp()), Tower->GetXpToNext());
-		Meter(FBox2D(FVector2D(X + Pad, CY), FVector2D(X + Pad + InnerW, CY + BarH)), Fraction, Tower->IsMaxLevel() ? WithAlpha(PearlColor * 0.6f, 0.95f) : SRGB(24, 150, 172, 0.95f), XpText);
+		Meter(FBox2D(FVector2D(X + Pad, CY), FVector2D(X + Pad + InnerW, CY + BarH)), Fraction, Tower->IsMaxLevel() ? WithAlpha(PearlColor * 0.6f, 0.95f) : SRGB(2, 126, 185, 0.95f), XpText);
 		CY += BarH + 8.0f * S;
 
 		// tabs; unspent skill points show on the Skills tab

@@ -202,7 +202,8 @@ namespace TD
 	const TCHAR* RarityName(ETDRarity Rarity);
 	const TCHAR* SlotName(ETDItemSlot Slot);
 	int32 SalvageValue(ETDRarity Rarity);
-	FString AffixText(const FTDAffix& Affix);
+	/** Tooltip line for one stat. Pass the tower it is shown for (if any) so chain and splash say what they do on that tower. */
+	FString AffixText(const FTDAffix& Affix, ETDTowerType Tower = ETDTowerType::Count);
 	bool AffixApplies(ETDAffix Affix, ETDTowerType Tower);
 
 	/**
@@ -212,7 +213,7 @@ namespace TD
 	void CompareItems(const FTDItem& New, const FTDItem& Old, ETDTowerType Tower, TArray<FTDAffix>& OutChanges);
 
 	/** Affix text for a change: gains read like AffixText, losses as "-12% damage" */
-	FString AffixDeltaText(const FTDAffix& Change);
+	FString AffixDeltaText(const FTDAffix& Change, ETDTowerType Tower = ETDTowerType::Count);
 
 	// ---- item types ----
 

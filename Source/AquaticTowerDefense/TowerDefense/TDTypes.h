@@ -224,14 +224,17 @@ namespace TD
 	constexpr float WaveHealthCubic = 0.0001f;
 
 	/** Towers (levels, items, skills) outgrow the polynomial curve, so health also compounds per wave:
-	 *  x WavePressureMid per wave after wave WavePressureMidFrom, and x WavePressureLate more per wave after
-	 *  WavePressureLateFrom, held at the final wave's value in endless mode. The Abyssal Kraken leaves it out, and
-	 *  flyers leave out the late part: they skip the maze, so the board has far less to spare against them.
-	 *  (1.008 / 1.038 from 38: wave 30 x1.2, wave 50 x2.15, wave 80 x8.4, wave 100 x21) */
+	 *  x WavePressureMid per wave after wave WavePressureMidFrom, x WavePressureLate more per wave after
+	 *  WavePressureLateFrom and x WavePressureFinal more per wave after WavePressureFinalFrom, held at the final wave's
+	 *  value in endless mode. The Abyssal Kraken leaves it out, and flyers leave out the late part (both late stages):
+	 *  they skip the maze, so the board has far less to spare against them.
+	 *  (1.008 / 1.038 from 38 / 1.008 from 50: wave 30 x1.2, wave 50 x2.15, wave 80 x10.6, wave 100 x31) */
 	constexpr float WavePressureMid = 1.008f;
 	constexpr int32 WavePressureMidFrom = 10;
 	constexpr float WavePressureLate = 1.038f;
 	constexpr int32 WavePressureLateFrom = 38;
+	constexpr float WavePressureFinal = 1.008f;
+	constexpr int32 WavePressureFinalFrom = 50;
 	float WavePressure(int32 Wave);
 	float WavePressureLatePart(int32 Wave);
 

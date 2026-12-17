@@ -28,7 +28,7 @@ void ATDHUD::DrawGameOver(ATDGameMode* GameMode)
 	const float W = Canvas->ClipX;
 	const float H = Canvas->ClipY;
 
-	Panel(FBox2D(FVector2D(0, 0), FVector2D(W, H)), FLinearColor(0.0f, 0.01f, 0.02f, 0.8f));
+	Panel(FBox2D(FVector2D(0, 0), FVector2D(W, H)), FLinearColor(0.0f, 0.009f, 0.023f, 0.8f));
 	DrawSeaBackdrop(0.8f);
 
 	// title, subtitle, run summary, three buttons; shrinks to fit short screens
@@ -247,7 +247,7 @@ void ATDHUD::DrawMenu(ATDGameMode* GameMode)
 		return;
 	}
 
-	Panel(FBox2D(FVector2D(0, 0), FVector2D(W, H)), FLinearColor(0.0f, 0.01f, 0.02f, Menu == ETDMenu::Main ? 0.6f : 0.78f));
+	Panel(FBox2D(FVector2D(0, 0), FVector2D(W, H)), FLinearColor(0.0f, 0.009f, 0.023f, Menu == ETDMenu::Main ? 0.6f : 0.78f));
 	DrawSeaBackdrop(Menu == ETDMenu::Main ? 1.0f : 0.75f);
 
 	// height of each menu before scaling: title block, rows and bottom margin
@@ -314,7 +314,7 @@ void ATDHUD::DrawMenu(ATDGameMode* GameMode)
 				const float TA = A - Tail * 0.12f;
 				const FVector2D P = LC + FVector2D(FMath::Cos(TA), FMath::Sin(TA)) * (Outer.GetSize().X * 0.5f - 0.5f * S);
 				const float Size = (6.0f - Tail * 1.3f) * S;
-				Blob(P, FVector2D(Size, Size), 0.0f, FLinearColor(0.8f, 1.0f, 1.0f, 0.55f - Tail * 0.12f), true);
+				Blob(P, FVector2D(Size, Size), 0.0f, FLinearColor(0.772f, 0.94f, 1.0f, 0.55f - Tail * 0.12f), true);
 			}
 			Icon(TDIcons::Misc(ETDMiscIcon::Logo), LogoRect);
 			struct FSpot { float DX; float DY; float R; };
@@ -332,7 +332,7 @@ void ATDHUD::DrawMenu(ATDGameMode* GameMode)
 		const float TitleW = MeasureText(Title, 38.0f).X;
 		Blob(FVector2D(CX, Y + 16.0f * S), FVector2D(TitleW + 70.0f * S, 64.0f * S), 0.0f, WithAlpha(AccentColor, 0.05f + 0.03f * Breath), true);
 		Text(Title, CX, Y + 16.0f * S, AccentColor, 38.0f, true, true);
-		Text(Title, CX, Y + 16.0f * S - FMath::Max(1.0f, FMath::RoundToFloat(S)), FLinearColor(0.85f, 1.0f, 1.0f, 0.1f + 0.1f * Breath), 38.0f, true, true);
+		Text(Title, CX, Y + 16.0f * S - FMath::Max(1.0f, FMath::RoundToFloat(S)), FLinearColor(0.829f, 0.955f, 1.0f, 0.1f + 0.1f * Breath), 38.0f, true, true);
 		{
 			const float Half = FMath::Min(TitleW * 0.36f, 170.0f * S);
 			const float WY = Y + 41.0f * S;

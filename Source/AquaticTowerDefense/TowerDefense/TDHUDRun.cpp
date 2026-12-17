@@ -234,7 +234,7 @@ void ATDHUD::DrawMapThumbnail(int32 Map, const FBox2D& Rect, float Alpha)
 	}
 	for (const FIntPoint& Rock : TD::MapRocks(Map))
 	{
-		Fill(CellRect(Rock, Cell * 0.12f), FLinearColor(0.42f, 0.46f, 0.5f, Alpha));
+		Fill(CellRect(Rock, Cell * 0.12f), FLinearColor(0.48f, 0.533f, 0.588f, Alpha));
 	}
 	Fill(CellRect(TD::MapSpawn(Map), -Cell * 0.15f), WithAlpha(LifeColor, Alpha));
 	Fill(CellRect(TD::MapGoal(Map), -Cell * 0.15f), WithAlpha(KelpColor, Alpha));
@@ -244,7 +244,7 @@ void ATDHUD::DrawSetupMenu(ATDGameMode* GameMode)
 {
 	const float W = Canvas->ClipX;
 	const float H = Canvas->ClipY;
-	Panel(FBox2D(FVector2D(0, 0), FVector2D(W, H)), FLinearColor(0.0f, 0.01f, 0.02f, 0.78f));
+	Panel(FBox2D(FVector2D(0, 0), FVector2D(W, H)), FLinearColor(0.0f, 0.009f, 0.023f, 0.78f));
 	DrawSeaBackdrop(0.75f);
 
 	const float BaseW = 1000.0f;
@@ -486,7 +486,7 @@ void ATDHUD::DrawBoonMenu(ATDGameMode* GameMode)
 {
 	const float W = Canvas->ClipX;
 	const float H = Canvas->ClipY;
-	Panel(FBox2D(FVector2D(0, 0), FVector2D(W, H)), FLinearColor(0.0f, 0.01f, 0.02f, 0.7f));
+	Panel(FBox2D(FVector2D(0, 0), FVector2D(W, H)), FLinearColor(0.0f, 0.009f, 0.023f, 0.7f));
 	DrawSeaBackdrop(0.6f);
 
 	const TArray<int32>& Offer = GameMode->GetBoonOffer();
@@ -618,14 +618,14 @@ void ATDHUD::Padlock(const FBox2D& Rect, const FLinearColor& Color)
 	const FBox2D Shackle(FVector2D(C.X - ShackleW * 0.5f, Rect.Min.Y), FVector2D(C.X + ShackleW * 0.5f, Body.Min.Y + H * 0.2f));
 	RoundFrame(Shackle, Color, ShackleW * 0.5f, FMath::Max(1.5f, W * 0.1f));
 	RoundFill(Body, Color, W * 0.1f);
-	RoundFill(FBox2D(FVector2D(C.X - W * 0.05f, Body.Min.Y + BodyH * 0.3f), FVector2D(C.X + W * 0.05f, Body.Min.Y + BodyH * 0.7f)), FLinearColor(0.02f, 0.06f, 0.08f, 0.9f), W * 0.04f);
+	RoundFill(FBox2D(FVector2D(C.X - W * 0.05f, Body.Min.Y + BodyH * 0.3f), FVector2D(C.X + W * 0.05f, Body.Min.Y + BodyH * 0.7f)), FLinearColor(0.017f, 0.055f, 0.093f, 0.9f), W * 0.04f);
 }
 
 void ATDHUD::DrawMasteryMenu(ATDGameMode* GameMode)
 {
 	const float W = Canvas->ClipX;
 	const float H = Canvas->ClipY;
-	Panel(FBox2D(FVector2D(0, 0), FVector2D(W, H)), FLinearColor(0.0f, 0.01f, 0.02f, 0.78f));
+	Panel(FBox2D(FVector2D(0, 0), FVector2D(W, H)), FLinearColor(0.0f, 0.009f, 0.023f, 0.78f));
 	DrawSeaBackdrop(0.75f);
 
 	// the attack towers: aura towers and walls make no kills
@@ -756,7 +756,7 @@ void ATDHUD::DrawSlotMenu(ATDGameMode* GameMode)
 {
 	const float W = Canvas->ClipX;
 	const float H = Canvas->ClipY;
-	Panel(FBox2D(FVector2D(0, 0), FVector2D(W, H)), FLinearColor(0.0f, 0.01f, 0.02f, 0.78f));
+	Panel(FBox2D(FVector2D(0, 0), FVector2D(W, H)), FLinearColor(0.0f, 0.009f, 0.023f, 0.78f));
 	DrawSeaBackdrop(0.75f);
 
 	const float CardH = 372.0f;	// map outline, five facts and the Load / Delete row
@@ -853,7 +853,7 @@ void ATDHUD::DrawConfirm(ATDGameMode* GameMode)
 	const float W = Canvas->ClipX;
 	const float H = Canvas->ClipY;
 	const float S = UIScale;
-	Panel(FBox2D(FVector2D(0, 0), FVector2D(W, H)), FLinearColor(0.0f, 0.01f, 0.02f, 0.55f));
+	Panel(FBox2D(FVector2D(0, 0), FVector2D(W, H)), FLinearColor(0.0f, 0.009f, 0.023f, 0.55f));
 
 	const bool bDelete = GameMode->GetPendingConfirm() == ETDConfirm::DeleteSlot;
 	const FString Title = bDelete ? TEXT("Delete this run?") : TEXT("Replace this run?");

@@ -70,7 +70,7 @@ namespace
 		case EDecor::Rocks:
 		{
 			// two to four half-buried stones, a moss cap on the biggest and a few pebbles
-			const FLinearColor Stone = Variant == 1 ? FLinearColor(0.18f, 0.19f, 0.21f) : FLinearColor(0.15f, 0.18f, 0.2f);
+			const FLinearColor Stone = Variant == 1 ? FLinearColor(0.205f, 0.222f, 0.246f) : FLinearColor(0.167f, 0.203f, 0.234f);
 			const FLinearColor Stone2(0.22f, 0.22f, 0.24f);
 			const int32 Count = 2 + Variant;
 			for (int32 i = 0; i < Count; ++i)
@@ -334,7 +334,7 @@ void ATDGrid::BeginPlay()
 
 	TD::MakeStartingCells(Cells);
 
-	RouteMarkers = MakeRouteMarkers(TD::SharedColorMaterial(FLinearColor(0.55f, 0.95f, 1.0f)));
+	RouteMarkers = MakeRouteMarkers(TD::SharedColorMaterial(FLinearColor(0.496f, 0.828f, 1.0f)));
 	PreviewMarkers = MakeRouteMarkers(TD::SharedColorMaterial(FLinearColor(1.0f, 0.78f, 0.15f)));
 
 	BuildBoardVisuals();
@@ -403,7 +403,7 @@ void ATDGrid::BuildMapVisuals()
 		const float BoardH = TD::Cols * TD::TileSize;	// world Y extent
 
 		// open seafloor around the board
-		TD::AddShape(this, Root, ETDShape::Cube, FVector(0, 0, -95), FVector(9000, 9000, 20), Tinted(FLinearColor(0.035f, 0.11f, 0.12f)));
+		TD::AddShape(this, Root, ETDShape::Cube, FVector(0, 0, -95), FVector(9000, 9000, 20), Tinted(FLinearColor(0.031f, 0.098f, 0.14f)));
 
 		// the detailed look paints the board: sand tiles with ripples, pebbles and shell bits, a layered stone slab and a mottled
 		// patch of seafloor, each one vertex-coloured mesh (made once per map and tier, on all cores; the startup prewarm makes the first)
@@ -435,7 +435,7 @@ void ATDGrid::BuildMapVisuals()
 		}
 
 		// darker slab under the board: one piece for a full rectangle, otherwise one per cell so it follows the outline
-		const FLinearColor SlabColor = Tinted(FLinearColor(0.05f, 0.09f, 0.1f));
+		const FLinearColor SlabColor = Tinted(FLinearColor(0.051f, 0.091f, 0.116f));
 		bool bFullBoard = true;
 		for (int32 Y = 0; Y < TD::Rows && bFullBoard; ++Y)
 		{
@@ -521,7 +521,7 @@ void ATDGrid::BuildMapVisuals()
 		GoalLight->SetRelativeLocation(Goal + FVector(0, 0, 70));
 		GoalLight->SetIntensity(9000.0f);
 		GoalLight->SetAttenuationRadius(420.0f);
-		GoalLight->SetLightColor(FLinearColor(0.7f, 1.0f, 0.95f));
+		GoalLight->SetLightColor(FLinearColor(0.66f, 0.935f, 1.0f));
 		GoalLight->SetCastShadows(false);
 		GoalLight->RegisterComponent();
 		AddInstanceComponent(GoalLight);
@@ -650,8 +650,8 @@ void ATDGrid::BuildMapVisuals()
 				Q.Size = Size;
 				Q.Color = Color;
 			};
-			Part(ETDShape::Sphere, FVector(0, 0, 2.0f), FVector(46.0f, 44.0f, 18.0f), FLinearColor(0.1f, 0.11f, 0.12f));
-			Part(ETDShape::Cylinder, FVector(0, 0, 8.5f), FVector(12.0f, 12.0f, 4.0f), FLinearColor(0.02f, 0.03f, 0.04f));
+			Part(ETDShape::Sphere, FVector(0, 0, 2.0f), FVector(46.0f, 44.0f, 18.0f), FLinearColor(0.113f, 0.126f, 0.14f));
+			Part(ETDShape::Cylinder, FVector(0, 0, 8.5f), FVector(12.0f, 12.0f, 4.0f), FLinearColor(0.02f, 0.032f, 0.046f));
 			for (int32 i = 0; i < 7; ++i)
 			{
 				const float A = 2.0f * PI * i / 7.0f;
@@ -757,7 +757,7 @@ void ATDGrid::BuildAmbience(USceneComponent* Root, const TFunctionRef<bool(const
 		const float Len = R.FRandRange(320.0f, 720.0f);
 		const float H = R.FRandRange(40.0f, 70.0f);	// mostly sunk into the floor: a gentle swell 4-7 units high, not a boulder
 		const float Far = FMath::Clamp((Out - 340.0f) / 1200.0f, 0.0f, 1.0f);
-		const FLinearColor Sand = Tinted(FMath::Lerp(FLinearColor(0.045f, 0.125f, 0.13f), FLinearColor(0.028f, 0.09f, 0.1f), Far));
+		const FLinearColor Sand = Tinted(FMath::Lerp(FLinearColor(0.042f, 0.114f, 0.152f), FLinearColor(0.024f, 0.08f, 0.116f), Far));
 		UStaticMeshComponent* Dune = TD::AddShape(this, Root, ETDShape::Sphere, FVector(P.X, P.Y, FloorZ - H * 0.4f),
 			FVector(Len, Len * R.FRandRange(0.45f, 0.8f), H), Sand, FRotator(0, R.FRandRange(0, 180), 0));
 		Dune->SetCastShadow(false);
@@ -779,7 +779,7 @@ void ATDGrid::BuildAmbience(USceneComponent* Root, const TFunctionRef<bool(const
 		const FRotator BaseRot = bAlongX ? FRotator(-Lean, 0, 0) : FRotator(0, 0, -Lean);
 		Pivot->SetRelativeRotation(BaseRot);
 		UMaterialInstanceDynamic* Mat = UMaterialInstanceDynamic::Create(RangeMaterial(), this);
-		Mat->SetVectorParameterValue(TEXT("Color"), FLinearColor(0.55f, 0.88f, 1.0f));
+		Mat->SetVectorParameterValue(TEXT("Color"), FLinearColor(0.496f, 0.791f, 1.0f));
 		Mat->SetScalarParameterValue(TEXT("Opacity"), 0.03f);
 		// nested faint beams, so the shaft fades out towards its sides; its foot sits under the floor so no end cap shows
 		const float Radius = R.FRandRange(45.0f, 100.0f);
@@ -807,7 +807,7 @@ void ATDGrid::BuildAmbience(USceneComponent* Root, const TFunctionRef<bool(const
 		USceneComponent* Pivot = TD::AddPivot(this, Root, P);
 		Pivot->SetRelativeRotation(FRotator(0, R.FRandRange(0, 180), 0));
 		UMaterialInstanceDynamic* Mat = UMaterialInstanceDynamic::Create(RangeMaterial(), this);
-		Mat->SetVectorParameterValue(TEXT("Color"), FLinearColor(0.6f, 0.95f, 1.0f));
+		Mat->SetVectorParameterValue(TEXT("Color"), FLinearColor(0.55f, 0.846f, 1.0f));
 		Mat->SetScalarParameterValue(TEXT("Opacity"), 0.03f);
 		const float Squash = R.FRandRange(0.55f, 0.85f);
 		for (int32 Ring = 0; Ring < CausticRings; ++Ring)
@@ -854,7 +854,7 @@ void ATDGrid::BuildAmbience(USceneComponent* Root, const TFunctionRef<bool(const
 		}
 		Snow.Add({ FVector(P.X, P.Y, Top), (float)R.FRandRange(5.0f, 11.0f), Top - FloorZ, (float)R.FRand(), (float)R.FRandRange(2.0f, 3.6f) });
 	}
-	SnowISM = MakeInstanced(TD::UnitShapeMesh(ETDShape::Sphere, 4.0f), TD::SharedFxMaterial(FLinearColor(0.75f, 0.92f, 1.0f), 0.5f));
+	SnowISM = MakeInstanced(TD::UnitShapeMesh(ETDShape::Sphere, 4.0f), TD::SharedFxMaterial(FLinearColor(0.716f, 0.879f, 1.0f), 0.5f));
 
 	// ---- bubbles rising from the vents ----
 	for (const FVector& Vent : Vents)
@@ -865,7 +865,7 @@ void ATDGrid::BuildAmbience(USceneComponent* Root, const TFunctionRef<bool(const
 			VentBubbles.Add({ Vent + FVector(0, 0, 13.0f), (float)R.FRandRange(22.0f, 34.0f), (float)(Top - (Vent.Z + 13.0f)), (float)((i + R.FRand() * 0.5f) / 12.0f), (float)R.FRandRange(2.5f, 5.5f) });
 		}
 	}
-	BubbleISM = MakeInstanced(TD::UnitShapeMesh(ETDShape::Sphere, 6.0f), TD::SharedFxMaterial(FLinearColor(0.7f, 0.95f, 1.0f), 0.38f));
+	BubbleISM = MakeInstanced(TD::UnitShapeMesh(ETDShape::Sphere, 6.0f), TD::SharedFxMaterial(FLinearColor(0.66f, 0.88f, 1.0f), 0.38f));
 	if (TD::UseDetailedModels())
 	{
 		BubbleGlintISM = MakeInstanced(TD::UnitShapeMesh(ETDShape::Sphere, 4.0f), TD::SharedFxMaterial(FLinearColor(1.0f, 1.0f, 1.0f), 0.85f));
@@ -910,7 +910,7 @@ void ATDGrid::BuildAmbience(USceneComponent* Root, const TFunctionRef<bool(const
 			Q.Location = Loc;
 			Q.Size = Size;
 			Q.Rotation = Rot;
-			Q.Color = FLinearColor(0.03f, 0.09f, 0.11f);
+			Q.Color = FLinearColor(0.026f, 0.082f, 0.128f);
 		};
 		Part(ETDShape::Sphere, FVector(0, 0, 2.0f), FVector(70.0f, 46.0f, 14.0f), FQuat::Identity);
 		Part(ETDShape::Sphere, FVector(-10.0f, 0, 0), FVector(90.0f, 230.0f, 8.0f), FQuat::Identity);

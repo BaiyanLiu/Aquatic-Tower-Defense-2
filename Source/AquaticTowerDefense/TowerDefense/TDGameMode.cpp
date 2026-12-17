@@ -146,7 +146,7 @@ void ATDGameMode::SetupEnvironment()
 		{
 			Light->SetMobility(EComponentMobility::Movable);
 			Light->SetIntensity(5.0f);
-			Light->SetLightColor(FLinearColor(0.7f, 0.95f, 1.0f));
+			Light->SetLightColor(FLinearColor(0.66f, 0.88f, 1.0f));
 			if (UDirectionalLightComponent* SunLight = Cast<UDirectionalLightComponent>(Light))
 			{
 				SunLight->SetShadowAmount(0.75f);
@@ -161,7 +161,7 @@ void ATDGameMode::SetupEnvironment()
 		{
 			Light->SetMobility(EComponentMobility::Movable);
 			Light->SetIntensity(1.5f);
-			Light->SetLightColor(FLinearColor(0.55f, 0.85f, 0.9f));
+			Light->SetLightColor(FLinearColor(0.561f, 0.847f, 1.0f));
 			Light->SetCastShadows(false);
 			Light->SetSpecularScale(0.0f);
 			Light->SetIndirectLightingIntensity(0.0f);
@@ -179,8 +179,8 @@ void ATDGameMode::SetupEnvironment()
 			// atmosphere and otherwise shows an on-screen warning and lights nothing
 			Light->SourceType = ESkyLightSourceType::SLS_CapturedScene;
 			Light->bLowerHemisphereIsBlack = true;
-			Light->SetLowerHemisphereColor(FLinearColor(0.05f, 0.25f, 0.3f));
-			Light->SetLightColor(FLinearColor(0.6f, 0.9f, 1.0f));
+			Light->SetLowerHemisphereColor(FLinearColor(0.037f, 0.209f, 0.352f));
+			Light->SetLightColor(FLinearColor(0.55f, 0.819f, 1.0f));
 			Light->SetIntensity(1.5f);
 			Light->SetRealTimeCapture(false);
 		}
@@ -194,7 +194,7 @@ void ATDGameMode::SetupEnvironment()
 			UExponentialHeightFogComponent* FogComp = Fog->GetComponent();
 			FogComp->SetFogDensity(0.015f);
 			FogComp->SetFogHeightFalloff(0.2f);
-			FogComp->SetFogInscatteringColor(FLinearColor(0.015f, 0.09f, 0.13f));
+			FogComp->SetFogInscatteringColor(FLinearColor(0.009f, 0.075f, 0.152f));
 			FogComp->SetFogMaxOpacity(0.5f);
 			FogComp->SetStartDistance(0.0f);
 		}
@@ -214,7 +214,7 @@ void ATDGameMode::SetupEnvironment()
 			Volume->Priority = 1.0f;
 			Volume->Settings.bOverride_SceneColorTint = true;
 			// a light aqua tint that still lets reds and corals through, with richer colour and a touch more contrast
-			Volume->Settings.SceneColorTint = FLinearColor(0.9f, 0.99f, 1.0f);
+			Volume->Settings.SceneColorTint = FLinearColor(0.886f, 0.965f, 1.0f);
 			Volume->Settings.bOverride_ColorSaturation = true;
 			Volume->Settings.ColorSaturation = FVector4(1.0f, 1.0f, 1.0f, 1.25f);
 			Volume->Settings.bOverride_ColorContrast = true;

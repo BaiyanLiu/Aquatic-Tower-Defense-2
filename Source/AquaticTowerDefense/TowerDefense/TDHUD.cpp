@@ -370,7 +370,7 @@ namespace
 		// dark keylines on both edges
 		const float Key0 = SmoothStep01(Ink, 0.0f, FMath::Abs(D));
 		const float Key1 = SmoothStep01(Ink, 0.0f, FMath::Abs(D + W));
-		C = FMath::Lerp(C, FLinearColor(0.004f, 0.01f, 0.015f), FMath::Max(Key0 * 0.85f, Key1 * 0.7f));
+		C = FMath::Lerp(C, FLinearColor(0.003f, 0.009f, 0.017f), FMath::Max(Key0 * 0.85f, Key1 * 0.7f));
 		C.A = Alpha;
 		return C;
 	}
@@ -402,7 +402,7 @@ namespace
 		}
 		const float Fade = SmoothStep01(W, 0.0f, -D);
 		const float Facing = FVector2f::DotProduct(Out, FVector2f(LightDir.X, LightDir.Y).GetSafeNormal());
-		return Facing > 0.0f ? FLinearColor(0.85f, 0.98f, 1.0f, Fade * Facing) : FLinearColor(0.0f, 0.0f, 0.0f, Fade * -Facing);
+		return Facing > 0.0f ? FLinearColor(0.829f, 0.944f, 1.0f, Fade * Facing) : FLinearColor(0.0f, 0.0f, 0.0f, Fade * -Facing);
 	}
 
 	/** The pearl's colour at a texel of its 64 texel tile (see PearlTexture) */
@@ -1546,7 +1546,7 @@ void ATDHUD::DrawAmbient()
 		const float Pulse = 0.5f + 0.5f * (float)FMath::Sin(T * 0.21 + Seed * 3.0f);
 		const float Angle = -8.0f + 16.0f * Hash01(i, 12) + (float)FMath::Sin(T * 0.05 + Seed) * 4.0f;
 		Blob(FVector2D(X, Y), FVector2D((200.0f + 120.0f * Hash01(i, 13)) * S, (26.0f + 18.0f * Hash01(i, 14)) * S), Angle,
-			FLinearColor(0.55f, 0.92f, 1.0f, 0.025f + 0.03f * Pulse), true);
+			FLinearColor(0.496f, 0.812f, 1.0f, 0.025f + 0.03f * Pulse), true);
 	}
 }
 
@@ -1667,7 +1667,7 @@ void ATDHUD::PanelDecor(const FBox2D& Rect, const FLinearColor& Tint)
 		WaveStrip(WaveX0, WaveX1, Rect.Max.Y - (bDetailed ? 12.0f : 15.0f) * S, StripH, false, WithAlpha(Tint, bDetailed ? 0.32f : 0.3f), Drift);
 		if (bDetailed)
 		{
-			WaveStrip(WaveX0, WaveX1, Rect.Max.Y - 12.0f * S - FMath::Max(1.0f, S), StripH, false, FLinearColor(0.85f, 1.0f, 1.0f, 0.12f), Drift);
+			WaveStrip(WaveX0, WaveX1, Rect.Max.Y - 12.0f * S - FMath::Max(1.0f, S), StripH, false, FLinearColor(0.829f, 0.955f, 1.0f, 0.12f), Drift);
 		}
 	}
 
@@ -1734,7 +1734,7 @@ void ATDHUD::DrawSeaBackdrop(float Strength)
 		const float Angle = 20.0f + 4.0f * (float)FMath::Sin(T * 0.05 + Seed * 2.0f);
 		const float BeamW = (70.0f + 60.0f * Hash01(i, 1)) * S;
 		const float Pulse = 0.5f + 0.5f * (float)FMath::Sin(T * 0.11 + Seed * 4.0f);
-		Blob(FVector2D(X, H * 0.2f), FVector2D(BeamW, H * 1.4f), Angle, FLinearColor(0.45f, 0.85f, 1.0f, (0.02f + 0.02f * Pulse) * Strength), true);
+		Blob(FVector2D(X, H * 0.2f), FVector2D(BeamW, H * 1.4f), Angle, FLinearColor(0.389f, 0.738f, 1.0f, (0.02f + 0.02f * Pulse) * Strength), true);
 	}
 
 	// two small schools of fish crossing far away, one each way
@@ -1807,8 +1807,8 @@ void ATDHUD::DrawSeaBackdrop(float Strength)
 		const float Radius = (1.5f + 3.5f * Hash01(i, 5)) * S;
 		const float Fade = FMath::Clamp(Y / (0.3f * H), 0.0f, 1.0f) * Strength;
 		const FBox2D Box(FVector2D(X - Radius, Y - Radius), FVector2D(X + Radius, Y + Radius));
-		RoundFill(Box, FLinearColor(0.6f, 0.95f, 1.0f, 0.04f * Fade), Radius);
-		RoundFrame(Box, FLinearColor(0.6f, 0.95f, 1.0f, 0.2f * Fade), Radius, 1.0f * S);
+		RoundFill(Box, FLinearColor(0.55f, 0.846f, 1.0f, 0.04f * Fade), Radius);
+		RoundFrame(Box, FLinearColor(0.55f, 0.846f, 1.0f, 0.2f * Fade), Radius, 1.0f * S);
 	}
 }
 
@@ -1828,8 +1828,8 @@ void ATDHUD::DrawSeaBackdropDetailed(float Strength)
 		const float Angle = 19.0f + 4.0f * (float)FMath::Sin(T * 0.05 + Seed * 2.0f);
 		const float BeamW = (80.0f + 70.0f * Hash01(i, 1)) * S;
 		const float Pulse = 0.5f + 0.5f * (float)FMath::Sin(T * 0.11 + Seed * 4.0f);
-		Blob(FVector2D(X, H * 0.15f), FVector2D(BeamW, H * 1.5f), Angle, FLinearColor(0.45f, 0.85f, 1.0f, (0.025f + 0.025f * Pulse) * Strength), true);
-		Blob(FVector2D(X + 6.0f * S, H * 0.1f), FVector2D(BeamW * 0.3f, H * 1.3f), Angle, FLinearColor(0.7f, 0.95f, 1.0f, (0.02f + 0.03f * Pulse) * Strength), true);
+		Blob(FVector2D(X, H * 0.15f), FVector2D(BeamW, H * 1.5f), Angle, FLinearColor(0.389f, 0.738f, 1.0f, (0.025f + 0.025f * Pulse) * Strength), true);
+		Blob(FVector2D(X + 6.0f * S, H * 0.1f), FVector2D(BeamW * 0.3f, H * 1.3f), Angle, FLinearColor(0.66f, 0.88f, 1.0f, (0.02f + 0.03f * Pulse) * Strength), true);
 	}
 
 	// marine snow: tiny pale specks sinking and drifting
@@ -1840,7 +1840,7 @@ void ATDHUD::DrawSeaBackdropDetailed(float Strength)
 		const float Y = (float)FMath::Fmod(T * Fall + Hash01(i, 22) * Span, (double)Span) - 10.0f * S;
 		const float X = Hash01(i, 23) * W + (float)FMath::Sin(T * 0.3 + i * 1.7) * 8.0f * S;
 		const float D = (1.2f + 1.6f * Hash01(i, 24)) * S;
-		Blob(FVector2D(X, Y), FVector2D(D, D), 0.0f, FLinearColor(0.8f, 0.95f, 1.0f, (0.12f + 0.14f * Hash01(i, 25)) * Strength));
+		Blob(FVector2D(X, Y), FVector2D(D, D), 0.0f, FLinearColor(0.772f, 0.912f, 1.0f, (0.12f + 0.14f * Hash01(i, 25)) * Strength));
 	}
 
 	// schools of fish far away, with pale bellies and flicking tails
@@ -1866,7 +1866,7 @@ void ATDHUD::DrawSeaBackdropDetailed(float Strength)
 			Blob(Tail + FVector2D(0.0f, 2.0f * FishScale), FVector2D(7.0f, 3.0f) * FishScale, Dir * (30.0f + Wiggle), Back);
 			Blob(Pos, FVector2D(19.0f, 7.0f) * FishScale, 0.0f, Back);
 			Blob(Pos + FVector2D(Dir * 1.0f, 1.6f) * FishScale, FVector2D(14.0f, 3.0f) * FishScale, 0.0f, Belly);
-			Blob(Pos + FVector2D(Dir * 6.0f, -0.8f) * FishScale, FVector2D(1.6f, 1.6f) * FishScale, 0.0f, FLinearColor(0.75f, 0.9f, 0.95f, 0.5f * Strength));
+			Blob(Pos + FVector2D(Dir * 6.0f, -0.8f) * FishScale, FVector2D(1.6f, 1.6f) * FishScale, 0.0f, FLinearColor(0.76f, 0.907f, 1.0f, 0.5f * Strength));
 		}
 	}
 
@@ -1875,12 +1875,12 @@ void ATDHUD::DrawSeaBackdropDetailed(float Strength)
 	static const FRidge FarRidges[] = { { 0.0f, 0.2f, 0.22f }, { 0.16f, 0.14f, 0.2f }, { 0.34f, 0.18f, 0.24f }, { 0.52f, 0.12f, 0.2f }, { 0.68f, 0.19f, 0.22f }, { 0.86f, 0.15f, 0.2f }, { 1.0f, 0.21f, 0.2f } };
 	for (const FRidge& Ridge : FarRidges)
 	{
-		Blob(FVector2D(W * Ridge.X, H * 1.0f), FVector2D(W * Ridge.Width * 1.4f, H * Ridge.Height * 2.0f), 0.0f, FLinearColor(0.02f, 0.13f, 0.17f, 0.5f * Strength), true);
+		Blob(FVector2D(W * Ridge.X, H * 1.0f), FVector2D(W * Ridge.Width * 1.4f, H * Ridge.Height * 2.0f), 0.0f, FLinearColor(0.013f, 0.105f, 0.199f, 0.5f * Strength), true);
 	}
 	static const FRidge NearRidges[] = { { 0.06f, 0.12f, 0.2f }, { 0.28f, 0.08f, 0.22f }, { 0.5f, 0.1f, 0.18f }, { 0.74f, 0.07f, 0.22f }, { 0.95f, 0.13f, 0.2f } };
 	for (const FRidge& Ridge : NearRidges)
 	{
-		Blob(FVector2D(W * Ridge.X, H * 1.02f), FVector2D(W * Ridge.Width * 1.3f, H * Ridge.Height * 2.0f), 0.0f, FLinearColor(0.004f, 0.05f, 0.07f, 0.7f * Strength), true);
+		Blob(FVector2D(W * Ridge.X, H * 1.02f), FVector2D(W * Ridge.Width * 1.3f, H * Ridge.Height * 2.0f), 0.0f, FLinearColor(0.001f, 0.037f, 0.081f, 0.7f * Strength), true);
 	}
 
 	// kelp swaying in the bottom corners: a dark stalk with a lit edge, leaves with a pale midrib
@@ -1933,7 +1933,7 @@ void ATDHUD::DrawSeaBackdropDetailed(float Strength)
 		const float X = Hash01(i / 3, 1) * W + (i % 3) * 6.0f * S + (float)FMath::Sin(T * 0.6 + i) * 10.0f * S * Hash01(i, 4);
 		const float Radius = (1.8f + 3.6f * Hash01(i, 5)) * S;
 		const float Fade = FMath::Clamp(Y / (0.3f * H), 0.0f, 1.0f) * Strength;
-		Bubble(FVector2D(X, Y), Radius, FLinearColor(0.6f, 0.95f, 1.0f, 1.0f), 0.55f * Fade);
+		Bubble(FVector2D(X, Y), Radius, FLinearColor(0.55f, 0.846f, 1.0f, 1.0f), 0.55f * Fade);
 	}
 }
 
@@ -2080,7 +2080,7 @@ void ATDHUD::PanelHeader(UTexture2D* Texture, float X, float Y, float W, const F
 	if (DetailedUI())
 	{
 		// a porthole: a dark glass window in a thin nacre ring
-		RoundFill(Plate, FLinearColor(0.003f, 0.035f, 0.06f, 0.85f), IconSize * 0.5f);
+		RoundFill(Plate, FLinearColor(0.0f, 0.027f, 0.069f, 0.85f), IconSize * 0.5f);
 		NacreRim(Plate, TitleColor, IconSize * 0.5f, 2.4f * UIScale);
 	}
 	else
@@ -2264,7 +2264,7 @@ float ATDHUD::KeyCap(const FString& Key, float X, float Y, bool bOnLight)
 	const float H = 20.0f * S;
 	const float W = FMath::Max(H, Extent.X + 10.0f * S);
 	const FBox2D Cap(FVector2D(X, Y - H * 0.5f), FVector2D(X + W, Y + H * 0.5f));
-	RoundFill(Cap, bOnLight ? FLinearColor(0.1f, 0.04f, 0.0f, 0.14f) : FLinearColor(0.3f, 0.75f, 0.85f, 0.10f), 5.0f * S);
+	RoundFill(Cap, bOnLight ? FLinearColor(0.1f, 0.04f, 0.0f, 0.14f) : FLinearColor(0.286f, 0.714f, 1.0f, 0.10f), 5.0f * S);
 	RoundFrame(Cap, bOnLight ? FLinearColor(0.1f, 0.04f, 0.0f, 0.3f) : WithAlpha(PanelEdge, 0.3f), 5.0f * S, 1.0f);
 	Text(Key, Cap.GetCenter().X, Cap.GetCenter().Y, bOnLight ? DarkText : DimText, SizeCaption, true, true);
 	return W;
@@ -2284,7 +2284,7 @@ void ATDHUD::Switch(const FBox2D& Rect, bool bOn)
 	}
 	if (DetailedUI())
 	{
-		Pearl(KnobRect.GetCenter(), Knob * 0.5f, bOn ? FLinearColor::White : FLinearColor(0.45f, 0.55f, 0.6f, 1.0f));
+		Pearl(KnobRect.GetCenter(), Knob * 0.5f, bOn ? FLinearColor::White : FLinearColor(0.505f, 0.619f, 0.706f, 1.0f));
 	}
 	else
 	{
@@ -2315,9 +2315,9 @@ void ATDHUD::ItemTile(const FBox2D& Rect, const FTDItem* Item, EButton Id, int32
 		if (bDetailed)
 		{
 			// a recessed glass well: shadowed under its top edge, a faint cool light along its bottom
-			RoundFill(Rect, FLinearColor(0.0f, 0.02f, 0.035f, 0.25f), R);
+			RoundFill(Rect, FLinearColor(0.0f, 0.017f, 0.04f, 0.25f), R);
 			Blob(FVector2D(Rect.GetCenter().X, Rect.Min.Y + TileH * 0.14f), FVector2D(TileW * 0.92f, TileH * 0.34f), 0.0f, FLinearColor(0.0f, 0.0f, 0.0f, 0.35f), true);
-			RoundFrame(Rect, FLinearColor(0.5f, 0.9f, 1.0f, 0.12f), R, 1.0f);
+			RoundFrame(Rect, FLinearColor(0.442f, 0.783f, 1.0f, 0.12f), R, 1.0f);
 		}
 		else
 		{
@@ -2326,7 +2326,7 @@ void ATDHUD::ItemTile(const FBox2D& Rect, const FTDItem* Item, EButton Id, int32
 		if (Id == EButton::EquippedItem)
 		{
 			// faded silhouette of the slot's item kind
-			Icon(TDIcons::Item((ETDItemSlot)Param), Rect.ExpandBy(-6.0f * UIScale), FLinearColor(0.7f, 0.8f, 0.85f, 0.3f));
+			Icon(TDIcons::Item((ETDItemSlot)Param), Rect.ExpandBy(-6.0f * UIScale), FLinearColor(0.798f, 0.914f, 1.0f, 0.3f));
 		}
 		return;
 	}
@@ -2383,7 +2383,7 @@ void ATDHUD::ItemTile(const FBox2D& Rect, const FTDItem* Item, EButton Id, int32
 			// bloom behind the icon and a shadow under the top edge; then a bevelled rim in the rarity colour
 			const float S = UIScale;
 			const FVector2D Mid = Rect.GetCenter();
-			RoundFill(Rect, FLinearColor(0.0f, 0.006f, 0.012f, 0.8f), R);
+			RoundFill(Rect, FLinearColor(0.0f, 0.006f, 0.014f, 0.8f), R);
 			// a subtle wash of the rarity colour over the whole well (no corner beads or caps: the user removed them)
 			RoundFill(Rect.ExpandBy(-1.0f * S), WithAlpha(Color * 0.5f, bHovered ? 0.3f : 0.2f), R);
 			Blob(FVector2D(Mid.X, Rect.Max.Y - TileH * 0.26f), FVector2D(TileW * 0.94f, TileH * 0.62f), 0.0f, WithAlpha(Color * 0.75f, bHovered ? 0.6f : 0.45f), true);
@@ -2476,7 +2476,7 @@ void ATDHUD::ItemTile(const FBox2D& Rect, const FTDItem* Item, EButton Id, int32
 		const float S = UIScale;
 		const float B = FMath::Max(10.0f, 15.0f * S);
 		const FBox2D Badge(FVector2D(Rect.Max.X - B - 2.0f * S, Rect.Min.Y + 2.0f * S), FVector2D(Rect.Max.X - 2.0f * S, Rect.Min.Y + 2.0f * S + B));
-		RoundFill(Badge, FLinearColor(0.02f, 0.05f, 0.08f, 0.9f), B * 0.3f);
+		RoundFill(Badge, FLinearColor(0.017f, 0.049f, 0.093f, 0.9f), B * 0.3f);
 		const FVector2D C = Badge.GetCenter();
 		const FBox2D Shackle(FVector2D(C.X - B * 0.2f, Badge.Min.Y + B * 0.16f), FVector2D(C.X + B * 0.2f, C.Y + B * 0.1f));
 		RoundFrame(Shackle, PearlColor, B * 0.2f, FMath::Max(1.0f, 1.5f * S));
@@ -2822,7 +2822,7 @@ float ATDHUD::DrawBrand(float X, float MidY, float Scale, bool bDraw)
 			const float TA = A - Tail * 0.16f;
 			const FVector2D P = C + FVector2D(FMath::Cos(TA), FMath::Sin(TA)) * (OuterR - 0.5f * S);
 			const float Size = (4.5f - Tail * 1.2f) * S;
-			Blob(P, FVector2D(Size, Size), 0.0f, FLinearColor(0.8f, 1.0f, 1.0f, 0.5f - Tail * 0.15f), true);
+			Blob(P, FVector2D(Size, Size), 0.0f, FLinearColor(0.772f, 0.94f, 1.0f, 0.5f - Tail * 0.15f), true);
 		}
 	}
 	Icon(TDIcons::Misc(ETDMiscIcon::Logo), LogoRect);
@@ -2844,7 +2844,7 @@ float ATDHUD::DrawBrand(float X, float MidY, float Scale, bool bDraw)
 		TGuardValue<bool> Bold(bBoldText, true);
 		Text(Title1, TX, MidY - 9.0f * S, AccentColor, 19.0f * K, false, true);
 		// the sheen breathes with the halo
-		Text(Title1, TX, MidY - 9.0f * S - FMath::Max(1.0f, FMath::RoundToFloat(S)), FLinearColor(0.85f, 1.0f, 1.0f, 0.12f + 0.12f * Breath), 19.0f * K, false, true);
+		Text(Title1, TX, MidY - 9.0f * S - FMath::Max(1.0f, FMath::RoundToFloat(S)), FLinearColor(0.829f, 0.955f, 1.0f, 0.12f + 0.12f * Breath), 19.0f * K, false, true);
 	}
 	Text(Title2, TX, MidY + 11.0f * S, DimText, SizeCaption * K, false, true);
 	WaveStrip(TX, TX + TitleColW, MidY + 19.0f * S, 6.0f * S, false, WithAlpha(AccentColor, 0.4f), (float)FMath::Fmod(T * 0.04, 1.0));
@@ -3120,7 +3120,7 @@ void ATDHUD::DrawDock(ATDGameMode* GameMode, ATDPlayerController* PC)
 			const float KeyH = 18.0f * S;
 			const float KeyW = FMath::Max(KeyH, MeasureText(Key, SizeCaption).X + 8.0f * S);
 			const FBox2D Cap(FVector2D(Rect.Min.X + 6.0f * S, Rect.Min.Y + 6.0f * S), FVector2D(Rect.Min.X + 6.0f * S + KeyW, Rect.Min.Y + 6.0f * S + KeyH));
-			RoundFill(Cap, bSelected ? WithAlpha(AccentColor, 0.25f) : FLinearColor(0.3f, 0.75f, 0.85f, 0.10f), 5.0f * S);
+			RoundFill(Cap, bSelected ? WithAlpha(AccentColor, 0.25f) : FLinearColor(0.286f, 0.714f, 1.0f, 0.10f), 5.0f * S);
 			Text(Key, Cap.GetCenter().X, Cap.GetCenter().Y, bSelected ? AccentColor : (bAffordable ? DimText : DisabledText), SizeCaption, true, true);
 		}
 		const float IconSize = 44.0f * S;
@@ -3233,20 +3233,22 @@ void ATDHUD::DrawTooltip()
 		if (Unique != ETDUnique::None)
 		{
 			AddRow(TD::UniqueDescription(Unique), FLinearColor(1.0f, 0.9f, 0.7f));
-			AddRow(TEXT("One of a kind: found at most once per run. Can be upgraded, not rerolled."), DimText);
+			Lines.Last().bColorize = true;	// effect words in their stat colors, like skills
+			AddRow(TEXT("Found once per run. Can be upgraded, not rerolled."), DimText);
 		}
 		const FString Flavor = TD::ItemFlavor(TooltipItem);
 		if (!Flavor.IsEmpty())
 		{
-			AddRow(Flavor, FLinearColor(0.6f, 0.78f, 0.82f));
+			AddRow(Flavor, FLinearColor(0.671f, 0.86f, 0.966f));
 		}
 		for (const FTDAffix& Affix : TooltipItem.Affixes)
 		{
-			// text in the stat's color; drawbacks in red (the swatch still names the stat); grey when it does nothing here
+			// plain text with its effect words in their stat colors, like skills (the swatch names the stat); grey when it does nothing here
 			const bool bApplies = TooltipContext == ETDTowerType::Count || TD::AffixApplies(Affix.Type, TooltipContext);
 			const FLinearColor StatColor = AffixColor(Affix.Type);
-			const FLinearColor Color = !bApplies ? FLinearColor(0.55f, 0.6f, 0.62f) : (Affix.Value < 0.0f ? StatLoss : StatColor);
-			AddRow(TD::AffixText(Affix) + (bApplies ? FString() : FString(TEXT("  (no effect on this tower)"))), Color, bApplies ? StatColor : WithAlpha(StatColor * 0.5f, 0.6f));
+			const FLinearColor Color = bApplies ? FLinearColor::White : FLinearColor(0.635f, 0.692f, 0.73f);
+			AddRow(TD::AffixText(Affix, TooltipContext) + (bApplies ? FString() : FString(TEXT("  (no effect on this tower)"))), Color, bApplies ? StatColor : WithAlpha(StatColor * 0.5f, 0.6f));
+			Lines.Last().bColorize = bApplies;
 		}
 		const ATDTower* Tower = TooltipTower.Get();
 		if (bTooltipFromStorage && Tower && Tower->CanProgress())
@@ -3264,7 +3266,7 @@ void ATDHUD::DrawTooltip()
 			for (const FTDAffix& Change : Changes)
 			{
 				// swatch: which stat, text: better (green) or worse (red)
-				AddRow(TD::AffixDeltaText(Change), Change.Value > 0.0f ? StatGain : StatLoss, AffixColor(Change.Type), true);
+				AddRow(TD::AffixDeltaText(Change, Tower->GetTowerType()), Change.Value > 0.0f ? StatGain : StatLoss, AffixColor(Change.Type), true);
 			}
 		}
 		if (bTooltipFromStorage)

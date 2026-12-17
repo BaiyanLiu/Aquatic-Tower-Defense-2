@@ -598,7 +598,7 @@ void ATDEnemy::ApplyModifiers(uint8 InMods)
 	}
 	if (Mods & TDMod::Titan)
 	{
-		// final boss: 3.2x the health behind a shield of 5% of that, heavier armor, resists slows and bleed, immune to stuns,
+		// final boss: 2.3x the health behind a shield of 5% of that, heavier armor, resists slows and bleed, immune to stuns,
 		// and enrages below half health. Leaking it costs every remaining life.
 		// the wave pressure factor keeps regular waves up with the towers; the titan is tuned on its own
 		MaxHealth *= TitanHealthFactor / TD::WavePressure(Wave);

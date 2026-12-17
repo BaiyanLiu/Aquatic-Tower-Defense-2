@@ -142,8 +142,36 @@ enum class ETDSurface : uint8
 	Shell,		// ridged, glossy
 	Coral,
 	Brain,		// brain coral grooves
+	// painted patterns of the sculpted models: they change the colour as well as the relief (M_ATD_Detail patterns 6 and up)
+	Scales,			// shingled fish scales along the pivot's X axis
+	ScalesSmall,	// the same for the little decor fish
+	Chitin,			// warm two-tone crab shell, pale granules, dark pits
+	TowerChitin,	// a cooler, lighter chitin for the Mantis Shrimp towers
+	Mottle,			// cuttlefish chromatophore blotches and freckles
+	MottleLarge,	// the same, larger, for the Kraken
+	TowerMottle,	// the Octopus towers
+	Plates,			// turtle shell scutes with growth rings
+	Knobs,			// sea star tubercles
+	KnobsSmall,		// decor starfish
+	Polyps,			// decor coral
+	Speckle,		// smooth skin with fine speckles (manta)
+	SpeckleSmall,	// decor anemone
+	TowerSpeckle,	// Jellyfish, Sawfish and Humpback towers
+	PufferSkin,		// the Puffer towers
+	Net,			// shock eel reticulation
+	TowerNet,		// Electric Eel towers
+	TowerScales,	// small scales for the Lionfish towers
+	Staves,			// wood grain running up a barrel (Harpoon)
+	Crust,			// mineral crust: acid vents, boulders
+	CrustSmall,		// decor rocks and brain coral
 	Count
 };
+
+/** A tower's root-pivot surface below this height that is grey takes the base pattern (stone crust) in M_ATD_Detail */
+namespace TD
+{
+	constexpr float NoBaseZ = -100000.0f;
+}
 
 struct FTDSculptMesh;
 
@@ -180,6 +208,8 @@ struct FTDMergedMesh
 		uint8 Flags;
 		/** Plain for the original look; anything else uses the detail material */
 		ETDSurface Surface = ETDSurface::Auto;
+		/** Grey parts below this local height take the base pattern (tower plinths); TD::NoBaseZ for none */
+		float BaseZ = TD::NoBaseZ;
 	};
 	TArray<FSlot> Slots;
 
@@ -224,7 +254,7 @@ namespace TD
 
 	/** One shared lit material per colour and surface from M_ATD_Detail (vertex colour times Color, with the surface's roughness,
 	 *  metalness and relief), or null when that material asset is missing. Never modify them. */
-	UMaterialInterface* SharedDetailMaterial(const FLinearColor& Color, ETDSurface Surface);
+	UMaterialInterface* SharedDetailMaterial(const FLinearColor& Color, ETDSurface Surface, float BaseZ = NoBaseZ);
 
 	/** One shared unlit material per colour/opacity (glowing and see-through parts). Never modify them. */
 	UMaterialInterface* SharedFxMaterial(const FLinearColor& Color, float Opacity);

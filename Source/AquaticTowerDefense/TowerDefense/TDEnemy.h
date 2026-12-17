@@ -81,7 +81,7 @@ public:
 	static constexpr float ShieldedShieldFraction = 0.5f;
 
 	/** Abyssal Kraken: health multiplier over a regular kraken of the same wave, its shield (share of max health) and extra armor */
-	static constexpr float TitanHealthFactor = 3.2f;
+	static constexpr float TitanHealthFactor = 2.3f;
 	static constexpr float TitanShieldFraction = 0.05f;
 	static constexpr float TitanArmorBonus = 20.0f;
 

@@ -461,11 +461,11 @@ namespace
 		}
 	}
 
-	UMaterialInterface* SlotMaterial(const FLinearColor& Color, ETDPartMaterial Mat, float Opacity, ETDSurface Surface = ETDSurface::Auto)
+	UMaterialInterface* SlotMaterial(const FLinearColor& Color, ETDPartMaterial Mat, float Opacity, ETDSurface Surface = ETDSurface::Auto, float BaseZ = TD::NoBaseZ)
 	{
 		if (Mat == ETDPartMaterial::Lit && Surface != ETDSurface::Auto)
 		{
-			if (UMaterialInterface* Detail = TD::SharedDetailMaterial(FLinearColor(Color.R, Color.G, Color.B, 1.0f), Surface))
+			if (UMaterialInterface* Detail = TD::SharedDetailMaterial(FLinearColor(Color.R, Color.G, Color.B, 1.0f), Surface, BaseZ))
 			{
 				return Detail;
 			}
@@ -938,7 +938,7 @@ namespace
 		for (int32 i = 0; i < Prepared.Slots.Num(); ++i)
 		{
 			const FTDMergedMesh::FSlot& Slot = Prepared.Slots[i];
-			Mesh->GetStaticMaterials().Add(FStaticMaterial(SlotMaterial(Slot.Color, Slot.Mat, Slot.Color.A, Slot.Surface), FName(*FString::Printf(TEXT("Slot%d"), i))));
+			Mesh->GetStaticMaterials().Add(FStaticMaterial(SlotMaterial(Slot.Color, Slot.Mat, Slot.Color.A, Slot.Surface, Slot.BaseZ), FName(*FString::Printf(TEXT("Slot%d"), i))));
 		}
 		if (Prepared.RenderData)
 		{
@@ -1282,12 +1282,39 @@ namespace
 		return FindBakedMesh(Id, PivotIndex, bSolid);
 	}
 
-	/** The detail material surface of a sculpted model's vertex-coloured section: skin for creatures, plain for the props, shots and drops */
+	/** The detail material surface of a sculpted model's vertex-coloured section: a painted pattern per creature and tower family,
+	 *  plain for the shots, drops, trench and goal, skin for the kelp */
 	ETDSurface BakedSurface(ETDModel Id)
 	{
 		switch (Id)
 		{
-		case ETDModel::Harpoon: case ETDModel::Boulders: case ETDModel::Trench: case ETDModel::Goal:
+		case ETDModel::Harpoon: case ETDModel::HarpoonSwordfish: case ETDModel::HarpoonNarwhal:
+			return ETDSurface::Staves;
+		case ETDModel::Jelly: case ETDModel::JellyBox: case ETDModel::JellyMoon:
+		case ETDModel::Sawfish: case ETDModel::SawfishRipper: case ETDModel::SawfishSweeper:
+		case ETDModel::Humpback: case ETDModel::HumpbackSonar: case ETDModel::HumpbackChorus:
+			return ETDSurface::TowerSpeckle;
+		case ETDModel::Puffer: case ETDModel::PufferCluster: case ETDModel::PufferLobber:
+			return ETDSurface::PufferSkin;
+		case ETDModel::Eel: case ETDModel::EelStorm: case ETDModel::EelOverload:
+			return ETDSurface::TowerNet;
+		case ETDModel::Mantis: case ETDModel::MantisSmasher: case ETDModel::MantisSpearer:
+			return ETDSurface::TowerChitin;
+		case ETDModel::Octopus: case ETDModel::OctopusJuggler: case ETDModel::OctopusBlueRinged:
+			return ETDSurface::TowerMottle;
+		case ETDModel::Lionfish: case ETDModel::LionfishCloud: case ETDModel::LionfishParalytic:
+			return ETDSurface::TowerScales;
+		case ETDModel::AcidVent: case ETDModel::AcidVentCold: case ETDModel::AcidVentBlack: case ETDModel::Boulders:
+			return ETDSurface::Crust;
+		case ETDModel::Crab:		return ETDSurface::Chitin;
+		case ETDModel::Piranha:		return ETDSurface::Scales;
+		case ETDModel::Turtle:		return ETDSurface::Plates;
+		case ETDModel::Manta:		return ETDSurface::Speckle;
+		case ETDModel::Kraken:		return ETDSurface::MottleLarge;
+		case ETDModel::SeaStar:		return ETDSurface::Knobs;
+		case ETDModel::Cuttlefish:	return ETDSurface::Mottle;
+		case ETDModel::ShockEel:	return ETDSurface::Net;
+		case ETDModel::Trench: case ETDModel::Goal:
 		case ETDModel::ShotHarpoon: case ETDModel::ShotRock: case ETDModel::ShotLionfish: case ETDModel::ShotSawfish: case ETDModel::ShotBomb:
 		case ETDModel::Spines: case ETDModel::DropShell: case ETDModel::DropPearl: case ETDModel::DropCharm:
 			return ETDSurface::Plain;
@@ -1296,9 +1323,46 @@ namespace
 		}
 	}
 
+	/** Where a tower's plinth ends in its root pivot: grey parts below it take the stone crust (the Puffer's barrel takes wood staves) */
+	float BakedBaseZ(ETDModel Id, int32 PivotIndex)
+	{
+		if (PivotIndex != 0)
+		{
+			return TD::NoBaseZ;
+		}
+		switch (BakedSurface(Id))
+		{
+		case ETDSurface::TowerSpeckle: case ETDSurface::TowerNet: case ETDSurface::TowerChitin: case ETDSurface::TowerMottle: case ETDSurface::TowerScales:
+			return 24.0f;
+		case ETDSurface::PufferSkin:
+			return 34.0f;
+		default:
+			return TD::NoBaseZ;
+		}
+	}
+
+	/** The detail material surface of a baked seafloor prop, by its file name */
+	ETDSurface BakedPropSurface(const FString& Name)
+	{
+		struct FPrefix { const TCHAR* Prefix; ETDSurface Surface; };
+		static const FPrefix Prefixes[] = {
+			{ TEXT("DecorBrainCoral"), ETDSurface::CrustSmall }, { TEXT("DecorCoral"), ETDSurface::Polyps }, { TEXT("DecorRocks"), ETDSurface::CrustSmall },
+			{ TEXT("DecorShell"), ETDSurface::Shell }, { TEXT("DecorStarfish"), ETDSurface::KnobsSmall }, { TEXT("DecorAnemone"), ETDSurface::SpeckleSmall },
+			{ TEXT("DecorVent"), ETDSurface::Crust }, { TEXT("DecorFish"), ETDSurface::ScalesSmall }, { TEXT("DecorManta"), ETDSurface::Speckle },
+		};
+		for (const FPrefix& P : Prefixes)
+		{
+			if (Name.StartsWith(P.Prefix))
+			{
+				return P.Surface;
+			}
+		}
+		return ETDSurface::Plain;
+	}
+
 	/** Fills a prepared mesh from a baked one: one section for every vertex-coloured surface (M_ATD_Detail; one per palette colour
 	 *  without it) and one per other look, the baked levels of detail, and a shadow copy made from the coarsest level */
-	void PrepareBakedMesh(const FBakedMesh& Baked, bool bVertexMaterial, ETDSurface VertexSurface, FPreparedMesh& Out)
+	void PrepareBakedMesh(const FBakedMesh& Baked, bool bVertexMaterial, ETDSurface VertexSurface, FPreparedMesh& Out, float VertexBaseZ = TD::NoBaseZ)
 	{
 		static const IConsoleVariable* LodsVar = IConsoleManager::Get().FindConsoleVariable(TEXT("atd.ModelLods"));
 		Out.NumLods = FMath::Min(Baked.Lods.Num(), (!LodsVar || LodsVar->GetInt() != 0) ? MaxMergedLods : 1);
@@ -1320,7 +1384,7 @@ namespace
 			{
 				if (VertexSlot == INDEX_NONE)
 				{
-					VertexSlot = Out.Slots.Add({ FLinearColor::White, ETDPartMaterial::Lit, 0, VertexSurface });
+					VertexSlot = Out.Slots.Add({ FLinearColor::White, ETDPartMaterial::Lit, 0, VertexSurface, VertexBaseZ });
 				}
 				SlotOfLook[l] = VertexSlot;
 			}
@@ -1540,6 +1604,7 @@ namespace
 		TArray<FTDMergedPart> Parts;
 		const FBakedMesh* Baked = nullptr;	// a sculpted pivot mesh instead of the parts
 		ETDSurface Surface = ETDSurface::Skin;
+		float BaseZ = TD::NoBaseZ;
 		FString BakedProp;	// a baked seafloor prop's file instead (read when it is prepared)
 	};
 
@@ -1566,6 +1631,7 @@ namespace
 					{
 						Request.Baked = FindBakedMeshAt((ETDModel)Id, Pivot, bSolid, FVector::OneVector);
 						Request.Surface = BakedSurface((ETDModel)Id);
+						Request.BaseZ = BakedBaseZ((ETDModel)Id, Pivot);
 					}
 					else
 					{
@@ -1581,7 +1647,7 @@ namespace
 	{
 		if (Request.Baked)
 		{
-			PrepareBakedMesh(*Request.Baked, bVertexMaterial, Request.Surface, Out);
+			PrepareBakedMesh(*Request.Baked, bVertexMaterial, Request.Surface, Out, Request.BaseZ);
 		}
 		else if (!Request.BakedProp.IsEmpty())
 		{
@@ -1589,7 +1655,7 @@ namespace
 			TArray<FBakedMesh> Baked;
 			if (ReadBakedModel(BakedPropPath(Request.BakedProp), Baked) && Baked.Num() > 0)
 			{
-				PrepareBakedMesh(Baked[0], bVertexMaterial, ETDSurface::Plain, Out);
+				PrepareBakedMesh(Baked[0], bVertexMaterial, BakedPropSurface(Request.BakedProp), Out);
 			}
 		}
 		else
@@ -1743,7 +1809,7 @@ namespace
 			FPreparedMesh Prepared;
 			if (const FBakedMesh* Baked = FindBakedMeshAt(Id, PivotIndex, bSolid, RootSpread))
 			{
-				PrepareBakedMesh(*Baked, HasDetailMaterial(), BakedSurface(Id), Prepared);
+				PrepareBakedMesh(*Baked, HasDetailMaterial(), BakedSurface(Id), Prepared, BakedBaseZ(Id, PivotIndex));
 			}
 			return MergedMeshes().Add(SculptedKey, FinishMergedMesh(Prepared));
 		}
@@ -2021,7 +2087,7 @@ const FTDMergedMesh* TD::GetBakedPropMesh(const TCHAR* Name)
 	}
 	SharedDetailMaterial(FLinearColor::White, ETDSurface::Plain);	// settles HasDetailMaterial first
 	FPreparedMesh Prepared;
-	PrepareBakedMesh(Baked[0], HasDetailMaterial(), ETDSurface::Plain, Prepared);
+	PrepareBakedMesh(Baked[0], HasDetailMaterial(), BakedPropSurface(FString(Name)), Prepared);
 	const FTDMergedMesh& Merged = MergedMeshes().Add(Key, FinishMergedMesh(Prepared));
 	return Merged.Mesh ? &Merged : nullptr;
 }
@@ -2241,7 +2307,7 @@ UStaticMeshComponent* TD::AddMergedMesh(AActor* Owner, USceneComponent* Parent, 
 		for (int32 i = 0; i < Merged.Slots.Num(); ++i)
 		{
 			const FTDMergedMesh::FSlot& Slot = Merged.Slots[i];
-			Comp->SetMaterial(i, SlotMaterial(Recolor(Slot.Color, Slot.Flags), Slot.Mat, Slot.Color.A, Slot.Surface));
+			Comp->SetMaterial(i, SlotMaterial(Recolor(Slot.Color, Slot.Flags), Slot.Mat, Slot.Color.A, Slot.Surface, Slot.BaseZ));
 		}
 	}
 	Comp->RegisterComponent();
@@ -2321,7 +2387,7 @@ TArray<USceneComponent*> FTDModelInstance::FindAll(FName Name) const
 	return Found;
 }
 
-UMaterialInterface* TD::SharedDetailMaterial(const FLinearColor& Color, ETDSurface Surface)
+UMaterialInterface* TD::SharedDetailMaterial(const FLinearColor& Color, ETDSurface Surface, float BaseZ)
 {
 	static TStrongObjectPtr<UMaterialInterface> Base;
 	if (GDetailMaterialState.load() < 0)
@@ -2336,7 +2402,8 @@ UMaterialInterface* TD::SharedDetailMaterial(const FLinearColor& Color, ETDSurfa
 
 	static TMap<uint64, TStrongObjectPtr<UMaterialInstanceDynamic>> Cache;
 	auto Q = [](float V) { return (uint64)FMath::Clamp(FMath::RoundToInt(V * 128.0f), 0, 0xFFFF); };
-	const uint64 Key = Q(Color.R) | (Q(Color.G) << 16) | (Q(Color.B) << 32) | ((uint64)Surface << 48);
+	const bool bBase = BaseZ > TD::NoBaseZ * 0.5f;
+	const uint64 Key = Q(Color.R) | (Q(Color.G) << 16) | (Q(Color.B) << 32) | ((uint64)Surface << 48) | ((uint64)(bBase ? FMath::Clamp(FMath::RoundToInt(BaseZ), 1, 127) : 0) << 56);
 	if (const TStrongObjectPtr<UMaterialInstanceDynamic>* Found = Cache.Find(Key))
 	{
 		if (Found->IsValid())
@@ -2345,8 +2412,9 @@ UMaterialInterface* TD::SharedDetailMaterial(const FLinearColor& Color, ETDSurfa
 		}
 	}
 
-	// each surface: roughness, metalness, specular, relief strength, relief scale (per uu), relief pattern and how much the relief tints the colour
-	struct FPreset { float Roughness, Metallic, Specular, Bump, Scale, Pattern, Tone; };
+	// each surface: roughness, metalness, specular, relief strength, relief scale (per uu), relief pattern, how much the relief tints the
+	// colour, how strongly a painted pattern (6 and up) paints it, and the pattern a tower's grey plinth takes instead
+	struct FPreset { float Roughness, Metallic, Specular, Bump, Scale, Pattern, Tone, Paint = 1.0f, BasePattern = 15.0f; };
 	static const FPreset Presets[(int32)ETDSurface::Count] = {
 		{ 0.5f, 0.0f, 0.5f, 0.15f, 0.5f, 0.0f, 0.0f },		// Auto (unused)
 		{ 0.5f, 0.0f, 0.45f, 0.15f, 0.5f, 0.0f, 0.0f },		// Plain
@@ -2361,6 +2429,27 @@ UMaterialInterface* TD::SharedDetailMaterial(const FLinearColor& Color, ETDSurfa
 		{ 0.4f, 0.0f, 0.5f, 0.2f, 1.0f, 4.0f, 0.1f },		// Shell
 		{ 0.6f, 0.0f, 0.45f, 0.25f, 0.9f, 1.0f, 0.1f },		// Coral
 		{ 0.6f, 0.0f, 0.45f, 0.4f, 0.5f, 5.0f, 0.15f },		// Brain
+		{ 0.35f, 0.0f, 0.55f, 0.4f, 0.32f, 6.0f, 0.0f, 1.25f },		// Scales
+		{ 0.35f, 0.0f, 0.55f, 0.4f, 2.0f, 6.0f, 0.0f, 1.25f },		// ScalesSmall
+		{ 0.38f, 0.0f, 0.5f, 0.4f, 0.35f, 7.0f, 0.0f, 1.25f },		// Chitin
+		{ 0.4f, 0.0f, 0.5f, 0.4f, 0.4f, 7.0f, 0.0f, 0.7f },		// TowerChitin
+		{ 0.42f, 0.0f, 0.5f, 0.4f, 0.25f, 8.0f, 0.0f, 1.25f },		// Mottle
+		{ 0.42f, 0.0f, 0.5f, 0.4f, 0.16f, 8.0f, 0.0f, 1.25f },		// MottleLarge
+		{ 0.42f, 0.0f, 0.5f, 0.4f, 0.25f, 8.0f, 0.0f, 1.25f },		// TowerMottle
+		{ 0.42f, 0.0f, 0.5f, 0.4f, 0.22f, 9.0f, 0.0f, 1.25f },		// Plates
+		{ 0.6f, 0.0f, 0.45f, 0.4f, 0.35f, 10.0f, 0.0f, 1.25f },		// Knobs
+		{ 0.6f, 0.0f, 0.45f, 0.4f, 1.5f, 10.0f, 0.0f, 1.25f },		// KnobsSmall
+		{ 0.6f, 0.0f, 0.45f, 0.4f, 1.2f, 10.0f, 0.0f, 0.7f },		// Polyps
+		{ 0.42f, 0.0f, 0.5f, 0.4f, 0.22f, 11.0f, 0.0f, 1.3f },		// Speckle
+		{ 0.42f, 0.0f, 0.5f, 0.4f, 1.0f, 11.0f, 0.0f, 1.25f },		// SpeckleSmall
+		{ 0.42f, 0.0f, 0.5f, 0.4f, 0.3f, 11.0f, 0.0f, 1.0f },		// TowerSpeckle
+		{ 0.42f, 0.0f, 0.5f, 0.4f, 0.25f, 11.0f, 0.0f, 1.2f, 14.0f },	// PufferSkin (wooden barrel)
+		{ 0.4f, 0.0f, 0.5f, 0.4f, 0.3f, 12.0f, 0.0f, 1.25f },		// Net
+		{ 0.4f, 0.0f, 0.5f, 0.4f, 0.3f, 12.0f, 0.0f, 1.25f },		// TowerNet
+		{ 0.38f, 0.0f, 0.5f, 0.4f, 0.6f, 13.0f, 0.0f, 0.6f },		// TowerScales
+		{ 0.6f, 0.0f, 0.45f, 0.4f, 0.25f, 14.0f, 0.0f, 1.0f },		// Staves
+		{ 0.8f, 0.0f, 0.4f, 0.4f, 0.3f, 15.0f, 0.0f, 1.25f },		// Crust
+		{ 0.8f, 0.0f, 0.4f, 0.4f, 0.8f, 15.0f, 0.0f, 1.25f },		// CrustSmall
 	};
 	const FPreset& P = Presets[FMath::Clamp((int32)Surface, 0, (int32)ETDSurface::Count - 1)];
 	FLinearColor Tint(Color.R, Color.G, Color.B, 1.0f);
@@ -2382,6 +2471,9 @@ UMaterialInterface* TD::SharedDetailMaterial(const FLinearColor& Color, ETDSurfa
 	MID->SetScalarParameterValue(TEXT("BumpScale"), P.Scale);
 	MID->SetScalarParameterValue(TEXT("Pattern"), P.Pattern);
 	MID->SetScalarParameterValue(TEXT("Tone"), P.Tone);
+	MID->SetScalarParameterValue(TEXT("Paint"), P.Paint);
+	MID->SetScalarParameterValue(TEXT("BaseZ"), bBase ? BaseZ : TD::NoBaseZ);
+	MID->SetScalarParameterValue(TEXT("BasePattern"), P.BasePattern);
 	Cache.Add(Key, TStrongObjectPtr<UMaterialInstanceDynamic>(MID));
 	return MID;
 }

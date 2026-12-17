@@ -559,7 +559,7 @@ bool FATDItemCompareTest::RunTest(const FString& Parameters)
 	TD::CompareItems(New, FTDItem(), ETDTowerType::Jelly, Changes);
 	TestEqual(TEXT("Empty slot: every affix that applies is a gain"), Changes.Num(), 3);
 
-	TestEqual(TEXT("A loss without a plus sign"), TD::AffixDeltaText({ ETDAffix::ArmorPierce, -5.0f }), FString(TEXT("Loses: Ignores 5 armor")));
+	TestEqual(TEXT("A loss without a plus sign"), TD::AffixDeltaText({ ETDAffix::ArmorPierce, -5.0f }), FString(TEXT("-5 armor ignored")));
 
 	// drawbacks read with a minus sign, and taking one off reads as a gain
 	TestEqual(TEXT("Drawback text"), TD::AffixText({ ETDAffix::RatePct, -0.15f }), FString(TEXT("-15% attack speed")));
@@ -755,7 +755,7 @@ bool FATDFinalWaveTest::RunTest(const FString& Parameters)
 	TestEqual(TEXT("Regular boss wave 90 krakens"), Krakens(90), 9);
 	TestEqual(TEXT("Wave 100: four krakens and the Abyssal Kraken"), Krakens(100), 5);
 	TestEqual(TEXT("Wave 200: eight krakens and the Abyssal Kraken"), Krakens(200), 9);
-	TestTrue(TEXT("The final boss is far tougher than a kraken"), ATDEnemy::TitanHealthFactor >= 3.0f);
+	TestTrue(TEXT("The final boss is far tougher than a kraken"), ATDEnemy::TitanHealthFactor >= 2.0f);
 	TestTrue(TEXT("The final boss has a shield to break"), ATDEnemy::TitanShieldFraction > 0.0f && ATDEnemy::TitanShieldFraction <= 1.0f);
 	TestTrue(TEXT("The final boss resists bleed more than other bosses"), ATDEnemy::TitanBleedScale < ATDEnemy::BossBleedScale && ATDEnemy::BossBleedScale < 1.0f);
 
@@ -768,6 +768,8 @@ bool FATDFinalWaveTest::RunTest(const FString& Parameters)
 	TestEqual(TEXT("Wave pressure holds in endless mode"), TD::WavePressure(150), TD::WavePressure(100));
 	TestEqual(TEXT("No late pressure before it starts"), TD::WavePressureLatePart(TD::WavePressureLateFrom), 1.0f);
 	TestTrue(TEXT("Late pressure is part of the whole"), TD::WavePressureLatePart(100) <= TD::WavePressure(100));
+	TestEqual(TEXT("The final stretch adds its own climb"), TD::WavePressureLatePart(TD::WavePressureFinalFrom + 10),
+		FMath::Pow(TD::WavePressureLate, (float)(TD::WavePressureFinalFrom + 10 - TD::WavePressureLateFrom)) * FMath::Pow(TD::WavePressureFinal, 10.0f), 0.01f);
 
 	// endless waves grow several times faster than the normal curve did
 	const float NormalGrowth = TD::WaveHealthMultiplier(100) / TD::WaveHealthMultiplier(99);

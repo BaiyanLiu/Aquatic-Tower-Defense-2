@@ -9,53 +9,53 @@ namespace
 	const FTDSkillDef GSkills[TD::TowerTypeCount - 1][3] =
 	{
 		{	// Harpoon
-			{ TEXT("Piercing Bolt"),		TEXT("Harpoons pass through +1 enemy per rank"),				30 },
+			{ TEXT("Piercing Bolt"),		TEXT("Pierce 1 more enemy per rank"),				30 },
 			{ TEXT("Rapid Reload"),			TEXT("+15% attack speed per rank"),								25 },
-			{ TEXT("Poisoned Tip"),			TEXT("Poison: 3 damage every 0.5s for 2s per rank"),			30 },
+			{ TEXT("Poisoned Tip"),			TEXT("Poison: +3 damage every 0.5s for 2s, per rank"),			30 },
 		},
 		{	// Jellyfish
-			{ TEXT("Deep Sting"),			TEXT("Slows enemies 4% more per rank"),							30 },
+			{ TEXT("Deep Sting"),			TEXT("+4% slow strength per rank"),							30 },
 			{ TEXT("Neurotoxin"),			TEXT("+50% damage to slowed enemies per rank"),					40 },
 			{ TEXT("Wide Bloom"),			TEXT("+0.15 tiles range per rank"),								25 },
 		},
 		{	// Puffer
 			{ TEXT("Big Spines"),			TEXT("+0.25 tiles splash radius per rank"),						30 },
-			{ TEXT("Shrapnel"),				TEXT("Spine patch deals 25% damage over 2s per rank"),			45 },
-			{ TEXT("Concussion"),			TEXT("7% chance per rank to stun for 0.6s"),					40 },
+			{ TEXT("Shrapnel"),				TEXT("Bombs leave spikes: 25% of bomb damage over 2s, per rank"),			45 },
+			{ TEXT("Concussion"),			TEXT("+7% stun chance (0.6s) per rank"),					40 },
 		},
 		{	// Eel
 			{ TEXT("Overcharge"),			TEXT("+1 chain target per rank"),								50 },
-			{ TEXT("Paralyzing Shock"),		TEXT("6% chance per rank to stun each enemy hit"),				40 },
+			{ TEXT("Paralyzing Shock"),		TEXT("+6% stun chance (0.6s) per rank"),				40 },
 			{ TEXT("Conductor"),			TEXT("+20% damage to armored enemies per rank"),				45 },
 		},
 		{	// Mantis Shrimp
 			{ TEXT("Heavy Clubs"),		TEXT("+15% damage per rank"),									15 },
-			{ TEXT("Moulted Shell"),	TEXT("+10% sell value per rank"),								10 },
+			{ TEXT("Moulted Shell"),	TEXT("+10% sell refund per rank"),								10 },
 			{ TEXT("Keen Eyes"),		TEXT("+20% XP gain per rank"),									15 },
 		},
 		{	// Octopus
 			{ TEXT("Rough Edges"),			TEXT("+15% damage per rank"),									15 },
-			{ TEXT("Eight Arms"),		TEXT("Each volley hits +1 more enemy per rank"),				25 },
+			{ TEXT("Eight Arms"),		TEXT("Throws at 1 more enemy per rank"),				25 },
 			{ TEXT("Strong Throw"),			TEXT("+0.1 tiles range per rank"),								10 },
 		},
 		{	// Lionfish
 			{ TEXT("Potent Venom"),		TEXT("+30% poison damage per rank"),							25 },
-			{ TEXT("Lingering Venom"),		TEXT("Poison lasts +1 second per rank"),						25 },
+			{ TEXT("Lingering Venom"),		TEXT("Poison lasts +1s per rank"),						25 },
 			{ TEXT("Reef Forager"),					TEXT("+15% item drop chance per rank"),							15 },
 		},
 		{	// Sawfish
-			{ TEXT("Serrated Teeth"),		TEXT("Bleed takes +0.5% more health per tick per rank"),		25 },
-			{ TEXT("Tooth Spray"),		TEXT("Teeth also hit +1 nearby enemy per rank"),				30 },
+			{ TEXT("Serrated Teeth"),		TEXT("Bleed: +0.5% current health per tick, per rank"),		25 },
+			{ TEXT("Tooth Spray"),		TEXT("Hits 1 more nearby enemy (50% damage) per rank"),				30 },
 			{ TEXT("Electric Snout"),	TEXT("+0.15 tiles range per rank"),								15 },
 		},
 		{	// Humpback
 			{ TEXT("Melody"),				TEXT("Aura also gives +5% damage per rank"),					20 },
 			{ TEXT("Deep Channel"),		TEXT("+0.15 tiles aura range per rank"),						20 },
-			{ TEXT("Passed-On Songs"),	TEXT("Towers in the aura gain +1.5 XP per second per rank"),	25 },
+			{ TEXT("Passed-On Songs"),	TEXT("Aura gives +1.5 XP/s per rank"),	25 },
 		},
 		{	// Acid Vent
-			{ TEXT("Stronger Acid"),		TEXT("Aura lowers armor by 5 more per rank"),					25 },
-			{ TEXT("Silt Plume"),	TEXT("Aura slows enemies by 6% per rank"),						30 },
+			{ TEXT("Stronger Acid"),		TEXT("Aura strips 5 more armor per rank"),					25 },
+			{ TEXT("Silt Plume"),	TEXT("Aura slows enemies 6% per rank"),						30 },
 			{ TEXT("Mineral Growth"),		TEXT("+25% XP gain per rank"),									15 },
 		},
 	};
@@ -64,43 +64,43 @@ namespace
 	const FTDFormDef GForms[TD::TowerTypeCount - 1][TD::FormsPerTower] =
 	{
 		{	// Harpoon
-			{ TEXT("Swordfish"),		TEXT("Fires two harpoons per shot, at two targets"),		TEXT("Each harpoon deals 65% damage") },
-			{ TEXT("Narwhal"),			TEXT("Harpoons pass through 2 more enemies, ignore 20 armor"),	TEXT("-15% attack speed") },
+			{ TEXT("Swordfish"),		TEXT("Fires 2 harpoons at 2 targets"),		TEXT("Harpoons deal 65% damage") },
+			{ TEXT("Narwhal"),			TEXT("Pierce 2 more enemies, ignore 20 armor"),	TEXT("-15% attack speed") },
 		},
 		{	// Jellyfish
-			{ TEXT("Box Jelly"),		TEXT("Pulses poison: 50% of damage every 0.5s for 2s"),		TEXT("Slows 10% less") },
-			{ TEXT("Moon Jelly"),		TEXT("Every 3rd pulse stuns everything in range for 0.5s"),	TEXT("-15% attack speed") },
+			{ TEXT("Box Jelly"),		TEXT("Pulses poison: 50% of damage every 0.5s for 2s"),		TEXT("-10% slow strength") },
+			{ TEXT("Moon Jelly"),		TEXT("Every 3rd pulse stuns all in range for 0.5s"),	TEXT("-15% attack speed") },
 		},
 		{	// Puffer
-			{ TEXT("Cluster Puffer"),	TEXT("Each bomb bursts into 3 bomblets around the target"),	TEXT("Bomblets deal 45% damage, smaller splash") },
-			{ TEXT("Deep Lobber"),		TEXT("+2 tiles range, aims at the toughest creature"),		TEXT("-20% attack speed") },
+			{ TEXT("Cluster Puffer"),	TEXT("Bombs burst into 3 bomblets"),	TEXT("Bomblets deal 45% damage, smaller splash") },
+			{ TEXT("Deep Lobber"),		TEXT("+2 tiles range, aims at the toughest enemy"),		TEXT("-20% attack speed") },
 		},
 		{	// Eel
-			{ TEXT("Storm Eel"),		TEXT("Chain jumps twice as far and doesn't weaken"),		TEXT("-20% damage") },
+			{ TEXT("Storm Eel"),		TEXT("Chains reach twice as far without weakening"),		TEXT("-20% damage") },
 			{ TEXT("Overload Eel"),		TEXT("+80% damage, every hit stuns for 0.4s"),				TEXT("Chains to half as many enemies") },
 		},
 		{	// Mantis Shrimp
-			{ TEXT("Smasher"),			TEXT("Punches send a shockwave: 50% damage within 1 tile"),	TEXT("The shockwave doesn't stun") },
-			{ TEXT("Spearer"),			TEXT("+1.5 tiles range, +30% damage, hits swimming"),			TEXT("No stun") },
+			{ TEXT("Smasher"),			TEXT("Punches send a shockwave: 50% damage within 1 tile"),	TEXT("Shockwave doesn't stun") },
+			{ TEXT("Spearer"),			TEXT("+1.5 tiles range, +30% damage, hits swimming enemies"),			TEXT("Punches no longer stun") },
 		},
 		{	// Octopus
-			{ TEXT("Juggler"),			TEXT("Each volley throws at 2 more enemies"),				TEXT("-30% damage") },
+			{ TEXT("Juggler"),			TEXT("Throws at 2 more enemies per volley"),				TEXT("-30% damage") },
 			{ TEXT("Blue-ringed"),		TEXT("Stones poison: 100% of damage every 0.5s for 2s"),	TEXT("-25% attack speed") },
 		},
 		{	// Lionfish
-			{ TEXT("Venom Cloud"),		TEXT("Spines spread their poison within 1 tile"),			TEXT("The cloud deals no direct damage") },
-			{ TEXT("Paralytic Venom"),	TEXT("Poisoned creatures are slowed by 25%"),				TEXT("-15% poison damage") },
+			{ TEXT("Venom Cloud"),		TEXT("Poison spreads within 1 tile"),			TEXT("Spread deals no hit damage") },
+			{ TEXT("Paralytic Venom"),	TEXT("Poisoned enemies are slowed by 25%"),				TEXT("-15% poison damage") },
 		},
 		{	// Sawfish
-			{ TEXT("Ripper"),			TEXT("+100% damage to bleeding creatures, bleed lasts 5s"),	TEXT("-20% attack speed") },
-			{ TEXT("Sweeper"),			TEXT("Every throw also slashes all creatures within 1.2 tiles"),	TEXT("The slash only bleeds, no direct damage") },
+			{ TEXT("Ripper"),			TEXT("+100% damage to bleeding enemies, bleed lasts 5s"),	TEXT("-20% attack speed") },
+			{ TEXT("Sweeper"),			TEXT("Throws also slash all enemies within 1.2 tiles"),	TEXT("Slash only bleeds") },
 		},
 		{	// Humpback
-			{ TEXT("Sonar Whale"),		TEXT("Aura gives attack towers +0.5 tiles range"),	TEXT("No attack speed bonus") },
-			{ TEXT("Chorus Whale"),		TEXT("+1.5 tiles aura range"),								TEXT("Aura bonuses are 35% weaker") },
+			{ TEXT("Sonar Whale"),		TEXT("Aura gives +0.5 tiles range"),	TEXT("No attack speed bonus") },
+			{ TEXT("Chorus Whale"),		TEXT("+1.5 tiles aura range"),								TEXT("-35% aura bonuses") },
 		},
 		{	// Acid Vent
-			{ TEXT("Cold Seep"),		TEXT("Aura slows creatures by 25%"),	TEXT("No armor reduction") },
+			{ TEXT("Cold Seep"),		TEXT("Aura slows enemies 25%"),	TEXT("Doesn't strip armor") },
 			{ TEXT("Black Smoker"),		TEXT("Aura cuts 50% more armor"),							TEXT("-0.5 tiles aura range") },
 		},
 	};
@@ -283,12 +283,16 @@ int32 TD::SalvageValue(ETDRarity Rarity)
 	}
 }
 
-FString TD::AffixText(const FTDAffix& Affix)
+FString TD::AffixText(const FTDAffix& Affix, ETDTowerType Tower)
 {
 	// drawbacks are stored as negative values and read "-15% attack speed"
 	const TCHAR* Sign = Affix.Value < 0.0f ? TEXT("-") : TEXT("+");
 	const float V = FMath::Abs(Affix.Value);
 	const int32 Pct = FMath::RoundToInt(V * 100);
+	// one decimal, without a trailing ".0" ("5" rather than "5.0")
+	auto Num = [](float N) { FString S = FString::Printf(TEXT("%.1f"), N); S.RemoveFromEnd(TEXT(".0")); return S; };
+	// item chain and splash add to the Eel's chain and the Puffer's splash; on other towers they are extra hits at half damage
+	const bool bTowerKnown = Tower != ETDTowerType::Count && Tower != ETDTowerType::Wall;
 	switch (Affix.Type)
 	{
 	case ETDAffix::DamagePct:		return FString::Printf(TEXT("%s%d%% damage"), Sign, Pct);
@@ -296,25 +300,35 @@ FString TD::AffixText(const FTDAffix& Affix)
 	case ETDAffix::RatePct:			return FString::Printf(TEXT("%s%d%% attack speed"), Sign, Pct);
 	case ETDAffix::Range:			return FString::Printf(TEXT("%s%.2f tiles range"), Sign, V);
 	case ETDAffix::RangePct:		return FString::Printf(TEXT("%s%d%% range"), Sign, Pct);
-	case ETDAffix::Crit:			return FString::Printf(TEXT("%s%d%% critical hit chance"), Sign, Pct);
+	case ETDAffix::Crit:			return FString::Printf(TEXT("%s%d%% crit chance"), Sign, Pct);
 	case ETDAffix::SlowStrength:	return FString::Printf(TEXT("%s%d%% slow strength"), Sign, Pct);
-	case ETDAffix::Chain:			return FString::Printf(TEXT("%s%d chain target%s"), Sign, FMath::RoundToInt(V), FMath::RoundToInt(V) == 1 ? TEXT("") : TEXT("s"));
-	case ETDAffix::Splash:			return FString::Printf(TEXT("%s%.2f tiles splash radius"), Sign, V);
+	case ETDAffix::Chain:
+		if (bTowerKnown && Tower != ETDTowerType::Eel && Affix.Value > 0.0f)
+		{
+			return FString::Printf(TEXT("Hits chain to %d more %s (50%% damage)"), FMath::RoundToInt(V), FMath::RoundToInt(V) == 1 ? TEXT("enemy") : TEXT("enemies"));
+		}
+		return FString::Printf(TEXT("%s%d chain target%s"), Sign, FMath::RoundToInt(V), FMath::RoundToInt(V) == 1 ? TEXT("") : TEXT("s"));
+	case ETDAffix::Splash:
+		if (bTowerKnown && Tower != ETDTowerType::Puffer && Affix.Value > 0.0f)
+		{
+			return FString::Printf(TEXT("Hits splash 50%% damage within %.2f tiles"), V);
+		}
+		return FString::Printf(TEXT("%s%.2f tiles splash radius"), Sign, V);
 	case ETDAffix::XpPct:			return FString::Printf(TEXT("%s%d%% XP gain"), Sign, Pct);
 	case ETDAffix::BountyPct:		return FString::Printf(TEXT("%s%d%% pearls from kills"), Sign, Pct);
 	case ETDAffix::ArmorPierce:		return FString::Printf(TEXT("Ignores %d armor"), FMath::RoundToInt(V));
-	case ETDAffix::GoldTrickle:		return FString::Printf(TEXT("%s%.2f pearls per second during waves"), Sign, V);
-	case ETDAffix::XpTrickle:		return FString::Printf(TEXT("%s%.1f XP per second during waves"), Sign, V);
-	case ETDAffix::Poison:			return FString::Printf(TEXT("Hits poison for %.1f damage every 0.5s (2s)"), V);
-	case ETDAffix::OnHitSlow:		return FString::Printf(TEXT("Hits slow enemies by %d%% for 1s"), Pct);
+	case ETDAffix::GoldTrickle:		return FString::Printf(TEXT("%s%.2f pearls/s during waves"), Sign, V);
+	case ETDAffix::XpTrickle:		return FString::Printf(TEXT("%s%s XP/s during waves"), Sign, *Num(V));
+	case ETDAffix::Poison:			return FString::Printf(TEXT("Poison: %s damage every 0.5s for 2s"), *Num(V));
+	case ETDAffix::OnHitSlow:		return FString::Printf(TEXT("Hits slow enemies %d%% for 1s"), Pct);
 	case ETDAffix::ItemChance:		return FString::Printf(TEXT("%s%d%% item drop chance"), Sign, Pct);
-	case ETDAffix::Stun:			return FString::Printf(TEXT("%s%d%% chance to stun for 0.6s"), Sign, Pct);
-	case ETDAffix::Bleed:			return FString::Printf(TEXT("Hits bleed %.1f%% of current health every 0.5s (3s)"), V);
+	case ETDAffix::Stun:			return FString::Printf(TEXT("%s%d%% stun chance (0.6s)"), Sign, Pct);
+	case ETDAffix::Bleed:			return FString::Printf(TEXT("Bleed: %s%% of current health every 0.5s for 3s"), *Num(V));
 	case ETDAffix::ArmoredDamage:	return FString::Printf(TEXT("%s%d%% damage to armored enemies"), Sign, Pct);
 	case ETDAffix::BossDamage:		return FString::Printf(TEXT("%s%d%% damage to bosses and elites"), Sign, Pct);
 	case ETDAffix::Execute:			return FString::Printf(TEXT("%s%d%% damage to enemies below %d%% health"), Sign, Pct, FMath::RoundToInt(ExecuteThreshold * 100));
 	case ETDAffix::AirDamage:		return FString::Printf(TEXT("%s%d%% damage to swimming enemies"), Sign, Pct);
-	case ETDAffix::CritDamage:		return FString::Printf(TEXT("%s%d%% critical hit damage"), Sign, Pct);
+	case ETDAffix::CritDamage:		return FString::Printf(TEXT("%s%d%% crit damage"), Sign, Pct);
 	default:						return FString();
 	}
 }
@@ -345,13 +359,17 @@ void TD::CompareItems(const FTDItem& New, const FTDItem& Old, ETDTowerType Tower
 	}
 }
 
-FString TD::AffixDeltaText(const FTDAffix& Change)
+FString TD::AffixDeltaText(const FTDAffix& Change, ETDTowerType Tower)
 {
 	if (Change.Value >= 0.0f)
 	{
-		return AffixText(Change);
+		return AffixText(Change, Tower);
 	}
-	const FString Text = AffixText({ Change.Type, -Change.Value });
+	if (Change.Type == ETDAffix::ArmorPierce)
+	{
+		return FString::Printf(TEXT("-%d armor ignored"), FMath::RoundToInt(-Change.Value));
+	}
+	const FString Text = AffixText({ Change.Type, -Change.Value }, Tower);
 	return Text.StartsWith(TEXT("+")) ? TEXT("-") + Text.RightChop(1) : TEXT("Loses: ") + Text;
 }
 
@@ -508,15 +526,15 @@ const TCHAR* TD::UniqueDescription(ETDUnique Unique)
 {
 	switch (Unique)
 	{
-	case ETDUnique::Trident:		return TEXT("Every 3rd attack also strikes the 2 nearest other creatures in range for full damage.");
-	case ETDUnique::LeviathanJaw:	return TEXT("Creatures this tower kills burst, dealing 15% of their max health to creatures within 1 tile.");
-	case ETDUnique::AbyssalAnchor:	return TEXT("Hits hold crawling creatures in place for 0.4s (each creature at most once every 3s).");
-	case ETDUnique::TearOfMoon:		return TEXT("Critical hits arc to one more creature for 50% of the damage.");
-	case ETDUnique::HeartOfCoral:	return TEXT("+1% damage for each wave cleared while on this tower, up to +60%. Starts over if taken off.");
-	case ETDUnique::BlackTide:		return TEXT("When a creature carrying this tower's poison or bleed dies, the effect jumps to the nearest creature within 1.5 tiles.");
-	case ETDUnique::CompassOfTides:	return TEXT("+1 tile range, and the tower can hit swimming creatures.");
-	case ETDUnique::GildedConch:	return TEXT("Kills give +1 pearl. Each wave cleared, the tower gives pearls equal to its level.");
-	case ETDUnique::KrakensHeart:	return TEXT("Towers on the 8 tiles around this one get +15% damage and +15% attack speed.");
+	case ETDUnique::Trident:		return TEXT("Every 3rd attack also hits the 2 nearest enemies in range for full damage.");
+	case ETDUnique::LeviathanJaw:	return TEXT("Kills explode for 15% of the victim's max health within 1 tile.");
+	case ETDUnique::AbyssalAnchor:	return TEXT("Hits pin crawlers in place for 0.4s (once per enemy every 3s).");
+	case ETDUnique::TearOfMoon:		return TEXT("Crits arc to 1 more enemy for 50% damage.");
+	case ETDUnique::HeartOfCoral:	return TEXT("+1% damage per wave cleared while equipped (max +60%). Resets if unequipped.");
+	case ETDUnique::BlackTide:		return TEXT("Poison and bleed jump to the nearest enemy within 1.5 tiles when the carrier dies.");
+	case ETDUnique::CompassOfTides:	return TEXT("+1 tile range. Can hit swimming enemies.");
+	case ETDUnique::GildedConch:	return TEXT("+1 pearl per kill. On wave clear, gain pearls equal to tower level.");
+	case ETDUnique::KrakensHeart:	return TEXT("Adjacent towers (all 8 tiles) get +15% damage and attack speed.");
 	default:						return TEXT("");
 	}
 }

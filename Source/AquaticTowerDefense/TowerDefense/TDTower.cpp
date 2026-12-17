@@ -161,14 +161,14 @@ namespace
 			Style.MossDark = FLinearColor(0.33f, 0.39f, 0.22f);
 			break;
 		case 1:
-			Style.Stone = FLinearColor(0.13f, 0.14f, 0.16f);
-			Style.Top = FLinearColor(0.21f, 0.22f, 0.24f);
-			Style.Moss = FLinearColor(0.1f, 0.26f, 0.24f);
-			Style.MossDark = FLinearColor(0.07f, 0.19f, 0.18f);
+			Style.Stone = FLinearColor(0.147f, 0.163f, 0.187f);
+			Style.Top = FLinearColor(0.241f, 0.257f, 0.281f);
+			Style.Moss = FLinearColor(0.097f, 0.252f, 0.305f);
+			Style.MossDark = FLinearColor(0.067f, 0.179f, 0.222f);
 			break;
 		case 2:
-			Style.Stone = FLinearColor(0.33f, 0.37f, 0.34f);
-			Style.Top = FLinearColor(0.43f, 0.46f, 0.42f);
+			Style.Stone = FLinearColor(0.302f, 0.335f, 0.37f);
+			Style.Top = FLinearColor(0.38f, 0.419f, 0.46f);
 			Style.Moss = FLinearColor(0.2f, 0.42f, 0.22f);
 			Style.MossDark = FLinearColor(0.14f, 0.32f, 0.17f);
 			break;
@@ -1186,24 +1186,24 @@ FString ATDTower::GetSpecialText() const
 		}
 		else
 		{
-			Aura = FString::Printf(TEXT("%d armor, %d%% slower"), FMath::RoundToInt(Stats.AuraArmor), FMath::RoundToInt((1.0f - Stats.AuraSlow) * 100));
+			Aura = FString::Printf(TEXT("strips %d armor, slows %d%%"), FMath::RoundToInt(-Stats.AuraArmor), FMath::RoundToInt((1.0f - Stats.AuraSlow) * 100));
 		}
 		return FString::Printf(TEXT("%s aura: %s"), FormDef->Name, *Aura);
 	}
 	switch (Type)
 	{
 	case ETDTowerType::Wall:		return TEXT("Blocks the path. No attack.");
-	case ETDTowerType::Harpoon:		return GetSkillRank(HarpoonPiercing) > 0 ? FString::Printf(TEXT("Harpoons pass through %d extra %s"), GetSkillRank(HarpoonPiercing), GetSkillRank(HarpoonPiercing) == 1 ? TEXT("enemy") : TEXT("enemies")) : FString(TEXT("Long range, one enemy at a time"));
-	case ETDTowerType::Jelly:		return FString::Printf(TEXT("Slows enemies to %d%% speed for %.1f seconds"), FMath::RoundToInt(Stats.SlowFactor * 100), JellySlowDuration);
-	case ETDTowerType::Puffer:		return FString::Printf(TEXT("Splash radius: %.2f tiles"), Stats.Splash);
+	case ETDTowerType::Harpoon:		return GetSkillRank(HarpoonPiercing) > 0 ? FString::Printf(TEXT("Harpoons pierce %d more %s"), GetSkillRank(HarpoonPiercing), GetSkillRank(HarpoonPiercing) == 1 ? TEXT("enemy") : TEXT("enemies")) : FString(TEXT("Long range, one enemy at a time"));
+	case ETDTowerType::Jelly:		return FString::Printf(TEXT("Slows enemies %d%% for %.1fs"), FMath::RoundToInt((1.0f - Stats.SlowFactor) * 100), JellySlowDuration);
+	case ETDTowerType::Puffer:		return FString::Printf(TEXT("%.2f tiles splash radius"), Stats.Splash);
 	case ETDTowerType::Eel:			return FString::Printf(TEXT("Chains to %d enemies, ignores armor"), Stats.Chain);
-	case ETDTowerType::Mantis:		return FString::Printf(TEXT("Punch: stuns for %.1fs. Crawling only"), MantisStun);
+	case ETDTowerType::Mantis:		return FString::Printf(TEXT("Punches stun for %.1fs, crawling only"), MantisStun);
 	case ETDTowerType::Octopus:		return FString::Printf(TEXT("Throws at %d enemies per volley"), 1 + GetSkillRank(OctopusArms));
 	case ETDTowerType::Lionfish:		return FString::Printf(TEXT("Poison: %.1f damage every 0.5s for %.1fs"), Stats.PoisonPerTick, Stats.PoisonDuration);
 	case ETDTowerType::Sawfish:		return FString::Printf(TEXT("Bleed: %.1f%% of current health every 0.5s for %.0fs"), Stats.BleedPercent, Stats.BleedDuration);
 	case ETDTowerType::Humpback:	return FString::Printf(TEXT("Aura: +%d%% attack speed, +%d%% damage"), FMath::RoundToInt(Stats.AuraRate * 100), FMath::RoundToInt(Stats.AuraDamage * 100));
-	case ETDTowerType::AcidVent:	return FString::Printf(TEXT("Aura: %d armor%s"), FMath::RoundToInt(Stats.AuraArmor),
-		Stats.AuraSlow < 1.0f ? *FString::Printf(TEXT(", %d%% slower"), FMath::RoundToInt((1.0f - Stats.AuraSlow) * 100)) : TEXT(""));
+	case ETDTowerType::AcidVent:	return FString::Printf(TEXT("Aura: strips %d armor%s"), FMath::RoundToInt(-Stats.AuraArmor),
+		Stats.AuraSlow < 1.0f ? *FString::Printf(TEXT(", slows %d%%"), FMath::RoundToInt((1.0f - Stats.AuraSlow) * 100)) : TEXT(""));
 	default:						return FString();
 	}
 }

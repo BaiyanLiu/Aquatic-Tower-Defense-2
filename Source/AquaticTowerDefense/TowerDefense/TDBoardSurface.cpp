@@ -126,7 +126,7 @@ void TDBoardSurface::BuildTiles(const FStyle& Style, TFunctionRef<bool(const FIn
 	const float Step = Tile / (N - 1);
 	const int32 Seed = Style.Seed;
 
-	const FLinearColor PebbleColors[] = { FLinearColor(0.26f, 0.32f, 0.3f), FLinearColor(0.18f, 0.21f, 0.23f), FLinearColor(0.45f, 0.42f, 0.32f), FLinearColor(0.11f, 0.13f, 0.15f) };
+	const FLinearColor PebbleColors[] = { FLinearColor(0.295f, 0.368f, 0.375f), FLinearColor(0.202f, 0.238f, 0.269f), FLinearColor(0.45f, 0.42f, 0.32f), FLinearColor(0.122f, 0.148f, 0.175f) };
 	FRandomStream TileRand(1337);	// the same per-tile colour steps as today's tiles
 	FRandomStream Scatter(Seed + 9);
 
@@ -143,7 +143,7 @@ void TDBoardSurface::BuildTiles(const FStyle& Style, TFunctionRef<bool(const FIn
 			}
 			const FVector C3 = CellCentre(Cell);
 			const FVector2f Centre((float)C3.X, (float)C3.Y);
-			const FLinearColor Base = Mul(FLinearColor(0.2f + Noise + Checker, 0.3f + Noise + Checker, 0.27f + Noise * 0.5f), Style.Tint);
+			const FLinearColor Base = Mul(FLinearColor(0.219f + Noise + Checker, 0.335f + Noise + Checker, 0.352f + Noise * 0.5f), Style.Tint);
 
 			// this tile's pebbles and shell bits, kept off the worn edge where they would hang over
 			TArray<FPebble> Pebbles;
@@ -291,7 +291,7 @@ void TDBoardSurface::BuildTiles(const FStyle& Style, TFunctionRef<bool(const FIn
 void TDBoardSurface::BuildSlab(const FStyle& Style, const FVector2D& Size, float TopZ, float Height, FTDSculptMesh& Out)
 {
 	const int32 Seed = Style.Seed + 6;
-	const FLinearColor Base = Mul(FLinearColor(0.05f, 0.09f, 0.1f), Style.Tint);
+	const FLinearColor Base = Mul(FLinearColor(0.051f, 0.091f, 0.116f), Style.Tint);
 	const FLinearColor Moss = Mul(FLinearColor(0.05f, 0.16f, 0.08f), Style.Tint);
 	FRandomStream Rand(Seed + 9);
 	// barnacles on the sides: positions along the perimeter (uu) and depth below the top
@@ -317,7 +317,7 @@ void TDBoardSurface::BuildSlab(const FStyle& Style, const FVector2D& Size, float
 			if (D < B.R)
 			{
 				// a pale cone with a dark opening
-				Col = D < B.R * 0.4f ? FLinearColor(0.02f, 0.03f, 0.03f) : FLinearColor(0.14f, 0.17f, 0.16f) * (1.2f - (Down - B.Down) / B.R * 0.4f);
+				Col = D < B.R * 0.4f ? FLinearColor(0.021f, 0.031f, 0.034f) : FLinearColor(0.158f, 0.195f, 0.199f) * (1.2f - (Down - B.Down) / B.R * 0.4f);
 			}
 		}
 		return Col;
@@ -379,8 +379,8 @@ void TDBoardSurface::BuildSlab(const FStyle& Style, const FVector2D& Size, float
 void TDBoardSurface::BuildFloor(const FStyle& Style, float Size, float Z, FTDSculptMesh& Out)
 {
 	const int32 Seed = Style.Seed + 4;
-	const FLinearColor Base = Mul(FLinearColor(0.035f, 0.11f, 0.12f), Style.Tint);
-	const FLinearColor Silt = Mul(FLinearColor(0.008f, 0.019f, 0.014f), Style.Tint);
+	const FLinearColor Base = Mul(FLinearColor(0.031f, 0.098f, 0.14f), Style.Tint);
+	const FLinearColor Silt = Mul(FLinearColor(0.008f, 0.021f, 0.022f), Style.Tint);
 	constexpr float Spacing = 16.0f;
 	const int32 N = FMath::CeilToInt(Size / Spacing) + 1;
 	const float Half = Size * 0.5f;

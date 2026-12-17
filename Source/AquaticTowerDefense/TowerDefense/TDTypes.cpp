@@ -318,7 +318,8 @@ float TD::WavePressure(int32 Wave)
 float TD::WavePressureLatePart(int32 Wave)
 {
 	const int32 W = FMath::Min(Wave, FinalWave);
-	return FMath::Pow(WavePressureLate, (float)FMath::Max(0, W - WavePressureLateFrom));
+	return FMath::Pow(WavePressureLate, (float)FMath::Max(0, W - WavePressureLateFrom))
+		* FMath::Pow(WavePressureFinal, (float)FMath::Max(0, W - WavePressureFinalFrom));
 }
 
 float TD::EndlessHealthFactor(int32 Wave)
