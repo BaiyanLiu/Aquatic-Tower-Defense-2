@@ -117,6 +117,35 @@ bool FATDPlacementTest::RunTest(const FString& Parameters)
 	return true;
 }
 
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FATDWallDragTest, "ATD.Logic.Pathing.WallDragLine", ATDTestFlags)
+bool FATDWallDragTest::RunTest(const FString& Parameters)
+{
+	TArray<FIntPoint> Line;
+	TD::WallDragLine(FIntPoint(2, 3), FIntPoint(2, 3), Line);
+	TestEqual(TEXT("No cells when the drag stays put"), Line.Num(), 0);
+
+	TD::WallDragLine(FIntPoint(2, 3), FIntPoint(6, 3), Line);
+	TestEqual(TEXT("A straight drag fills every tile after the first"), Line.Num(), 4);
+	TestTrue(TEXT("Straight drag ends on the cursor"), Line.Num() == 4 && Line.Last() == FIntPoint(6, 3));
+
+	TD::WallDragLine(FIntPoint(5, 5), FIntPoint(5, 1), Line);
+	TestTrue(TEXT("Dragging up runs up the column"), Line.Num() == 4 && Line[0] == FIntPoint(5, 4) && Line.Last() == FIntPoint(5, 1));
+
+	// a diagonal drag becomes a staircase: every step is to a side neighbour, so no creature fits between two walls
+	TD::WallDragLine(FIntPoint(0, 0), FIntPoint(3, -3), Line);
+	TestEqual(TEXT("Diagonal drag takes one tile per step"), Line.Num(), 6);
+	FIntPoint Prev(0, 0);
+	bool bSideSteps = true;
+	for (const FIntPoint& Cell : Line)
+	{
+		bSideSteps &= FMath::Abs(Cell.X - Prev.X) + FMath::Abs(Cell.Y - Prev.Y) == 1;
+		Prev = Cell;
+	}
+	TestTrue(TEXT("Every step is to a side neighbour"), bSideSteps);
+	TestTrue(TEXT("Diagonal drag ends on the cursor"), Line.Num() > 0 && Line.Last() == FIntPoint(3, -3));
+	return true;
+}
+
 // ---------------------------------------------------------------------------------------------
 // Combat math
 // ---------------------------------------------------------------------------------------------
@@ -172,7 +201,7 @@ bool FATDDamageRangeTest::RunTest(const FString& Parameters)
 	}
 
 	// precise towers are tight, chaotic ones wide
-	TestTrue(TEXT("Harpoon tighter than Octopus"), TD::TowerDamageSpread(ETDTowerType::Harpoon) < TD::TowerDamageSpread(ETDTowerType::Octopus));
+	TestTrue(TEXT("Archerfish tighter than Octopus"), TD::TowerDamageSpread(ETDTowerType::Archerfish) < TD::TowerDamageSpread(ETDTowerType::Octopus));
 	TestTrue(TEXT("Mantis tighter than Puffer"), TD::TowerDamageSpread(ETDTowerType::Mantis) < TD::TowerDamageSpread(ETDTowerType::Puffer));
 	TestTrue(TEXT("Eel is the widest"), TD::TowerDamageSpread(ETDTowerType::Eel) >= TD::TowerDamageSpread(ETDTowerType::Puffer));
 
@@ -311,14 +340,14 @@ bool FATDXpCurveTest::RunTest(const FString& Parameters)
 	TestEqual(TEXT("Skill rank 2 needs level 5"), TD::SkillLevelRequirement(2), 5);
 	TestEqual(TEXT("Top skill rank reachable"), TD::SkillLevelRequirement(TD::MaxSkillRank) <= TD::MaxTowerLevel, true);
 	TestTrue(TEXT("Enough skill points for every rank"), TD::MaxTowerLevel >= TD::SkillsPerTower * TD::MaxSkillRank);
-	TestEqual(TEXT("Skill cost"), TD::SkillCost(ETDTowerType::Harpoon, 0, 7), FMath::RoundToInt(TD::Skill(ETDTowerType::Harpoon, 0)->BaseCost * 7 * 7 * TD::SkillCostRankScale));
-	TestTrue(TEXT("Skill ranks get dearer faster than linearly"), TD::SkillCost(ETDTowerType::Harpoon, 0, 7) > 7 * TD::SkillCost(ETDTowerType::Harpoon, 0, 1));
+	TestEqual(TEXT("Skill cost"), TD::SkillCost(ETDTowerType::Archerfish, 0, 7), FMath::RoundToInt(TD::Skill(ETDTowerType::Archerfish, 0)->BaseCost * 7 * 7 * TD::SkillCostRankScale));
+	TestTrue(TEXT("Skill ranks get dearer faster than linearly"), TD::SkillCost(ETDTowerType::Archerfish, 0, 7) > 7 * TD::SkillCost(ETDTowerType::Archerfish, 0, 1));
 	FTDItem Item;
 	Item.Level = 95;
 	Item.Rarity = ETDRarity::Legendary;
 	TestEqual(TEXT("Item upgrade cost"), TD::UpgradeCost(Item), 630);
-	TestEqual(TEXT("Range at level 20"), TD::TowerRange(ETDTowerType::Harpoon, 20), 5.95f, 0.001f);
-	TestEqual(TEXT("Range at the top level"), TD::TowerRange(ETDTowerType::Harpoon, TD::MaxTowerLevel), 6.2f, 0.001f);
+	TestEqual(TEXT("Range at level 20"), TD::TowerRange(ETDTowerType::Archerfish, 20), 5.95f, 0.001f);
+	TestEqual(TEXT("Range at the top level"), TD::TowerRange(ETDTowerType::Archerfish, TD::MaxTowerLevel), 6.2f, 0.001f);
 	return true;
 }
 
@@ -510,14 +539,14 @@ bool FATDItemTest::RunTest(const FString& Parameters)
 	// affix applicability
 	TestFalse(TEXT("Walls take nothing"), TD::AffixApplies(ETDAffix::DamagePct, ETDTowerType::Wall));
 	TestTrue(TEXT("Slow strength on jellyfish"), TD::AffixApplies(ETDAffix::SlowStrength, ETDTowerType::Jelly));
-	TestFalse(TEXT("Slow strength not on harpoon"), TD::AffixApplies(ETDAffix::SlowStrength, ETDTowerType::Harpoon));
+	TestFalse(TEXT("Slow strength not on an archerfish"), TD::AffixApplies(ETDAffix::SlowStrength, ETDTowerType::Archerfish));
 	TestFalse(TEXT("A puffer's bomb doesn't chain"), TD::AffixApplies(ETDAffix::Chain, ETDTowerType::Puffer));
 	TestFalse(TEXT("Support towers ignore damage"), TD::AffixApplies(ETDAffix::DamagePct, ETDTowerType::Humpback));
 	TestTrue(TEXT("Support towers take range"), TD::AffixApplies(ETDAffix::Range, ETDTowerType::AcidVent));
 	TestFalse(TEXT("Mantis punches already stun"), TD::AffixApplies(ETDAffix::Stun, ETDTowerType::Mantis));
 	TestTrue(TEXT("Stun on a puffer"), TD::AffixApplies(ETDAffix::Stun, ETDTowerType::Puffer));
 	TestFalse(TEXT("No anti-air bonus for a ground-only tower"), TD::AffixApplies(ETDAffix::AirDamage, ETDTowerType::Mantis));
-	TestTrue(TEXT("Anti-air bonus on a harpoon"), TD::AffixApplies(ETDAffix::AirDamage, ETDTowerType::Harpoon));
+	TestTrue(TEXT("Anti-air bonus on an archerfish"), TD::AffixApplies(ETDAffix::AirDamage, ETDTowerType::Archerfish));
 	TestFalse(TEXT("Support towers ignore boss damage"), TD::AffixApplies(ETDAffix::BossDamage, ETDTowerType::Humpback));
 
 	// conditional damage bonuses add up, and execute only counts below the threshold
@@ -546,8 +575,8 @@ bool FATDItemCompareTest::RunTest(const FString& Parameters)
 	Old.Affixes = { { ETDAffix::DamagePct, 0.10f }, { ETDAffix::Range, 0.25f }, { ETDAffix::RatePct, 0.10f } };
 
 	TArray<FTDAffix> Changes;
-	TD::CompareItems(New, Old, ETDTowerType::Harpoon, Changes);
-	TestEqual(TEXT("Damage gain and range loss; equal speed and slow (no effect on a harpoon) left out"), Changes.Num(), 2);
+	TD::CompareItems(New, Old, ETDTowerType::Archerfish, Changes);
+	TestEqual(TEXT("Damage gain and range loss; equal speed and slow (no effect on an archerfish) left out"), Changes.Num(), 2);
 	if (Changes.Num() == 2)
 	{
 		TestTrue(TEXT("Damage first (affix order)"), Changes[0].Type == ETDAffix::DamagePct && FMath::IsNearlyEqual(Changes[0].Value, 0.2f, 0.001f));
@@ -566,7 +595,7 @@ bool FATDItemCompareTest::RunTest(const FString& Parameters)
 	FTDItem Hammer;
 	Hammer.Id = 3;
 	Hammer.Affixes = { { ETDAffix::DamagePct, 0.6f }, { ETDAffix::RatePct, -0.15f } };
-	TD::CompareItems(Hammer, FTDItem(), ETDTowerType::Harpoon, Changes);
+	TD::CompareItems(Hammer, FTDItem(), ETDTowerType::Archerfish, Changes);
 	TestEqual(TEXT("Drawback listed as a change"), Changes.Num(), 2);
 	if (Changes.Num() == 2)
 	{
@@ -574,7 +603,7 @@ bool FATDItemCompareTest::RunTest(const FString& Parameters)
 	}
 	FTDItem Plain;
 	Plain.Id = 4;
-	TD::CompareItems(Plain, Hammer, ETDTowerType::Harpoon, Changes);
+	TD::CompareItems(Plain, Hammer, ETDTowerType::Archerfish, Changes);
 	TestTrue(TEXT("Removing a drawback is a gain"), Changes.ContainsByPredicate([](const FTDAffix& C) { return C.Type == ETDAffix::RatePct && C.Value > 0.0f; }));
 	return true;
 }
@@ -1091,11 +1120,11 @@ bool FATDAbyssTiersTest::RunTest(const FString& Parameters)
 	FTDRunRules Masons;
 	Masons.Boons = Bit(ETDBoon::CoralMasons) | Bit(ETDBoon::CheapUpgrades);
 	TD::SetRun(FTDRunRules());
-	const int32 SkillCost = TD::SkillCost(ETDTowerType::Harpoon, 0, 3);
+	const int32 SkillCost = TD::SkillCost(ETDTowerType::Archerfish, 0, 3);
 	TD::SetRun(Masons);
 	TestEqual(TEXT("Coral Masons: walls cost 2"), TD::TowerCost(ETDTowerType::Wall), TD::MasonWallCost);
-	TestEqual(TEXT("Coral Masons leaves towers alone"), TD::TowerCost(ETDTowerType::Harpoon), TD::Tower(ETDTowerType::Harpoon).Cost);
-	TestTrue(TEXT("Cheap Upgrades lowers skill costs"), TD::SkillCost(ETDTowerType::Harpoon, 0, 3) < SkillCost);
+	TestEqual(TEXT("Coral Masons leaves towers alone"), TD::TowerCost(ETDTowerType::Archerfish), TD::Tower(ETDTowerType::Archerfish).Cost);
+	TestTrue(TEXT("Cheap Upgrades lowers skill costs"), TD::SkillCost(ETDTowerType::Archerfish, 0, 3) < SkillCost);
 	TestEqual(TEXT("Deep Pockets: 3% interest"), TD::Interest(500), 15);
 	TestEqual(TEXT("Deep Pockets: capped at 30"), TD::Interest(5000), TD::InterestCap);
 	return true;
@@ -1292,14 +1321,14 @@ bool FATDCursedBoonTest::RunTest(const FString& Parameters)
 	FTDRunRules Rest;
 	Rest.Boons = Bit(ETDBoon::BrittleCoral) | Bit(ETDBoon::HungryDeep) | Bit(ETDBoon::SirensDebt) | Bit(ETDBoon::Eclipse) | Bit(ETDBoon::FrenziedCurrents);
 	TD::SetRun(FTDRunRules());
-	const int32 SkillCost = TD::SkillCost(ETDTowerType::Harpoon, 0, 4);
+	const int32 SkillCost = TD::SkillCost(ETDTowerType::Archerfish, 0, 4);
 	TD::SetRun(Rest);
 	TestEqual(TEXT("Brittle Coral: walls cost 1"), TD::TowerCost(ETDTowerType::Wall), TD::BrittleWallCost);
 	TestFalse(TEXT("Brittle Coral: no building onto walls"), Rest.CanBuildOntoWalls());
 	TestEqual(TEXT("Hungry Deep: one rarity higher"), Rest.DropRarityBonus(), 1);
 	TestEqual(TEXT("Hungry Deep: 15 fewer storage slots"), Rest.StorageCut(), 15);
 	TestEqual(TEXT("Siren's Debt: 3 free skill points"), Rest.FreeSkillPoints(), 3);
-	TestTrue(TEXT("Siren's Debt: skill ranks cost 25% more"), FMath::Abs(TD::SkillCost(ETDTowerType::Harpoon, 0, 4) - FMath::RoundToInt(SkillCost * 1.25f)) <= 1);
+	TestTrue(TEXT("Siren's Debt: skill ranks cost 25% more"), FMath::Abs(TD::SkillCost(ETDTowerType::Archerfish, 0, 4) - FMath::RoundToInt(SkillCost * 1.25f)) <= 1);
 	TestFalse(TEXT("Eclipse hides the wave preview"), Rest.ShowsWavePreview());
 	TestEqual(TEXT("Eclipse: +20% range"), Rest.RangeScale(), 1.2f);
 	TestEqual(TEXT("Frenzied Currents: +25% attack speed"), Rest.RateScale(), 1.25f);
@@ -1373,13 +1402,13 @@ bool FATDMasteryTest::RunTest(const FString& Parameters)
 
 	// kills only count from runs that count for records
 	TArray<int32> Kills;
-	TestEqual(TEXT("A cheated run adds nothing"), TD::AddMasteryKill(Kills, ETDTowerType::Harpoon, false), 0);
-	TestEqual(TEXT("Nothing stored for a cheated run"), Kills.Num() > 0 ? Kills[(int32)ETDTowerType::Harpoon] : 0, 0);
-	TestEqual(TEXT("A counted kill below a rank"), TD::AddMasteryKill(Kills, ETDTowerType::Harpoon, true), 0);
-	TestEqual(TEXT("One kill stored"), Kills[(int32)ETDTowerType::Harpoon], 1);
-	Kills[(int32)ETDTowerType::Harpoon] = 499;
-	TestEqual(TEXT("The 500th kill reaches Bronze"), TD::AddMasteryKill(Kills, ETDTowerType::Harpoon, true), 1);
-	TestEqual(TEXT("The 501st kill reaches nothing new"), TD::AddMasteryKill(Kills, ETDTowerType::Harpoon, true), 0);
+	TestEqual(TEXT("A cheated run adds nothing"), TD::AddMasteryKill(Kills, ETDTowerType::Archerfish, false), 0);
+	TestEqual(TEXT("Nothing stored for a cheated run"), Kills.Num() > 0 ? Kills[(int32)ETDTowerType::Archerfish] : 0, 0);
+	TestEqual(TEXT("A counted kill below a rank"), TD::AddMasteryKill(Kills, ETDTowerType::Archerfish, true), 0);
+	TestEqual(TEXT("One kill stored"), Kills[(int32)ETDTowerType::Archerfish], 1);
+	Kills[(int32)ETDTowerType::Archerfish] = 499;
+	TestEqual(TEXT("The 500th kill reaches Bronze"), TD::AddMasteryKill(Kills, ETDTowerType::Archerfish, true), 1);
+	TestEqual(TEXT("The 501st kill reaches nothing new"), TD::AddMasteryKill(Kills, ETDTowerType::Archerfish, true), 0);
 	TestEqual(TEXT("Other towers untouched"), Kills[(int32)ETDTowerType::Eel], 0);
 	Kills[(int32)ETDTowerType::Eel] = 39999;
 	TestEqual(TEXT("A cheated kill doesn't reach Abyssal"), TD::AddMasteryKill(Kills, ETDTowerType::Eel, false), 0);
@@ -1512,7 +1541,7 @@ bool FATDSaveSlotsTest::RunTest(const FString& Parameters)
 	Save->PlayTime = 1234.0f;
 	Save->SavedAt = FDateTime(2026, 11, 8, 3, 7, 0);
 	FTDTowerSave& Tower = Save->Towers.AddDefaulted_GetRef();
-	Tower.Type = (uint8)ETDTowerType::Harpoon;
+	Tower.Type = (uint8)ETDTowerType::Archerfish;
 	Tower.Targeting = (uint8)ETDTargeting::Strongest;
 	const FString TestSlot = TEXT("ATDSlotTest");
 	TestTrue(TEXT("Saved to a slot"), UGameplayStatics::SaveGameToSlot(Save, TestSlot, 0));

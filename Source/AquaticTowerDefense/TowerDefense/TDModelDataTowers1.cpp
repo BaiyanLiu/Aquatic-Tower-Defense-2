@@ -1,19 +1,22 @@
 // Aquatic Tower Defense - isometric underwater tower defense with mazing.
 // GENERATED from the model previews (tower, monster and world redesigns). Edit the preview builders and regenerate.
 // The sawfish and eel then had a detail pass (tower-form-models/builders/base_up.py).
-// Part tables of the towers: harpoon to mantis shrimp.
+// Part tables of the towers: archerfish to mantis shrimp.
 
 #include "TDModelData.h"
 
 namespace
 {
-	const FTDModelPivot HarpoonPivots[] =
+	const FTDModelPivot ArcherfishPivots[] =
 	{
 		{ TEXT("Root"), -1, { 0.f, 0.f, 0.f }, { 0.f, 0.f, 0.f, 1.f } },
 		{ TEXT("Anim"), 0, { 0.f, 0.f, 46.f }, { 0.f, 0.f, 0.f, 1.f } },
-		{ TEXT("Muzzle"), 1, { 94.f, 0.f, 26.f }, { 0.f, 0.f, 0.f, 1.f } },
+		{ TEXT("Muzzle"), 1, { 59.f, 0.f, 36.f }, { 0.f, 0.f, 0.f, 1.f } },	// the archerfish's mouth (its sculpted model)
+		{ TEXT("Tail"), 1, { -44.4f, 0.f, 16.5f }, { 0.f, 0.f, 0.f, 1.f } },	// the sculpted tail fin, which wags
+		{ TEXT("Tentacle"), 1, { 24.7f, -9.5f, 21.6f }, { 0.f, 0.f, 0.f, 1.f } },	// the sculpted pectoral fins, which paddle
+		{ TEXT("Tentacle"), 1, { 24.7f, 9.5f, 21.6f }, { 0.f, 0.f, 0.f, 1.f } },
 	};
-	const FTDModelPart HarpoonParts[] =
+	const FTDModelPart ArcherfishParts[] =
 	{
 		{ 0, 2, 0, 0, { 0.f, 0.f, 20.f }, { 52.f, 52.f, 40.f }, { 0.f, 0.f, 0.f, 1.f }, { 0.36f, 0.22f, 0.11f, 1.f } },
 		{ 0, 0, 0, 0, { 26.f, 0.f, 20.f }, { 1.5f, 2.f, 40.f }, { 0.f, 0.f, 0.f, 1.f }, { 0.2f, 0.12f, 0.06f, 1.f } },
@@ -1317,7 +1320,7 @@ TConstArrayView<FTDModel> TDModelData::Towers1()
 {
 	static const FTDModel Models[] =
 	{
-		{ HarpoonPivots, UE_ARRAY_COUNT(HarpoonPivots), HarpoonParts, UE_ARRAY_COUNT(HarpoonParts) },
+		{ ArcherfishPivots, UE_ARRAY_COUNT(ArcherfishPivots), ArcherfishParts, UE_ARRAY_COUNT(ArcherfishParts) },
 		{ JellyPivots, UE_ARRAY_COUNT(JellyPivots), JellyParts, UE_ARRAY_COUNT(JellyParts) },
 		{ PufferPivots, UE_ARRAY_COUNT(PufferPivots), PufferParts, UE_ARRAY_COUNT(PufferParts) },
 		{ EelPivots, UE_ARRAY_COUNT(EelPivots), EelParts, UE_ARRAY_COUNT(EelParts) },

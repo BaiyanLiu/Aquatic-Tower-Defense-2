@@ -8,10 +8,10 @@ namespace
 	// skills per tower type (row = tower type - 1); walls have none. Ideas ported from the original upgrades.
 	const FTDSkillDef GSkills[TD::TowerTypeCount - 1][3] =
 	{
-		{	// Harpoon
-			{ TEXT("Piercing Bolt"),		TEXT("Pierce 1 more enemy per rank"),				30 },
-			{ TEXT("Rapid Reload"),			TEXT("+15% attack speed per rank"),								25 },
-			{ TEXT("Poisoned Tip"),			TEXT("Poison: +3 damage every 0.5s for 2s, per rank"),			30 },
+		{	// Archerfish
+			{ TEXT("Piercing Jet"),		TEXT("Pierce 1 more enemy per rank"),				30 },
+			{ TEXT("Quick Spit"),				TEXT("+15% attack speed per rank"),								25 },
+			{ TEXT("Toxic Spit"),				TEXT("Poison: +3 damage every 0.5s for 2s, per rank"),			30 },
 		},
 		{	// Jellyfish
 			{ TEXT("Deep Sting"),			TEXT("+4% slow strength per rank"),							30 },
@@ -43,10 +43,10 @@ namespace
 			{ TEXT("Lingering Venom"),		TEXT("Poison lasts +1s per rank"),						25 },
 			{ TEXT("Reef Forager"),					TEXT("+15% item drop chance per rank"),							15 },
 		},
-		{	// Sawfish
+		{	// Sawfish (the Thresher Shark tower)
 			{ TEXT("Serrated Teeth"),		TEXT("Bleed: +0.5% current health per tick, per rank"),		25 },
 			{ TEXT("Tooth Spray"),		TEXT("Hits 1 more nearby enemy (50% damage) per rank"),				30 },
-			{ TEXT("Electric Snout"),	TEXT("+0.15 tiles range per rank"),								15 },
+			{ TEXT("Electric Sense"),	TEXT("+0.15 tiles range per rank"),								15 },
 		},
 		{	// Humpback
 			{ TEXT("Melody"),				TEXT("Aura also gives +5% damage per rank"),					20 },
@@ -60,12 +60,12 @@ namespace
 		},
 	};
 
-	/** Specialisations of every tower but the wall, Harpoon to Acid Vent (see ATDTower::RecalculateStats, the Fire functions and UpdateAuras) */
+	/** Specialisations of every tower but the wall, Archerfish to Acid Vent (see ATDTower::RecalculateStats, the Fire functions and UpdateAuras) */
 	const FTDFormDef GForms[TD::TowerTypeCount - 1][TD::FormsPerTower] =
 	{
-		{	// Harpoon
-			{ TEXT("Swordfish"),		TEXT("Fires 2 harpoons at 2 targets"),		TEXT("Harpoons deal 65% damage") },
-			{ TEXT("Narwhal"),			TEXT("Pierce 2 more enemies, ignore 20 armor"),	TEXT("-15% attack speed") },
+		{	// Archerfish
+			{ TEXT("Twin Archers"),	TEXT("A second archerfish: 2 jets at 2 targets"),		TEXT("Jets deal 65% damage") },
+			{ TEXT("Deadeye Archer"),	TEXT("Pierce 2 more enemies, ignore 20 armor"),	TEXT("-15% attack speed") },
 		},
 		{	// Jellyfish
 			{ TEXT("Box Jelly"),		TEXT("Pulses poison: 50% of damage every 0.5s for 2s"),		TEXT("-10% slow strength") },
@@ -91,7 +91,7 @@ namespace
 			{ TEXT("Venom Cloud"),		TEXT("Poison spreads within 1 tile"),			TEXT("Spread deals no hit damage") },
 			{ TEXT("Paralytic Venom"),	TEXT("Poisoned enemies are slowed by 25%"),				TEXT("-15% poison damage") },
 		},
-		{	// Sawfish
+		{	// Sawfish (the Thresher Shark tower)
 			{ TEXT("Ripper"),			TEXT("+100% damage to bleeding enemies, bleed lasts 5s"),	TEXT("-20% attack speed") },
 			{ TEXT("Sweeper"),			TEXT("Throws also slash all enemies within 1.2 tiles"),	TEXT("Slash only bleeds") },
 		},
@@ -666,7 +666,7 @@ FLinearColor TD::FormColor(int32 InForm)
 
 const FTDFormDef* TD::Form(ETDTowerType Tower, int32 InForm)
 {
-	const int32 Row = (int32)Tower - (int32)ETDTowerType::Harpoon;
+	const int32 Row = (int32)Tower - (int32)ETDTowerType::Archerfish;
 	if (Row < 0 || Row >= UE_ARRAY_COUNT(GForms) || InForm < 1 || InForm > FormsPerTower)
 	{
 		return nullptr;

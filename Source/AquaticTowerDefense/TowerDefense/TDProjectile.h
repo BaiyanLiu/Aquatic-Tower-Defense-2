@@ -13,7 +13,7 @@ class ATDTower;
 
 /**
  *  Tower projectiles:
- *  - Bolt: homing harpoon that hits a single target (continues to the last known spot if the target dies).
+ *  - Bolt: homing shot (water jet, rock, spine) that hits a single target (continues to the last known spot if the target dies).
  *    With Piercing Bolt it continues on to further enemies.
  *  - Bomb: puffer mortar lobbed in an arc, splashing ground enemies on landing and optionally leaving shrapnel.
  */
@@ -26,7 +26,7 @@ public:
 
 	ATDProjectile();
 
-	/** Homing projectile. Speed is in tiles per second; Style picks the look (harpoon, rock, venom spine, tooth). */
+	/** Homing projectile. Speed is in tiles per second; Style picks the look (water jet, rock, venom spine, tooth). */
 	static ATDProjectile* LaunchBolt(UWorld* World, const FVector& Start, ATDEnemy* Target, const FTDHit& Hit, int32 Pierce, float Speed, ETDTowerType Style);
 	static ATDProjectile* LaunchBomb(UWorld* World, const FVector& Start, const FVector& Land, const FTDHit& Hit, float SplashTiles, float ShrapnelFraction, float Speed);
 

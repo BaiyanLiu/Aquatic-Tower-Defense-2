@@ -212,10 +212,22 @@ namespace
 	 *  shapes, so far that its outline is never further off (in pixels) than the full mesh is at the closest zoom. */
 	constexpr int32 MaxMergedLods = 3;
 	constexpr float LodSegmentScale[MaxMergedLods] = { 1.0f, 0.8f, 0.63f };
-	/** Camera ortho width beyond which each level shows on a 2.4:1 screen (the default view is 1300 wide, the closest 800).
-	 *  The engine measures screen size against the view height, so other screen shapes switch at the same pixel density per screen height. */
+	/** Camera ortho width beyond which each level shows (the default view is 1300, the closest 800, the farthest 3000). The game's view
+	 *  keeps its vertical extent (the local player's MaintainYFOV), so the ortho width is the view's height on every screen shape and the
+	 *  engine's screen size of a mesh is its bounds diameter / ortho width. (Until 2026-12-19 a 2.4 factor here assumed the width ran
+	 *  across the screen, which put every model on its coarsest level at the default view.) */
 	constexpr float LodSwitchOrthoWidth[MaxMergedLods] = { 0.0f, 1250.0f, 2000.0f };
-	constexpr float LodSwitchAspect = 2.4f;
+
+	TAutoConsoleVariable<float> CVarLodSwitchScale(
+		TEXT("atd.ModelLodSwitchScale"),
+		1.0f,
+		TEXT("Scales the ortho widths at which merged meshes switch to their coarser levels (1: level 1 from 1250, level 2 from 2000;\n")
+		TEXT("0.4167: the switching before 2026-12-19, the coarsest level from 833). Takes effect for meshes merged afterwards."));
+
+	float LodSwitchWidth(int32 Lod)
+	{
+		return LodSwitchOrthoWidth[Lod] * FMath::Max(0.1f, CVarLodSwitchScale.GetValueOnAnyThread());
+	}
 
 	/** Sides of a round shape at a level of detail: the coarsest shapes (8 sides) stay as they are, the others drop to an even count */
 	int32 ScaleSegments(int32 Segments, float Scale)
@@ -548,8 +560,8 @@ namespace
 		return Mesh;
 	}
 
-	/** The levels switch by zoom (see LodSwitchOrthoWidth): with an ortho view the engine compares the bounds radius times
-	 *  aspect / ortho width against half of each level's screen size */
+	/** The levels switch by zoom (see LodSwitchOrthoWidth): with an ortho view the engine compares max(M00, M11) / 2 times the bounds
+	 *  radius (radius / ortho width in the game's view) against half of each level's screen size */
 	void SetLodScreenSizes(UStaticMesh* Mesh, int32 NumLods)
 	{
 		if (FStaticMeshRenderData* RenderData = Mesh->GetRenderData())
@@ -557,7 +569,7 @@ namespace
 			const float Radius = RenderData->Bounds.SphereRadius;
 			for (int32 Lod = 1; Lod < NumLods && Lod < MaxMergedLods; ++Lod)
 			{
-				const float Wanted = 2.0f * Radius * LodSwitchAspect / LodSwitchOrthoWidth[Lod];
+				const float Wanted = 2.0f * Radius / LodSwitchWidth(Lod);
 				RenderData->ScreenSize[Lod].Default = FMath::Min(Wanted, RenderData->ScreenSize[Lod - 1].Default * 0.9f);
 			}
 		}
@@ -976,12 +988,12 @@ namespace
 
 	/** File names under Content/ATDModels, in ETDModel order */
 	const TCHAR* const BakedModelFiles[] = {
-		TEXT("Harpoon"), TEXT("Jelly"), TEXT("Puffer"), TEXT("Eel"), TEXT("Mantis"), TEXT("Octopus"), TEXT("Lionfish"), TEXT("Sawfish"),
+		TEXT("Archerfish"), TEXT("Jelly"), TEXT("Puffer"), TEXT("Eel"), TEXT("Mantis"), TEXT("Octopus"), TEXT("Lionfish"), TEXT("Sawfish"),
 		TEXT("Humpback"), TEXT("AcidVent"), TEXT("Crab"), TEXT("Piranha"), TEXT("Turtle"), TEXT("Manta"), TEXT("Kraken"), TEXT("SeaStar"),
 		TEXT("Cuttlefish"), TEXT("ShockEel"), TEXT("Boulders"), TEXT("Trench"), TEXT("Goal"), TEXT("KelpShort"), TEXT("KelpMid"), TEXT("KelpTall"),
-		TEXT("ShotHarpoon"), TEXT("ShotRock"), TEXT("ShotLionfish"), TEXT("ShotSawfish"), TEXT("ShotBomb"), TEXT("Spines"),
+		TEXT("ShotArcherfish"), TEXT("ShotRock"), TEXT("ShotLionfish"), TEXT("ShotSawfish"), TEXT("ShotBomb"), TEXT("Spines"),
 		TEXT("DropShell"), TEXT("DropPearl"), TEXT("DropCharm"),
-		TEXT("HarpoonSwordfish"), TEXT("HarpoonNarwhal"), TEXT("JellyBox"), TEXT("JellyMoon"), TEXT("PufferCluster"), TEXT("PufferLobber"),
+		TEXT("ArcherfishTwin"), TEXT("ArcherfishDeadeye"), TEXT("JellyBox"), TEXT("JellyMoon"), TEXT("PufferCluster"), TEXT("PufferLobber"),
 		TEXT("EelStorm"), TEXT("EelOverload"), TEXT("MantisSmasher"), TEXT("MantisSpearer"), TEXT("OctopusJuggler"), TEXT("OctopusBlueRinged"),
 		TEXT("LionfishCloud"), TEXT("LionfishParalytic"), TEXT("SawfishRipper"), TEXT("SawfishSweeper"), TEXT("HumpbackSonar"), TEXT("HumpbackChorus"),
 		TEXT("AcidVentCold"), TEXT("AcidVentBlack") };
@@ -1018,6 +1030,59 @@ namespace
 		bool bLoaded = false;
 		TArray<FBakedMesh> Meshes;
 	};
+
+	/** Folds every mesh into the first one with the same pivot and kind (solid or see-through): the game shows one mesh per pivot and
+	 *  kind, and the tools append extra parts as meshes of their own (the towers' eyes, the Twin Archers' second fish). A mesh with
+	 *  fewer levels of detail repeats its coarsest one. False when the merged looks no longer fit the colours' look index. */
+	bool MergeSamePivotMeshes(TArray<FBakedMesh>& Meshes)
+	{
+		for (int32 m = 0; m < Meshes.Num(); ++m)
+		{
+			for (int32 o = Meshes.Num() - 1; o > m; --o)
+			{
+				FBakedMesh& Into = Meshes[m];
+				FBakedMesh& From = Meshes[o];
+				if (From.Pivot != Into.Pivot || From.bSolid != Into.bSolid)
+				{
+					continue;
+				}
+				const int32 LookOffset = Into.Looks.Num();
+				if (LookOffset + From.Looks.Num() > 256)
+				{
+					return false;
+				}
+				Into.Looks.Append(From.Looks);
+				Into.Palette.Append(From.Palette);
+				const int32 NumLods = FMath::Max(Into.Lods.Num(), From.Lods.Num());
+				while (Into.Lods.Num() < NumLods)
+				{
+					FBakedLod Coarsest = Into.Lods.Last();
+					Into.Lods.Add(MoveTemp(Coarsest));
+				}
+				for (int32 l = 0; l < NumLods; ++l)
+				{
+					FBakedLod& Dest = Into.Lods[l];
+					const FBakedLod& Src = From.Lods[FMath::Min(l, From.Lods.Num() - 1)];
+					const uint32 VertexOffset = Dest.Positions.Num();
+					Dest.Positions.Append(Src.Positions);
+					Dest.Normals.Append(Src.Normals);
+					Dest.Colors.Reserve(Dest.Colors.Num() + Src.Colors.Num());
+					for (FColor Color : Src.Colors)
+					{
+						Color.A = (uint8)(Color.A + LookOffset);
+						Dest.Colors.Add(Color);
+					}
+					Dest.Indices.Reserve(Dest.Indices.Num() + Src.Indices.Num());
+					for (const uint32 Index : Src.Indices)
+					{
+						Dest.Indices.Add(Index + VertexOffset);
+					}
+				}
+				Meshes.RemoveAt(o);
+			}
+		}
+		return true;
+	}
 
 	/** Reads a baked model file: "ATDM", version 1, the unpacked size, then a zlib stream (written by the preview's pack.mjs) */
 	bool ReadBakedModel(const FString& Path, TArray<FBakedMesh>& Out)
@@ -1125,7 +1190,7 @@ namespace
 			}
 			bOk = bOk && Mesh.Lods.Num() > 0;
 		}
-		return bOk;
+		return bOk && MergeSamePivotMeshes(Out);
 	}
 
 	/** The baked model of Id, read the first time it is asked for (safe from the threads that prepare meshes) */
@@ -1288,8 +1353,8 @@ namespace
 	{
 		switch (Id)
 		{
-		case ETDModel::Harpoon: case ETDModel::HarpoonSwordfish: case ETDModel::HarpoonNarwhal:
-			return ETDSurface::Staves;
+		// the Archerfish towers (ETDModel::Archerfish*): a stone and mangrove-root base like the other creature towers
+		case ETDModel::Archerfish: case ETDModel::ArcherfishTwin: case ETDModel::ArcherfishDeadeye:
 		case ETDModel::Jelly: case ETDModel::JellyBox: case ETDModel::JellyMoon:
 		case ETDModel::Sawfish: case ETDModel::SawfishRipper: case ETDModel::SawfishSweeper:
 		case ETDModel::Humpback: case ETDModel::HumpbackSonar: case ETDModel::HumpbackChorus:
@@ -1315,7 +1380,7 @@ namespace
 		case ETDModel::Cuttlefish:	return ETDSurface::Mottle;
 		case ETDModel::ShockEel:	return ETDSurface::Net;
 		case ETDModel::Trench: case ETDModel::Goal:
-		case ETDModel::ShotHarpoon: case ETDModel::ShotRock: case ETDModel::ShotLionfish: case ETDModel::ShotSawfish: case ETDModel::ShotBomb:
+		case ETDModel::ShotArcherfish: case ETDModel::ShotRock: case ETDModel::ShotLionfish: case ETDModel::ShotSawfish: case ETDModel::ShotBomb:
 		case ETDModel::Spines: case ETDModel::DropShell: case ETDModel::DropPearl: case ETDModel::DropCharm:
 			return ETDSurface::Plain;
 		default:
@@ -1762,10 +1827,10 @@ namespace
 			FModelPrewarm& Prewarm = ModelPrewarm();
 			// the towers first (the dock and the first builds), then the creatures, shots and drops, with the minimum part sizes they build with
 			TArray<FPrewarmRequest> Requests;
-			GatherModelRequests(ETDModel::Harpoon, ETDModel::AcidVent, 2.5f, bDetailed, bSculptOn, Requests);
-			GatherModelRequests(ETDModel::HarpoonSwordfish, ETDModel::AcidVentBlack, 2.5f, bDetailed, bSculptOn, Requests);
+			GatherModelRequests(ETDModel::Archerfish, ETDModel::AcidVent, 2.5f, bDetailed, bSculptOn, Requests);
+			GatherModelRequests(ETDModel::ArcherfishTwin, ETDModel::AcidVentBlack, 2.5f, bDetailed, bSculptOn, Requests);
 			GatherModelRequests(ETDModel::Crab, ETDModel::ShockEel, 3.0f, bDetailed, bSculptOn, Requests);
-			GatherModelRequests(ETDModel::ShotHarpoon, ETDModel::ShotBomb, 0.0f, bDetailed, bSculptOn, Requests);
+			GatherModelRequests(ETDModel::ShotArcherfish, ETDModel::ShotBomb, 0.0f, bDetailed, bSculptOn, Requests);
 			GatherModelRequests(ETDModel::DropShell, ETDModel::DropCharm, 0.0f, bDetailed, bSculptOn, Requests);
 			Prewarm.NumRequests = Requests.Num();
 			// a batch at a time: prepared meshes are large
@@ -1866,17 +1931,27 @@ bool TD::UseDetailedModels()
 	return CVarDetailedModels.GetValueOnGameThread() != 0;
 }
 
+int32 TD::MergedLodForViewWidth(float OrthoWidth)
+{
+	int32 Lod = 0;
+	while (Lod + 1 < MaxMergedLods && OrthoWidth > LodSwitchWidth(Lod + 1))
+	{
+		++Lod;
+	}
+	return Lod;
+}
+
 const TCHAR* TD::ModelName(ETDModel Id)
 {
 	static const TCHAR* const Names[] = {
-		TEXT("Harpoon"), TEXT("Jelly"), TEXT("Puffer"), TEXT("Eel"), TEXT("Mantis Shrimp"), TEXT("Octopus"), TEXT("Lionfish"), TEXT("Sawfish"),
+		TEXT("Archerfish"), TEXT("Jelly"), TEXT("Puffer"), TEXT("Eel"), TEXT("Mantis Shrimp"), TEXT("Octopus"), TEXT("Lionfish"), TEXT("Thresher Shark"),
 		TEXT("Humpback"), TEXT("Acid Vent"), TEXT("Crab"), TEXT("Piranha"), TEXT("Turtle"), TEXT("Manta"), TEXT("Kraken"), TEXT("Sea Star"),
 		TEXT("Cuttlefish"), TEXT("Shock Eel"), TEXT("Boulders"), TEXT("Trench"), TEXT("Goal"), TEXT("Kelp Short"), TEXT("Kelp Mid"), TEXT("Kelp Tall"),
-		TEXT("Shot Harpoon"), TEXT("Shot Rock"), TEXT("Shot Lionfish"), TEXT("Shot Sawfish"), TEXT("Shot Bomb"), TEXT("Spines"),
+		TEXT("Shot Water Jet"), TEXT("Shot Rock"), TEXT("Shot Lionfish"), TEXT("Shot Shark Tooth"), TEXT("Shot Bomb"), TEXT("Spines"),
 		TEXT("Drop Shell"), TEXT("Drop Pearl"), TEXT("Drop Charm"),
-		TEXT("Harpoon: Swordfish"), TEXT("Harpoon: Narwhal"), TEXT("Jelly: Box"), TEXT("Jelly: Moon"), TEXT("Puffer: Cluster"), TEXT("Puffer: Lobber"),
+		TEXT("Archerfish: Twin Archers"), TEXT("Archerfish: Deadeye"), TEXT("Jelly: Box"), TEXT("Jelly: Moon"), TEXT("Puffer: Cluster"), TEXT("Puffer: Lobber"),
 		TEXT("Eel: Storm"), TEXT("Eel: Overload"), TEXT("Mantis: Smasher"), TEXT("Mantis: Spearer"), TEXT("Octopus: Juggler"), TEXT("Octopus: Blue-ringed"),
-		TEXT("Lionfish: Cloud"), TEXT("Lionfish: Paralytic"), TEXT("Sawfish: Ripper"), TEXT("Sawfish: Sweeper"), TEXT("Humpback: Sonar"), TEXT("Humpback: Chorus"),
+		TEXT("Lionfish: Cloud"), TEXT("Lionfish: Paralytic"), TEXT("Thresher: Ripper"), TEXT("Thresher: Sweeper"), TEXT("Humpback: Sonar"), TEXT("Humpback: Chorus"),
 		TEXT("Acid Vent: Cold"), TEXT("Acid Vent: Black") };
 	static_assert(UE_ARRAY_COUNT(Names) == (int32)ETDModel::Count, "one name per model");
 	return Names[FMath::Clamp((int32)Id, 0, (int32)ETDModel::Count - 1)];

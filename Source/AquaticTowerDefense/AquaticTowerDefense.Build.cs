@@ -43,6 +43,12 @@ public class AquaticTowerDefense : ModuleRules
 				.Where(F => F.EndsWith(".cpp") || F.EndsWith(".h") || F.EndsWith(".inl"))
 				.OrderBy(F => Path.GetFileName(F), StringComparer.OrdinalIgnoreCase)
 				.ToArray();
+			// UBT reuses its makefile without running these rules again unless a listed dependency changes, so list the icon
+			// sources: otherwise an edit to them alone would leave the old hash, and the old painted icons, in place
+			foreach (string File in Files)
+			{
+				ExternalDependencies.Add(File);
+			}
 			StringBuilder All = new StringBuilder();
 			foreach (string File in Files)
 			{

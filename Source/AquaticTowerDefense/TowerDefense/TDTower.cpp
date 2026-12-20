@@ -50,15 +50,15 @@ namespace
 	constexpr uint64 DetailedMasteryKeyBase = 9400;
 	constexpr int32 WallVariants = 4;
 
-	static_assert((int32)ETDModel::AcidVentBlack - (int32)ETDModel::HarpoonSwordfish + 1 == ((int32)ETDTowerType::AcidVent - (int32)ETDTowerType::Harpoon + 1) * TD::FormsPerTower,
+	static_assert((int32)ETDModel::AcidVentBlack - (int32)ETDModel::ArcherfishTwin + 1 == ((int32)ETDTowerType::AcidVent - (int32)ETDTowerType::Archerfish + 1) * TD::FormsPerTower,
 		"two form models per tower, in tower order");
 
 	/** The tower's model, or once it has specialised its form's (two per tower, in TD::Form order after the base models) */
 	ETDModel TowerModel(ETDTowerType Type, int32 Form)
 	{
-		if (Form >= 1 && Form <= TD::FormsPerTower && Type >= ETDTowerType::Harpoon && Type <= ETDTowerType::AcidVent)
+		if (Form >= 1 && Form <= TD::FormsPerTower && Type >= ETDTowerType::Archerfish && Type <= ETDTowerType::AcidVent)
 		{
-			const int32 Index = (int32)ETDModel::HarpoonSwordfish + ((int32)Type - (int32)ETDTowerType::Harpoon) * TD::FormsPerTower + (Form - 1);
+			const int32 Index = (int32)ETDModel::ArcherfishTwin + ((int32)Type - (int32)ETDTowerType::Archerfish) * TD::FormsPerTower + (Form - 1);
 			return (ETDModel)Index;
 		}
 		switch (Type)
@@ -72,7 +72,7 @@ namespace
 		case ETDTowerType::Sawfish:		return ETDModel::Sawfish;
 		case ETDTowerType::Humpback:	return ETDModel::Humpback;
 		case ETDTowerType::AcidVent:	return ETDModel::AcidVent;
-		default:						return ETDModel::Harpoon;
+		default:						return ETDModel::Archerfish;
 		}
 	}
 
@@ -86,7 +86,7 @@ namespace
 	constexpr int32 VentMainPuffs = 5;
 
 	// skill indices per tower type (see TDItems.cpp)
-	constexpr int32 HarpoonPiercing = 0, HarpoonRapid = 1, HarpoonPoisonTip = 2;
+	constexpr int32 ArcherfishPiercingJet = 0, ArcherfishQuickSpit = 1, ArcherfishToxicSpit = 2;
 	constexpr int32 JellyDeepSting = 0, JellyNeurotoxin = 1, JellyWideBloom = 2;
 	constexpr int32 PufferBigSpines = 0, PufferShrapnel = 1, PufferConcussion = 2;
 	constexpr int32 EelOvercharge = 0, EelParalyze = 1, EelConductor = 2;
@@ -433,7 +433,9 @@ void ATDTower::BuildTowerModel()
 	AnimPivot = Model.Find(TEXT("Anim"));
 	Spinner = Model.Find(TEXT("Spinner"));
 	Muzzle = Model.Find(TEXT("Muzzle"));
+	Muzzle2 = Model.Find(TEXT("Muzzle2"));	// the second fish of the Twin Archers
 	Tail = Model.Find(TEXT("Tail"));
+	Tail2 = Model.Find(TEXT("Tail2"));
 	for (USceneComponent* Thrower : Model.FindAll(TEXT("Thrower")))
 	{
 		Throwers.Add(Thrower);
@@ -458,7 +460,8 @@ void ATDTower::BuildTowerModel()
 		// the vent's plume reads as smoke, not solid balls: soft see-through puffs in the form's own colour
 		// (acid yellow-green, the Cold Seep's pale shimmer, the Black Smoker's sooty grey)
 		const FLinearColor SmokeColor = ModelForm == 1 ? FLinearColor(0.72f, 0.86f, 0.9f) : (ModelForm == 2 ? FLinearColor(0.16f, 0.15f, 0.17f) : FLinearColor(0.62f, 0.78f, 0.36f));
-		UMaterialInterface* Smoke = TD::SharedFxMaterial(SmokeColor, ModelForm == 2 ? 0.6f : 0.42f);
+		// low opacity per puff: the puffs overlap, so a stack of them still builds up to a visible plume (user asked for semi-transparent smoke)
+		UMaterialInterface* Smoke = TD::SharedFxMaterial(SmokeColor, ModelForm == 2 ? 0.32f : 0.22f);
 		for (USceneComponent* Puff : Puffs)
 		{
 			TArray<USceneComponent*> PuffMeshes;
@@ -518,7 +521,9 @@ void ATDTower::RebuildTowerModel()
 	AnimPivot = nullptr;
 	Spinner = nullptr;
 	Muzzle = nullptr;
+	Muzzle2 = nullptr;
 	Tail = nullptr;
+	Tail2 = nullptr;
 	Blade = nullptr;
 	Light = nullptr;
 	Throwers.Reset();
@@ -937,7 +942,7 @@ void ATDTower::RecalculateStats()
 	}
 
 	auto R = [this](int32 Index) { return (float)GetSkillRank(Index); };
-	const bool bHarpoon = Type == ETDTowerType::Harpoon;
+	const bool bArcherfish = Type == ETDTowerType::Archerfish;
 	const bool bJelly = Type == ETDTowerType::Jelly;
 	const bool bPuffer = Type == ETDTowerType::Puffer;
 	const bool bEel = Type == ETDTowerType::Eel;
@@ -966,7 +971,7 @@ void ATDTower::RecalculateStats()
 
 	const float SkillDamage = (bMantis ? 0.15f * R(MantisClubs) : 0.0f) + (bOctopus ? 0.15f * R(OctopusRough) : 0.0f);
 	Stats.Damage = (TD::TowerDamage(Type, Level) + Bonus.Get(ETDAffix::DamageFlat)) * (1.0f + Bonus.Get(ETDAffix::DamagePct) + SkillDamage);
-	Stats.Rate = TD::TowerRate(Type, Level) * (1.0f + Bonus.Get(ETDAffix::RatePct) + (bHarpoon ? 0.15f * R(HarpoonRapid) : 0.0f));
+	Stats.Rate = TD::TowerRate(Type, Level) * (1.0f + Bonus.Get(ETDAffix::RatePct) + (bArcherfish ? 0.15f * R(ArcherfishQuickSpit) : 0.0f));
 
 	const float SkillRange = (bJelly ? 0.15f * R(JellyWideBloom) : 0.0f) + (bOctopus ? 0.1f * R(OctopusThrow) : 0.0f)
 		+ (bSawfish ? 0.15f * R(SawfishSnout) : 0.0f) + (bHumpback ? 0.15f * R(HumpbackChannel) : 0.0f);
@@ -988,15 +993,15 @@ void ATDTower::RecalculateStats()
 	Stats.XpTrickle = Bonus.Get(ETDAffix::XpTrickle);
 	Stats.SellBonus = bMantis ? 0.1f * R(MantisShell) : 0.0f;
 
-	// poison: lionfish base, harpoon "Poisoned Tip", item affix
+	// poison: lionfish base, archerfish "Toxic Spit", item affix
 	if (bLionfish)
 	{
 		Stats.PoisonPerTick = (4.0f + 0.4f * (Level - 1)) * (1.0f + 0.3f * R(LionfishVenom));
 		Stats.PoisonDuration = 2.0f + R(LionfishLingering);
 	}
-	if (bHarpoon && R(HarpoonPoisonTip) > 0.0f)
+	if (bArcherfish && R(ArcherfishToxicSpit) > 0.0f)
 	{
-		Stats.PoisonPerTick += 3.0f * R(HarpoonPoisonTip);
+		Stats.PoisonPerTick += 3.0f * R(ArcherfishToxicSpit);
 		Stats.PoisonDuration = FMath::Max(Stats.PoisonDuration, 2.0f);
 	}
 	if (Bonus.Get(ETDAffix::Poison) > 0.0f)
@@ -1033,8 +1038,8 @@ void ATDTower::RecalculateStats()
 		const bool bFirst = Form == 1;
 		switch (Type)
 		{
-		case ETDTowerType::Harpoon:
-			if (!bFirst)	// Narwhal
+		case ETDTowerType::Archerfish:
+			if (!bFirst)	// Deadeye Archer
 			{
 				Stats.ArmorPierce += 20.0f;
 				Stats.Rate *= 0.85f;
@@ -1193,7 +1198,7 @@ FString ATDTower::GetSpecialText() const
 	switch (Type)
 	{
 	case ETDTowerType::Wall:		return TEXT("Blocks the path. No attack.");
-	case ETDTowerType::Harpoon:		return GetSkillRank(HarpoonPiercing) > 0 ? FString::Printf(TEXT("Harpoons pierce %d more %s"), GetSkillRank(HarpoonPiercing), GetSkillRank(HarpoonPiercing) == 1 ? TEXT("enemy") : TEXT("enemies")) : FString(TEXT("Long range, one enemy at a time"));
+	case ETDTowerType::Archerfish:		return GetSkillRank(ArcherfishPiercingJet) > 0 ? FString::Printf(TEXT("Jets pierce %d more %s"), GetSkillRank(ArcherfishPiercingJet), GetSkillRank(ArcherfishPiercingJet) == 1 ? TEXT("enemy") : TEXT("enemies")) : FString(TEXT("Long range, one enemy at a time"));
 	case ETDTowerType::Jelly:		return FString::Printf(TEXT("Slows enemies %d%% for %.1fs"), FMath::RoundToInt((1.0f - Stats.SlowFactor) * 100), JellySlowDuration);
 	case ETDTowerType::Puffer:		return FString::Printf(TEXT("%.2f tiles splash radius"), Stats.Splash);
 	case ETDTowerType::Eel:			return FString::Printf(TEXT("Chains to %d enemies, ignores armor"), Stats.Chain);
@@ -1805,8 +1810,29 @@ void ATDTower::Tick(float DeltaTime)
 	const float SincePulse = AuraPulseInterval - PulseCooldown;
 	const float Swell = (bIdleLod || bGhost || !IsSupportTower() || SincePulse >= 0.6f) ? 0.0f : FMath::Sin(PI * FMath::Max(0.0f, SincePulse) / 0.6f);
 
-	// idle animation. The pivot's new location, rotation and scale are gathered here and set once below:
-	// each separate set would move every part under the pivot again
+	// idle animation. Every animated part's new relative transform is set without moving it (_Direct), and the moved subtrees are
+	// updated once at the end: the pivot carries the tails, fins and arms under it, and each separate set would move every part
+	// under it again
+	TArray<USceneComponent*, TInlineAllocator<24>> Posed;
+	auto PoseRotation = [&Posed](USceneComponent* Part, const FQuat& Rotation)
+	{
+		const FRotator Rotator = Rotation.Rotator();
+		if (!Rotator.Equals(Part->GetRelativeRotation(), 0.0f))
+		{
+			Part->SetRelativeRotation_Direct(Rotator);
+			Posed.Add(Part);
+		}
+	};
+	auto PoseLocationScale = [&Posed](USceneComponent* Part, const FVector& Location, const FVector& Scale)
+	{
+		if (!Part->GetRelativeLocation().Equals(Location, 0.0f) || !Part->GetRelativeScale3D().Equals(Scale, 0.0f))
+		{
+			Part->SetRelativeLocation_Direct(Location);
+			Part->SetRelativeScale3D_Direct(Scale);
+			Posed.Add(Part);
+		}
+	};
+	bool bPivotMoved = false;
 	if (AnimPivot)
 	{
 		FVector PivotLocation = AnimPivot->GetRelativeLocation();
@@ -1824,7 +1850,7 @@ void ATDTower::Tick(float DeltaTime)
 			for (int32 i = 0; i < Tentacles.Num(); ++i)
 			{
 				// tentacles trail the bell's stroke and flare out on a pulse
-				Tentacles[i]->SetRelativeRotation(FRotator(IdleSin(AnimTime * 2.2f - 0.9f + i) * 10.0f + Kick * 9.0f, 0, IdleCos(AnimTime * 2.2f + i * 1.3f) * 8.0f));
+				PoseRotation(Tentacles[i], FRotator(IdleSin(AnimTime * 2.2f - 0.9f + i) * 10.0f + Kick * 9.0f, 0, IdleCos(AnimTime * 2.2f + i * 1.3f) * 8.0f).Quaternion());
 			}
 			break;
 		}
@@ -1860,7 +1886,7 @@ void ATDTower::Tick(float DeltaTime)
 		}
 
 		// turrets kick back along their aim when they fire, lean into a wind-up just before, and breathe gently while idle
-		const bool bTurret = Type == ETDTowerType::Harpoon || Type == ETDTowerType::Mantis || Type == ETDTowerType::Octopus
+		const bool bTurret = Type == ETDTowerType::Archerfish || Type == ETDTowerType::Mantis || Type == ETDTowerType::Octopus
 			|| Type == ETDTowerType::Sawfish || Type == ETDTowerType::Puffer || Type == ETDTowerType::Lionfish || Type == ETDTowerType::Eel;
 		if (bTurret)
 		{
@@ -1879,9 +1905,9 @@ void ATDTower::Tick(float DeltaTime)
 			default:					break;
 			}
 			PivotLocation = AnimBase + Back * (KickBack * Kick + WindBack * Windup) + FVector(0, 0, IdleSin(AnimTime * 1.8f) * 1.5f);
-			if (Type == ETDTowerType::Harpoon)
+			if (Type == ETDTowerType::Archerfish)
 			{
-				// a slow nod of the launcher while it waits, a jolt up on the shot
+				// a slow nod of the archerfish while it waits, a jolt up as it spits
 				PivotRotation = FRotator(Kick * 10.0f + IdleSin(AnimTime * 0.9f) * 1.5f, Rot.Yaw, 0);
 			}
 			if (Type == ETDTowerType::Mantis)
@@ -1906,33 +1932,39 @@ void ATDTower::Tick(float DeltaTime)
 			PivotRotation.Yaw = FRotator::NormalizeAxis(PivotRotation.Yaw + FMath::Clamp(Delta * FMath::Min(1.0f, 16.0f * DeltaTime), -MaxStep, MaxStep));
 		}
 
-		// one transform update for the pivot and everything under it, and none when nothing moved (zoomed out, idle)
+		// none when nothing moved (zoomed out, idle)
 		if (!PivotLocation.Equals(AnimPivot->GetRelativeLocation(), 0.0f) || !PivotRotation.Equals(AnimPivot->GetRelativeRotation(), 0.0f)
 			|| !PivotScale.Equals(AnimPivot->GetRelativeScale3D(), 0.0f))
 		{
 			AnimPivot->SetRelativeLocation_Direct(PivotLocation);
 			AnimPivot->SetRelativeRotation_Direct(PivotRotation);
 			AnimPivot->SetRelativeScale3D_Direct(PivotScale);
-			AnimPivot->UpdateComponentToWorld();
+			bPivotMoved = true;
 		}
 	}
 	if (Spinner)
 	{
-		Spinner->AddRelativeRotation(FRotator(0, (Type == ETDTowerType::AcidVent ? -40.0f : 40.0f) * DeltaTime, 0));
-		Spinner->SetRelativeScale3D(FVector(1.0f + 0.05f * IdleSin(AnimTime * 3.0f)));
+		// (a turn every frame, so it is always posed)
+		Spinner->SetRelativeRotation_Direct(FRotator(0, FRotator::NormalizeAxis(Spinner->GetRelativeRotation().Yaw + (Type == ETDTowerType::AcidVent ? -40.0f : 40.0f) * DeltaTime), 0));
+		Spinner->SetRelativeScale3D_Direct(FVector(1.0f + 0.05f * IdleSin(AnimTime * 3.0f)));
+		Posed.Add(Spinner);
 	}
 	if (Tail)
 	{
 		if (Type == ETDTowerType::Humpback)
 		{
 			// a whale's fluke beats up and down, harder on a pulse
-			Tail->SetRelativeRotation(FQuat(FVector::YAxisVector, -0.6f + IdleSin(AnimTime * 1.4f) * 0.22f - Swell * 0.15f));
+			PoseRotation(Tail, FQuat(FVector::YAxisVector, -0.6f + IdleSin(AnimTime * 1.4f) * 0.22f - Swell * 0.15f));
 		}
 		else
 		{
 			// fish tails wag, and flick on a shot
-			Tail->SetRelativeRotation(FRotator(0, IdleSin(AnimTime * 4.0f) * 20.0f + Kick * 14.0f, 0));
+			PoseRotation(Tail, FRotator(0, IdleSin(AnimTime * 4.0f) * 20.0f + Kick * 14.0f, 0).Quaternion());
 		}
+	}
+	if (Tail2)
+	{
+		PoseRotation(Tail2, FRotator(0, IdleSin(AnimTime * 4.3f + 1.7f) * 20.0f + Kick * 14.0f, 0).Quaternion());
 	}
 	for (int32 i = 0; i < Throwers.Num(); ++i)
 	{
@@ -1941,7 +1973,7 @@ void ATDTower::Tick(float DeltaTime)
 		const float Throw = ThrowKicks[i] > 0.0f ? TD::RecoilCurve(1.0f - ThrowKicks[i]) : 0.0f;
 		const float Cock = i == NextThrower ? Windup * 0.4f : 0.0f;
 		// arms curl a little between throws
-		Throwers[i]->SetRelativeRotation(FQuat(FVector::YAxisVector, Throw * 1.25f - Cock + IdleSin(AnimTime * 1.7f + i * 1.9f) * 0.12f));
+		PoseRotation(Throwers[i], FQuat(FVector::YAxisVector, Throw * 1.25f - Cock + IdleSin(AnimTime * 1.7f + i * 1.9f) * 0.12f));
 	}
 	if (Type != ETDTowerType::Jelly)
 	{
@@ -1961,6 +1993,12 @@ void ATDTower::Tick(float DeltaTime)
 			case ETDTowerType::Sawfish:
 				Sway = FQuat(FVector::XAxisVector, Side * (IdleSin(AnimTime * 1.3f) * 0.12f + Kick * 0.1f));
 				break;
+			case ETDTowerType::Archerfish:	// pectoral fins paddle, in pairs (left, right) for each fish, and flare on a shot
+			{
+				const float FinSide = i % 2 == 0 ? -1.0f : 1.0f;
+				Sway = FQuat(FVector::ZAxisVector, -FinSide * (IdleSin(AnimTime * 3.2f + (i / 2) * 1.3f) * 0.35f + Kick * 0.3f));
+				break;
+			}
 			case ETDTowerType::Humpback:	// slow flipper strokes, a big one on each pulse
 				Sway = FQuat(FVector::XAxisVector, Side * (IdleSin(AnimTime * 1.4f) * 0.26f + Swell * 0.2f));
 				break;
@@ -1973,19 +2011,19 @@ void ATDTower::Tick(float DeltaTime)
 			default:
 				break;
 			}
-			Tentacles[i]->SetRelativeRotation(Sway);
+			PoseRotation(Tentacles[i], Sway);
 		}
 	}
 	for (USceneComponent* Club : Clubs)
 	{
 		// folded under the head, cocked back before a punch, whipped out by it and eased back
 		const float Whip = FMath::Clamp(Kick * 1.05f, -0.15f, 1.0f);
-		Club->SetRelativeRotation(FQuat(FVector::YAxisVector, FMath::DegreesToRadians(-118.0f - Windup * 16.0f + Whip * 128.0f)));
+		PoseRotation(Club, FQuat(FVector::YAxisVector, FMath::DegreesToRadians(-118.0f - Windup * 16.0f + Whip * 128.0f)));
 	}
 	if (Blade)
 	{
 		// the snout draws back to one side, then slashes across as a tooth flies off
-		Blade->SetRelativeRotation(FRotator(0, Windup * 12.0f + FMath::Sin(FireKick * 2.0f * PI) * 16.0f, 0));
+		PoseRotation(Blade, FRotator(0, Windup * 12.0f + FMath::Sin(FireKick * 2.0f * PI) * 16.0f, 0).Quaternion());
 	}
 	// smoke rises faster and fuller for a moment on each aura pulse
 	PuffClock += DeltaTime * (1.0f + 2.0f * Swell);
@@ -1995,8 +2033,21 @@ void ATDTower::Tick(float DeltaTime)
 		const float U = FMath::Frac(PuffClock * 0.2f + (float)i / (i < VentMainPuffs ? VentMainPuffs : Puffs.Num() - VentMainPuffs));
 		const float Rise = i < VentMainPuffs ? 74.0f : 30.0f;
 		const float Wander = 2.0f + U * (i < VentMainPuffs ? 11.0f : 6.0f);
-		Puffs[i]->SetRelativeLocation(PuffBases[i] + FVector(IdleSin(AnimTime * 1.2f + i * 2.1f) * Wander + U * 5.0f, IdleCos(AnimTime * 0.9f + i * 1.7f) * Wander, U * Rise));
-		Puffs[i]->SetRelativeScale3D(FVector((0.55f + U * 1.5f) * (1.0f + 0.15f * Swell) * FMath::Min(1.0f, U * 6.0f) * FMath::Min(1.0f, (1.0f - U) * 5.0f)));
+		PoseLocationScale(Puffs[i], PuffBases[i] + FVector(IdleSin(AnimTime * 1.2f + i * 2.1f) * Wander + U * 5.0f, IdleCos(AnimTime * 0.9f + i * 1.7f) * Wander, U * Rise),
+			FVector((0.55f + U * 1.5f) * (1.0f + 0.15f * Swell) * FMath::Min(1.0f, U * 6.0f) * FMath::Min(1.0f, (1.0f - U) * 5.0f)));
+	}
+
+	// one transform update per moved subtree: the pivot's carries every posed part under it
+	if (bPivotMoved)
+	{
+		AnimPivot->UpdateComponentToWorld();
+	}
+	for (USceneComponent* Part : Posed)
+	{
+		if (!bPivotMoved || !Part->IsAttachedTo(AnimPivot))
+		{
+			Part->UpdateComponentToWorld();
+		}
 	}
 	if (!bGhost && IsSupportTower())
 	{
@@ -2039,7 +2090,7 @@ void ATDTower::Tick(float DeltaTime)
 
 	switch (Type)
 	{
-	case ETDTowerType::Harpoon:	FireHarpoon(Target); break;
+	case ETDTowerType::Archerfish:	FireArcherfish(Target); break;
 	case ETDTowerType::Sawfish:	FireSawfish(Target); break;
 	case ETDTowerType::Jelly:	FireJelly(); break;
 	case ETDTowerType::Puffer:	FirePuffer(Target); break;
@@ -2088,23 +2139,24 @@ void ATDTower::TridentStrike(ATDEnemy* Target)
 	}
 }
 
-void ATDTower::FireProjectile(ATDEnemy* Target, int32 Pierce, float DamageScale)
+void ATDTower::FireProjectile(ATDEnemy* Target, int32 Pierce, float DamageScale, const USceneComponent* From)
 {
-	const FVector Start = Muzzle ? Muzzle->GetComponentLocation() : GetActorLocation() + FVector(0, 0, 90);
+	const USceneComponent* Spout = From ? From : Muzzle.Get();
+	const FVector Start = Spout ? Spout->GetComponentLocation() : GetActorLocation() + FVector(0, 0, 90);
 	ATDProjectile::LaunchBolt(GetWorld(), Start, Target, MakeHit(DamageScale), Pierce, Stats.ProjectileSpeed, Type);
 }
 
-void ATDTower::FireHarpoon(ATDEnemy* Target)
+void ATDTower::FireArcherfish(ATDEnemy* Target)
 {
-	const int32 Pierce = GetSkillRank(HarpoonPiercing);
+	const int32 Pierce = GetSkillRank(ArcherfishPiercingJet);
 	if (Form == 1)
 	{
-		// Swordfish: a second harpoon at another target (or the same one if it's alone)
+		// Twin Archers: the second fish spits at another target (or the same one if it's alone)
 		TArray<ATDEnemy*> Taken;
 		Taken.Add(Target);
 		ATDEnemy* Second = FindTarget(true, &Taken);
 		FireProjectile(Target, Pierce, 0.65f);
-		FireProjectile(Second ? Second : Target, Pierce, 0.65f);
+		FireProjectile(Second ? Second : Target, Pierce, 0.65f, Muzzle2);
 		return;
 	}
 	FireProjectile(Target, Pierce + (Form == 2 ? 2 : 0));

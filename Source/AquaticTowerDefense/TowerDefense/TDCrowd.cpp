@@ -2,6 +2,7 @@
 
 #include "TDCrowd.h"
 #include "TDModels.h"
+#include "TDTypes.h"
 #include "Components/InstancedStaticMeshComponent.h"
 #include "Engine/StaticMesh.h"
 #include "Engine/World.h"
@@ -59,6 +60,7 @@ int32 ATDCrowd::FindBatch(const FTDMergedMesh& Merged)
 	Comp->SetGenerateOverlapEvents(false);
 	Comp->SetCanEverAffectNavigation(false);
 	Comp->SetCastShadow(false);
+	Comp->SetForcedLodModel(ShownLod + 1);
 	Comp->SetupAttachment(GetRootComponent());
 	Comp->RegisterComponent();
 	AddInstanceComponent(Comp);
@@ -110,6 +112,18 @@ void ATDCrowd::SetPartTransform(const FTDCrowdPart& Part, const FTransform& Tran
 void ATDCrowd::Tick(float DeltaTime)
 {
 	Super::Tick(DeltaTime);
+
+	// the engine picks one level of detail per instanced component from its bounds, which cover the whole board (always the finest),
+	// so the crowd follows the zoom like the towers do
+	const int32 Lod = TD::MergedLodForViewWidth(TD::ViewWidth());
+	if (Lod != ShownLod)
+	{
+		ShownLod = Lod;
+		for (UInstancedStaticMeshComponent* Comp : Instanced)
+		{
+			Comp->SetForcedLodModel(ShownLod + 1);
+		}
+	}
 
 	for (int32 i = 0; i < Batches.Num(); ++i)
 	{

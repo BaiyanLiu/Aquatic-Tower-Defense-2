@@ -8,7 +8,7 @@
 
 namespace TDModelData
 {
-	/** Models of the towers: harpoon to mantis shrimp */
+	/** Models of the towers: archerfish to mantis shrimp */
 	TConstArrayView<FTDModel> Towers1();
 	/** Models of the towers: octopus to acid vent */
 	TConstArrayView<FTDModel> Towers2();
@@ -16,7 +16,7 @@ namespace TDModelData
 	TConstArrayView<FTDModel> Monsters();
 	/** Models of the world props, projectiles and item drops */
 	TConstArrayView<FTDModel> World();
-	/** Models of the tower forms: harpoon to mantis shrimp (TDModelDataForms1.cpp, generated from the form builders) */
+	/** Models of the tower forms: archerfish to mantis shrimp (TDModelDataForms1.cpp, generated from the form builders) */
 	TConstArrayView<FTDModel> Forms1();
 	/** Models of the tower forms: octopus to acid vent */
 	TConstArrayView<FTDModel> Forms2();

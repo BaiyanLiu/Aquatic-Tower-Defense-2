@@ -11,7 +11,7 @@ class UStaticMeshComponent;
 
 enum class ETDModel : uint8
 {
-	Harpoon,
+	Archerfish,
 	Jelly,
 	Puffer,
 	Eel,
@@ -35,7 +35,7 @@ enum class ETDModel : uint8
 	KelpShort,
 	KelpMid,
 	KelpTall,
-	ShotHarpoon,
+	ShotArcherfish,
 	ShotRock,
 	ShotLionfish,
 	ShotSawfish,
@@ -45,8 +45,8 @@ enum class ETDModel : uint8
 	DropPearl,
 	DropCharm,
 	// tower forms, two per tower in TD::Form order (see TD::TowerFormModel)
-	HarpoonSwordfish,
-	HarpoonNarwhal,
+	ArcherfishTwin,
+	ArcherfishDeadeye,
 	JellyBox,
 	JellyMoon,
 	PufferCluster,
@@ -161,7 +161,7 @@ enum class ETDSurface : uint8
 	Net,			// shock eel reticulation
 	TowerNet,		// Electric Eel towers
 	TowerScales,	// small scales for the Lionfish towers
-	Staves,			// wood grain running up a barrel (Harpoon)
+	Staves,			// wood grain running up a barrel (the plain Archerfish shapes, from the old Harpoon Launcher)
 	Crust,			// mineral crust: acid vents, boulders
 	CrustSmall,		// decor rocks and brain coral
 	Count
@@ -275,6 +275,10 @@ namespace TD
 
 	/** Name of a model for labels and logs */
 	const TCHAR* ModelName(ETDModel Id);
+
+	/** The level of detail merged meshes show at this camera ortho width (the engine picks it for ordinary components; instanced
+	 *  components, whose bounds span the board, are given it: see ATDCrowd) */
+	int32 MergedLodForViewWidth(float OrthoWidth);
 
 	/** Merges every tower, creature, projectile, drop and board prop model once, so the first one of a kind in a wave doesn't hitch,
 	 *  together with Extras, all on every core */

@@ -36,7 +36,7 @@ namespace
 	{
 		switch (Tower)
 		{
-		case ETDTowerType::Harpoon:	return TEXT("S_Shot_Harpoon");
+		case ETDTowerType::Archerfish:	return TEXT("S_Shot_Harpoon");
 		case ETDTowerType::Jelly:	return TEXT("S_Shot_Jelly");
 		case ETDTowerType::Puffer:	return TEXT("S_Shot_Puffer");
 		case ETDTowerType::Eel:		return TEXT("S_Shot_Eel");

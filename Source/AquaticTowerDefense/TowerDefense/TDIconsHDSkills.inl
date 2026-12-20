@@ -49,57 +49,6 @@
 		P.MLine({ X(0.27f, 0.015f), X(0.23f, 0.025f) }, 0.006f, Hex(0x2A1010, 0.8f));
 	}
 
-	/** A thrown harpoon from Tail to Tip: grained shaft, lashed collar and a forged barbed head */
-	void HDHarpoon(FPainter& P, FV Tail, FV Tip, float W)
-	{
-		const FV D = (Tip - Tail).GetSafeNormal(), N(-D.Y, D.X);
-		const float Len = (Tip - Tail).Size();
-		const FV Neck = Tip - D * W * 6.5f;
-		// rope ring at the tail
-		P.Fill([Tail, D, W](FV Q) { return FMath::Abs(SdCircle(Q, Tail - D * W * 1.4f, W * 1.4f)) - W * 0.45f; }, RopeColor);
-		// shaft
-		const auto Shaft = [Tail, Neck, W](FV Q) { return SdCapsule(Q, Tail, Neck, W); };
-		P.Fill(Shaft, Wood);
-		{
-			FClip Clip(P, Shaft);
-			for (int32 k = 0; k < 4; ++k)
-			{
-				P.MLine({ Tail + N * W * (-0.6f + k * 0.4f), Neck + N * W * (-0.5f + k * 0.35f) }, W * 0.08f, Alpha(WoodDark, 0.6f));
-			}
-			P.MLine({ Tail - N * W * 0.5f, Neck - N * W * 0.5f }, W * 0.2f, Hex(0xFFE8C0, 0.4f));
-		}
-		// the head: a leaf-shaped blade with two swept barbs, all one forged piece
-		const auto At = [Neck, D, N, W](float U, float V) { return Neck + D * U * W + N * V * W; };
-		const TArray<FV> Blade = Smooth({ At(0.0f, -1.6f), At(2.5f, -1.8f), At(6.5f, 0.0f), At(2.5f, 1.8f), At(0.0f, 1.6f) }, true, 4);
-		const TArray<FV> BarbA = Smooth({ At(1.0f, -1.2f), At(-1.2f, -2.8f), At(-2.2f, -3.4f), At(-0.4f, -1.6f) }, true, 3);
-		const TArray<FV> BarbB = Smooth({ At(1.0f, 1.2f), At(-1.2f, 2.8f), At(-2.2f, 3.4f), At(-0.4f, 1.6f) }, true, 3);
-		const auto Head = [&Blade, &BarbA, &BarbB](FV Q) { return SMin(SMin(SdPoly(Q, Blade), SdPoly(Q, BarbA), 0.006f), SdPoly(Q, BarbB), 0.006f); };
-		{
-			FWith With(P);
-			P.Look.Spec = 0.95f;
-			P.Look.Dome = 0.02f;
-			P.Fill(Head, Steel);
-		}
-		{
-			FClip Clip(P, Head);
-			P.MPoly({ At(0.0f, 0.0f), At(6.5f, 0.0f), At(2.5f, 1.8f), At(0.0f, 1.6f), At(-2.2f, 3.4f) }, Hex(0x4E5C66, 0.45f));
-			P.MLine({ At(0.5f, -1.5f), At(6.0f, -0.1f) }, W * 0.22f, Hex(0xFFFFFF, 0.9f));
-			P.MLine({ At(0.0f, 0.0f), At(6.2f, 0.0f) }, W * 0.12f, Hex(0x2E3A42, 0.8f));
-		}
-		// lashing that binds head to shaft
-		const auto Lash = [Neck, D, W](FV Q) { return SdCapsule(Q, Neck - D * W * 1.6f, Neck + D * W * 0.4f, W * 1.25f); };
-		P.Fill(Lash, RopeColor);
-		{
-			FClip Clip(P, Lash);
-			for (int32 k = 0; k < 4; ++k)
-			{
-				const FV C = Neck - D * W * (1.4f - k * 0.55f);
-				P.MLine({ C - N * W * 1.3f - D * W * 0.2f, C + N * W * 1.3f + D * W * 0.2f }, W * 0.12f, Hex(0x7E5C30, 0.8f));
-			}
-		}
-		(void)Len;
-	}
-
 	/** A natural pebble or stone */
 	void HDStone(FPainter& P, FV C, float R, int32 Seed, const FLinearColor& Color)
 	{
@@ -150,47 +99,6 @@
 		}
 		P.MLine(Ridge, R0 * 0.08f, Hex(0xFFFFFF, 0.3f));
 		Speckle(P, Path[0] - FV(0.3f, 0.3f), Path[0] + FV(0.3f, 0.3f), 40, 0.002f, 0.005f, Alpha(Tone(Skin, 0.6f), 0.5f), 77);
-	}
-
-	/** A sawfish rostrum from Root to Tip with Teeth pairs */
-	void HDSaw(FPainter& P, FV Root, FV Tip, float W, int32 Teeth)
-	{
-		const FV D = (Tip - Root).GetSafeNormal(), N(-D.Y, D.X);
-		const FLinearColor Skin = Hex(0x9A9670), Dark = Hex(0x4E4E36);
-		for (int32 k = 0; k < Teeth; ++k)
-		{
-			const float T = 0.14f + k * (0.82f / Teeth);
-			const FV At = FMath::Lerp(Root, Tip, T);
-			const float Wd = FMath::Lerp(W, W * 0.55f, T);
-			for (const float S : { -1.0f, 1.0f })
-			{
-				const FV Base = At + N * S * Wd * 0.85f;
-				const TArray<FV> Tooth = Smooth({ Base - D * Wd * 0.25f, Base + N * S * Wd * 0.55f - D * Wd * 0.05f, Base + N * S * Wd * 0.9f - D * Wd * 0.2f });
-				{
-					FWith With(P);
-					P.Look.Dome = 10.0f;
-					P.Look.Spec = 0.8f;
-					P.Look.Ink = FMath::Min(P.Look.Ink, Wd * 0.12f);
-					P.Fill([Tooth, Wd](FV Q) { return SdRibbon(Q, Tooth, Wd * 0.2f, Wd * 0.03f); }, Hex(0xF6F0E0));
-				}
-			}
-		}
-		const auto Blade = [Root, Tip, W](FV Q) { return SdRibbon(Q, { Root, Tip }, W, W * 0.55f); };
-		{
-			FWith With(P);
-			P.Look.Dome = 0.05f;
-			P.Look.Spec = 0.4f;
-			P.Fill(Blade, Skin);
-		}
-		FClip Clip(P, Blade);
-		P.MLine({ Root, Tip }, W * 0.08f, Alpha(Dark, 0.6f));
-		for (int32 k = 0; k < 30; ++k)
-		{
-			const FV At = FMath::Lerp(Root, Tip, Rand01(1201, k)) + N * (Rand01(1202, k) - 0.5f) * W * 1.2f;
-			P.MCircle(At, W * 0.05f, Alpha(Dark, 0.6f));
-		}
-		P.MLine({ Root + N * W * 0.5f, Tip + N * W * 0.3f }, W * 0.12f, Hex(0xFFFFFF, 0.3f));
-		Speckle(P, FV(FMath::Min(Root.X, Tip.X), FMath::Min(Root.Y, Tip.Y)) - FV(W, W), FV(FMath::Max(Root.X, Tip.X), FMath::Max(Root.Y, Tip.Y)) + FV(W, W), 60, 0.0015f, 0.004f, Alpha(Dark, 0.5f), 1203);
 	}
 
 	/** A curved tooth from Root to Tip, ivory with a darker root */
@@ -319,14 +227,6 @@
 
 	// ------------------------------------------------------------------ round 3 skills: harpoon and jellyfish
 
-	/** A wound where a shaft enters a body: a dark puncture with a torn pale rim */
-	void HDPuncture(FPainter& P, FV C, float R, FV Dir)
-	{
-		const FV N(-Dir.Y, Dir.X);
-		P.Mark([C, R, N](FV Q) { const FV L = Q - C; return SdEllipse(FV(L.X * N.X + L.Y * N.Y, L.X * -N.Y + L.Y * N.X), FV(0.0f, 0.0f), R, R * 0.55f); }, Hex(0x3A0E10, 0.75f), R * 0.3f);
-		P.MArc(C, R * 1.05f, R * 0.12f, 200.0f, 320.0f, Hex(0xFFE8E0, 0.5f));
-	}
-
 	/** A small jellyfish with a translucent bell centred at C (S is the bell's half width), trailing tentacles */
 	void HDLittleJelly(FPainter& P, FV C, float S, const FLinearColor& Color, int32 Seed, float Tilt = 0.0f, float TentLen = 1.6f)
 	{
@@ -384,88 +284,75 @@
 		Speckle(P, FV(-1.0f, -0.7f), FV(1.0f, 0.12f), 18, 0.012f, 0.025f, Hex(0xFFFFFF, 0.5f), Seed);
 	}
 
-	void HDSkPiercingBolt(FPainter& P)
+	// ------------------------------------------------------------------ archerfish skills (row 0)
+
+	/** A splash where a jet strikes: a crown of droplets and a ring of spray around C */
+	void HDJetSplash(FPainter& P, FV C, float R, FV Dir, const FLinearColor& Water = Hex(0x8FD0F4))
 	{
-		// one harpoon driven clean through two fish, its wake still churning behind it
-		const FV Tail(0.12f, 0.8f), Tip(0.9f, 0.18f);
-		const FV D = (Tip - Tail).GetSafeNormal(), N(-D.Y, D.X);
-		// the wake: streaming water and bubbles along the line of flight
-		for (int32 k = 0; k < 9; ++k)
+		const FV N(-Dir.Y, Dir.X);
+		P.Mark([C, R](FV Q) { return FMath::Abs(SdCircle(Q, C, R)) - R * 0.12f; }, Alpha(Hex(0xE8F8FF), 0.7f));
+		for (int32 k = 0; k < 7; ++k)
 		{
-			const FV At = Tail + D * (0.02f + k * 0.035f) + N * (Rand01(3001, k) - 0.5f) * 0.07f;
-			Bubble(P, At, 0.006f + Rand01(3004, k) * 0.01f);
+			const FV Out = Spin(Dir, -70.0f + k * 23.0f);
+			P.Ball(C + Out * R * (1.3f + Rand01(5201, k) * 0.5f), R * (0.16f + Rand01(5202, k) * 0.1f), Water, 0.9f);
 		}
-		HDHarpoon(P, Tail, Tip, 0.017f);
-		// the far fish (orange) and the near fish (blue-grey), both skewered
-		const FV F1 = Tail + D * 0.63f, F0 = Tail + D * 0.33f;
+		(void)N;
+	}
+
+	void HDSkPiercingJet(FPainter& P)
+	{
+		// one jet of water punching clean through two fish, splashing out of each
+		const FV From(0.06f, 0.86f), To(0.86f, 0.16f);
+		const FV D = (To - From).GetSafeNormal();
+		const FV F0 = FMath::Lerp(From, To, 0.36f), F1 = FMath::Lerp(From, To, 0.66f);
 		HDFish(P, F1 + FV(0.0f, 0.005f), 0.7f, Hex(0xE8844A), Hex(0xFFE0B8), -1.0f);
-		HDPuncture(P, F1 + FV(-0.035f, 0.03f), 0.018f, D);
 		HDFish(P, F0 + FV(0.0f, 0.005f), 0.74f, Hex(0x5A88A8), Hex(0xD8ECF4), -1.0f);
-		HDPuncture(P, F0 + FV(-0.037f, 0.032f), 0.019f, D);
-		// scales knocked loose, drifting
+		HDWaterJet(P, From, To, 0.026f);
+		HDJetSplash(P, F0 + D * 0.07f, 0.03f, D);
+		HDJetSplash(P, F1 + D * 0.07f, 0.028f, D);
 		for (int32 k = 0; k < 6; ++k)
 		{
-			const FV At = F0 + FV((Rand01(3002, k) - 0.3f) * 0.3f, (Rand01(3003, k) - 0.5f) * 0.3f);
+			const FV At = F0 + FV((Rand01(5203, k) - 0.3f) * 0.3f, (Rand01(5204, k) - 0.5f) * 0.3f);
 			P.MEllipse(At, 0.009f, 0.006f, Hex(0xD8ECF4, 0.7f), 0.002f);
 		}
 	}
 
-	void HDSkPoisonedTip(FPainter& P)
+	void HDSkQuickSpit(FPainter& P)
 	{
-		// a harpoon lifted dripping from a clay jar of green venom
-		const FLinearColor Clay = Hex(0xB8683A), ClayDark = Hex(0x5A2A14), Venom = Hex(0x74D84A);
-		const FV Jar(0.36f, 0.7f);
-		// the jar: round belly, a short neck, a rolled lip
-		const auto Pot = [Jar](FV Q)
+		// the archerfish spitting shot after shot: three jets in the air at once, each a little behind the last
 		{
-			const float Belly = SdEllipse(Q, Jar, 0.24f, 0.2f);
-			const float Neck = SdBox(Q, Jar + FV(-0.1f, -0.27f), Jar + FV(0.1f, -0.1f), 0.02f);
-			return SMin(Belly, Neck, 0.06f);
-		};
-		P.Mark([&Pot](FV Q) { return Pot(Q - FV(0.012f, 0.02f)); }, Hex(0x06121A, 0.35f), 0.03f);
-		{
-			FWith With(P);
-			P.Look.Dome = 0.2f;
-			P.Look.Spec = 0.35f;
-			P.Look.Grain = 0.3f;
-			P.Fill(Pot, Clay);
+			FNest Place(P, FV(0.32f, 0.66f), 0.8f, -24.0f);
+			HDArcherfishBody(P);
+			HDWaterJet(P, FV(0.3f, -0.03f), FV(0.52f, -0.12f), 0.02f);
 		}
+		HDWaterJet(P, FV(0.6f, 0.42f), FV(0.76f, 0.28f), 0.022f);
+		HDWaterJet(P, FV(0.78f, 0.22f), FV(0.92f, 0.08f), 0.02f);
+		// speed lines and a burst of bubbles from the gills
+		for (int32 k = 0; k < 3; ++k)
 		{
-			FClip Clip(P, Pot);
-			// a painted band of waves, a crack, a venom stain running down
-			P.Mark([Jar](FV Q) { return FMath::Abs(Q.Y - Jar.Y + 0.02f + FMath::Sin(Q.X * 60.0f) * 0.012f) - 0.006f; }, Hex(0x2A1A10, 0.7f));
-			P.Mark([Jar](FV Q) { return FMath::Abs(Q.Y - Jar.Y - 0.04f) - 0.004f; }, Hex(0x2A1A10, 0.6f));
-			P.MLine({ Jar + FV(0.12f, 0.06f), Jar + FV(0.15f, 0.1f), Jar + FV(0.13f, 0.14f), Jar + FV(0.16f, 0.18f) }, 0.003f, Alpha(ClayDark, 0.9f));
-			P.Mark([Jar](FV Q) { return SdRibbon(Q, Smooth({ Jar + FV(-0.06f, -0.26f), Jar + FV(-0.07f, -0.15f), Jar + FV(-0.05f, -0.04f) }), 0.018f, 0.006f); }, Alpha(Venom, 0.7f));
-			P.MEllipse(Jar + FV(-0.1f, -0.06f), 0.05f, 0.1f, Hex(0xFFE0C0, 0.25f), 0.05f);
+			const FV A(0.5f + k * 0.05f, 0.62f - k * 0.09f);
+			P.MLine({ A, A + FV(0.09f, -0.08f) }, 0.004f, Hex(0xFFFFFF, 0.55f));
 		}
-		// the rolled lip and the venom brimming inside it
-		P.Fill([Jar](FV Q) { return FMath::Abs(SdEllipse(Q, Jar + FV(0.0f, -0.27f), 0.12f, 0.035f)) - 0.012f; }, Clay);
-		P.Fill([Jar](FV Q) { return SdEllipse(Q, Jar + FV(0.0f, -0.27f), 0.105f, 0.025f); }, Tone(Venom, 0.7f));
-		P.MEllipse(Jar + FV(-0.03f, -0.276f), 0.05f, 0.008f, Hex(0xE8FFC8, 0.6f), 0.004f);
-		// the harpoon, its head slick with venom
-		const FV Tail(0.94f, 0.1f), Tip(0.42f, 0.36f);
-		const FV D = (Tip - Tail).GetSafeNormal(), N(-D.Y, D.X);
-		HDHarpoon(P, Tail, Tip, 0.015f);
-		const FV Neck = Tip - D * 0.015f * 6.5f;
-		const auto Coat = [Neck, Tip, D, N](FV Q)
+		BubbleTrail(P, FV(0.22f, 0.6f), 5, 0.012f, 5205);
+	}
+
+	void HDSkToxicSpit(FPainter& P)
+	{
+		// the archerfish spitting a jet of green venom that drips and fumes as it flies
+		const FLinearColor Venom = Hex(0x74D84A);
 		{
-			const FV L = Q - Neck;
-			const float U = L.X * D.X + L.Y * D.Y, V = L.X * N.X + L.Y * N.Y;
-			const float Half = FMath::Max(0.0f, 0.032f * FMath::Sin(FMath::Clamp(U / 0.1f, 0.0f, 1.0f) * PI * 0.9f + 0.3f));
-			return FMath::Max(FMath::Abs(V) - Half - Noise2(Q * 60.0f) * 0.004f, FMath::Max(-U - 0.01f, U - 0.1f));
-		};
-		P.Mark(Coat, Alpha(Venom, 0.55f));
-		P.Mark([Coat](FV Q) { return FMath::Abs(Coat(Q)) - 0.002f; }, Alpha(Tone(Venom, 0.6f), 0.6f));
-		// venom running off the point and swelling into a drop about to fall into the jar
-		HDDrip(P, Tip + FV(-0.004f, -0.006f), 0.1f, 0.026f, Venom, 0.0f, 0.009f);
-		// venom bubbles rising off the brim
-		for (int32 k = 0; k < 5; ++k)
-		{
-			const FV B = Jar + FV(-0.08f + Rand01(3022, k) * 0.12f, -0.31f - Rand01(3023, k) * 0.1f);
-			P.Ball(B, 0.007f + Rand01(3024, k) * 0.008f, Alpha(Hex(0xA8F07A), 0.85f), 0.9f);
+			FNest Place(P, FV(0.34f, 0.68f), 0.8f, -28.0f);
+			HDArcherfishBody(P);
+			HDWaterJet(P, FV(0.3f, -0.03f), FV(0.62f, -0.17f), 0.024f, Venom);
 		}
-		Speckle(P, Tip - FV(0.04f, 0.04f), Tip + FV(0.06f, 0.02f), 6, 0.004f, 0.007f, Hex(0xE8FFC8, 0.9f), 3021);
+		HDDrip(P, FV(0.68f, 0.36f), 0.1f, 0.022f, Venom, 0.0f, 0.007f);
+		HDDrip(P, FV(0.78f, 0.3f), 0.07f, 0.016f, Venom, 0.0f, 0.005f);
+		for (int32 k = 0; k < 6; ++k)
+		{
+			const FV B(0.62f + Rand01(5206, k) * 0.3f, 0.1f + Rand01(5207, k) * 0.18f);
+			P.Ball(B, 0.007f + Rand01(5208, k) * 0.009f, Alpha(Hex(0xA8F07A), 0.85f), 0.9f);
+		}
+		P.Glow([](FV Q) { return SdCircle(Q, FV(0.8f, 0.2f), 0.1f); }, Venom, 0.08f, 0.25f);
 	}
 
 	void HDSkDeepSting(FPainter& P)
@@ -788,7 +675,7 @@
 		P.MArc(Arc.Last() + FV(0.02f, 0.0f), 0.1f, 0.004f, 200.0f, 260.0f, Hex(0xFFFFFF, 0.5f));
 	}
 
-	// ------------------------------------------------------------------ round 3 skills: lionfish and sawfish
+	// ------------------------------------------------------------------ round 3 skills: lionfish and thresher shark
 
 	/** A soft, curling wisp of colour hanging in the water (blood, venom, silt) along Path */
 	void HDWisp(FPainter& P, const TArray<FV>& Ctrl, float W, const FLinearColor& Color, int32 Seed)
@@ -964,38 +851,82 @@
 
 	void HDSkSerratedTeeth(FPainter& P)
 	{
-		// a sawfish's rostrum up close, its rows of serrated teeth wet with blood that clouds the water
-		HDWisp(P, { FV(0.5f, 0.56f), FV(0.62f, 0.68f), FV(0.82f, 0.66f), FV(0.92f, 0.78f) }, 0.05f, Hex(0xC81820, 0.8f), 5);
-		HDWisp(P, { FV(0.34f, 0.66f), FV(0.4f, 0.8f), FV(0.3f, 0.92f) }, 0.04f, Hex(0xC81820, 0.7f), 6);
-		HDSaw(P, FV(0.08f, 0.86f), FV(0.9f, 0.18f), 0.09f, 8);
-		// blood on two teeth, one running and dripping
-		const FV D = (FV(0.9f, 0.18f) - FV(0.08f, 0.86f)).GetSafeNormal(), N(-D.Y, D.X);
-		for (const float T : { 0.42f, 0.6f })
+		// the thresher shark's jaw up close: a row of serrated triangular teeth along a pink gum, wet with blood that clouds the water
+		HDWisp(P, { FV(0.5f, 0.3f), FV(0.62f, 0.2f), FV(0.82f, 0.24f), FV(0.92f, 0.12f) }, 0.05f, Hex(0xC81820, 0.8f), 5);
+		HDWisp(P, { FV(0.3f, 0.34f), FV(0.24f, 0.2f), FV(0.34f, 0.08f) }, 0.04f, Hex(0xC81820, 0.7f), 6);
+		const FLinearColor Skin = Hex(0x5C6090), Gum = Hex(0xC8687A);
+		const TArray<FV> GumLine = Smooth({ FV(0.02f, 0.78f), FV(0.3f, 0.7f), FV(0.6f, 0.68f), FV(0.98f, 0.74f) });
+		// the jaw: a curved band of dark skin under a pink gum
+		TArray<FV> SkinLine;
+		for (const FV& V : GumLine)
 		{
-			const FV At = FMath::Lerp(FV(0.08f, 0.86f), FV(0.9f, 0.18f), T);
-			const float Wd = FMath::Lerp(0.09f, 0.09f * 0.55f, T);
-			const FV Tooth = At + N * Wd * 1.6f;
-			P.Mark([Tooth](FV Q) { return SdEllipse(Q, Tooth, 0.016f, 0.012f) + Noise2(Q * 80.0f) * 0.004f; }, Hex(0xB01018, 0.85f));
+			SkinLine.Add(V + FV(0.0f, 0.07f));
 		}
-		const FV At = FMath::Lerp(FV(0.08f, 0.86f), FV(0.9f, 0.18f), 0.42f);
-		HDDrip(P, At + N * 0.09f * 0.8f * 1.7f, 0.13f, 0.03f, Hex(0xC01820), 0.0f, 0.011f);
-		Speckle(P, FV(0.4f, 0.5f), FV(0.95f, 0.85f), 16, 0.003f, 0.006f, Hex(0xC81820, 0.6f), 3906);
+		const auto Jaw = [&GumLine](FV Q) { return SdRibbon(Q, GumLine, 0.045f, 0.035f); };
+		const auto Chin = [&SkinLine](FV Q) { return SdRibbon(Q, SkinLine, 0.07f, 0.05f); };
+		{
+			FWith With(P);
+			P.Look.Dome = 0.1f;
+			P.Look.Spec = 0.5f;
+			P.Fill(Chin, Skin);
+			P.Fill(Jaw, Gum);
+		}
+		{
+			FClip Clip(P, Chin);
+			Speckle(P, FV(0.0f, 0.7f), FV(1.0f, 0.95f), 50, 0.002f, 0.004f, Alpha(Tone(Skin, 0.5f), 0.5f), 3907);
+		}
+		// the teeth: broad serrated triangles, a second row leaning in behind them
+		for (int32 Row = 1; Row >= 0; --Row)
+		{
+			for (int32 k = 0; k < 6; ++k)
+			{
+				const float T = (k + 0.5f + Row * 0.5f) / 6.0f;
+				FV At, Tan;
+				Along(GumLine, FMath::Min(T, 0.98f), At, Tan);
+				const float S = Row ? 0.08f : 0.11f;
+				const FV Up(Tan.Y, -Tan.X);
+				const TArray<FV> Tooth = { At - Tan * S * 0.55f, At + Up * S * 1.5f + Tan * S * 0.15f, At + Tan * S * 0.55f };
+				{
+					FWith With(P);
+					P.Look.Dome = 0.04f;
+					P.Look.Spec = 0.9f;
+					P.Fill([&Tooth](FV Q) { return SdPoly(Q, Tooth) - 0.004f; }, Row ? Hex(0xD8D2C2) : Hex(0xF8F2E2));
+				}
+				FClip Clip(P, [&Tooth](FV Q) { return SdPoly(Q, Tooth); });
+				for (int32 j = 1; j < 8; ++j)
+				{
+					P.MCircle(FMath::Lerp(Tooth[0], Tooth[1], j / 8.0f), S * 0.05f, Hex(0xA89878, 0.6f));
+					P.MCircle(FMath::Lerp(Tooth[2], Tooth[1], j / 8.0f), S * 0.05f, Hex(0xA89878, 0.6f));
+				}
+				P.MLine({ At + Tan * S * 0.1f, At + Up * S * 1.2f + Tan * S * 0.1f }, S * 0.06f, Hex(0xFFFFFF, 0.5f));
+				if (Row == 0 && (k == 2 || k == 4))
+				{
+					P.Mark([At, Up, S](FV Q) { return SdEllipse(Q, At + Up * S * 1.1f, S * 0.25f, S * 0.3f) + Noise2(Q * 80.0f) * 0.004f; }, Hex(0xB01018, 0.85f));
+				}
+			}
+		}
+		FV At, Tan;
+		Along(GumLine, 2.5f / 6.0f, At, Tan);
+		HDDrip(P, At + FV(Tan.Y, -Tan.X) * 0.12f, 0.1f, 0.025f, Hex(0xC01820), 0.0f, 0.01f);
+		Speckle(P, FV(0.1f, 0.1f), FV(0.95f, 0.5f), 16, 0.003f, 0.006f, Hex(0xC81820, 0.6f), 3906);
 	}
 
 	void HDSkToothSpray(FPainter& P)
 	{
-		// the sawfish slashes and its teeth fly loose, spinning off through the water at everything nearby
-		HDSaw(P, FV(0.02f, 0.94f), FV(0.56f, 0.4f), 0.08f, 6);
-		const FV D = (FV(0.56f, 0.4f) - FV(0.02f, 0.94f)).GetSafeNormal(), N(-D.Y, D.X);
-		// empty sockets where teeth tore loose
-		for (const float T : { 0.62f, 0.76f, 0.9f })
+		// the thresher whips its tail and loose teeth fly off the stroke, spinning through the water at everything nearby
 		{
-			const FV At = FMath::Lerp(FV(0.02f, 0.94f), FV(0.56f, 0.4f), T) + N * FMath::Lerp(0.08f, 0.044f, T) * 0.85f;
-			P.MEllipse(At, 0.012f, 0.008f, Hex(0x3A2A1A, 0.85f), 0.003f);
+			FNest Place(P, FV(0.44f, 0.72f), 0.72f, 12.0f);
+			HDThresherBody(P, Hex(0x5C6090), Hex(0x2E3050));
+		}
+		// the stroke of the tail: a bright arc through the water
+		for (int32 k = 0; k < 3; ++k)
+		{
+			const float R = 0.3f + k * 0.03f;
+			P.Mark([R](FV Q) { return FMath::Abs(SdCircle(Q, FV(0.34f, 0.62f), R)) - 0.004f + FMath::Max(0.0f, Q.Y - 0.5f) + FMath::Max(0.0f, 0.06f - Q.X); }, Hex(0xBFEFFF, 0.45f - k * 0.12f), 0.006f);
 		}
 		// the flying teeth, each trailing a wake of bubbles
 		struct FFly { FV At; float Ang; float S; };
-		const FFly Fly[] = { { FV(0.64f, 0.16f), -60.0f, 1.0f }, { FV(0.84f, 0.3f), -25.0f, 0.9f }, { FV(0.86f, 0.58f), 10.0f, 0.85f }, { FV(0.42f, 0.14f), -95.0f, 0.75f } };
+		const FFly Fly[] = { { FV(0.5f, 0.12f), -50.0f, 1.0f }, { FV(0.74f, 0.2f), -20.0f, 0.9f }, { FV(0.86f, 0.42f), 10.0f, 0.85f }, { FV(0.26f, 0.1f), -80.0f, 0.75f } };
 		for (const FFly& F : Fly)
 		{
 			const FV Dir = Spin(FV(1.0f, 0.0f), F.Ang);
@@ -1007,59 +938,35 @@
 			HDFang(P, F.At - Dir * 0.04f * F.S, F.At + Dir * 0.06f * F.S, 0.024f * F.S, 0.015f * F.S);
 		}
 		// a fish caught by one of them, flinching
-		HDFish(P, FV(0.86f, 0.78f), 0.4f, Hex(0x6A9AB8), Hex(0xE4F0F4), -1.0f);
+		HDFish(P, FV(0.88f, 0.66f), 0.36f, Hex(0x6A9AB8), Hex(0xE4F0F4), -1.0f);
 	}
 
 	void HDSkElectricSnout(FPainter& P)
 	{
-		// the sawfish seen from above, its long snout dotted with electric-sensing pores, feeling out a fish hidden in the sand far ahead
-		const FLinearColor Skin = Hex(0x9A9670), Dark = Hex(0x4E4E36);
-		HDMound(P, FV(0.78f, 0.27f), 0.16f, 0.06f, Hex(0xD8C090), 4101, false);
+		// Electric Sense: the thresher's snout dotted with electric-sensing pores, feeling out a fish hidden in the sand far ahead
+		HDMound(P, FV(0.8f, 0.86f), 0.18f, 0.06f, Hex(0xD8C090), 4101, false);
 		// the hidden fish, only its outline and eyes showing through the sand, lit up by the sense
-		P.Glow([](FV Q) { return SdEllipse(Q, FV(0.78f, 0.24f), 0.08f, 0.04f); }, Hex(0x6AE0FF), 0.05f, 0.6f);
-		P.Mark([](FV Q) { return FMath::Abs(SdEllipse(Q, FV(0.78f, 0.24f), 0.08f, 0.035f)) - 0.004f; }, Hex(0x8AF0FF, 0.9f));
-		P.MCircle(FV(0.73f, 0.235f), 0.006f, Hex(0x1A2A30));
-		// the field felt through the water: rings spreading out from the snout tip
+		P.Glow([](FV Q) { return SdEllipse(Q, FV(0.8f, 0.84f), 0.08f, 0.035f); }, Hex(0x6AE0FF), 0.05f, 0.6f);
+		P.Mark([](FV Q) { return FMath::Abs(SdEllipse(Q, FV(0.8f, 0.84f), 0.08f, 0.03f)) - 0.004f; }, Hex(0x8AF0FF, 0.9f));
+		P.MCircle(FV(0.75f, 0.835f), 0.006f, Hex(0x1A2A30));
+		// the field felt through the water: rings spreading out from the snout
 		for (int32 k = 0; k < 4; ++k)
 		{
-			const float R = 0.08f + k * 0.07f;
-			P.Mark([R](FV Q) { return FMath::Abs(SdEllipse(Q, FV(0.5f, 0.2f), R * 1.3f, R) + Noise2(Q * 20.0f) * 0.006f) - 0.003f; }, Hex(0x8AF0FF, 0.55f - k * 0.1f));
+			const float R = 0.06f + k * 0.065f;
+			P.Mark([R](FV Q) { return FMath::Abs(SdEllipse(Q, FV(0.66f, 0.56f), R * 1.2f, R) + Noise2(Q * 20.0f) * 0.006f) - 0.003f; }, Hex(0x8AF0FF, 0.55f - k * 0.1f));
 		}
-		// the head and pectoral fins
-		const auto Head = [](FV Q)
+		FNest Place(P, FV(0.4f, 0.52f), 0.9f, 10.0f);
+		HDThresherBody(P, Hex(0x5C6090), Hex(0x2E3050));
+		// the pores glowing over the snout
+		for (int32 k = 0; k < 14; ++k)
 		{
-			const float Body = SdEllipse(Q, FV(0.5f, 0.9f), 0.14f, 0.16f);
-			const float Fins = SdPoly(Q, { FV(0.36f, 0.82f), FV(0.18f, 0.98f), FV(0.5f, 0.94f), FV(0.82f, 0.98f), FV(0.64f, 0.82f) });
-			return SMin(Body, Fins, 0.04f);
-		};
-		{
-			FWith With(P);
-			P.Look.Dome = 0.1f;
-			P.Look.Spec = 0.5f;
-			P.Fill(Head, Skin);
-		}
-		{
-			FClip Clip(P, Head);
-			Speckle(P, FV(0.2f, 0.76f), FV(0.8f, 1.0f), 60, 0.002f, 0.005f, Alpha(Dark, 0.5f), 4102);
-			P.MEllipse(FV(0.46f, 0.84f), 0.06f, 0.03f, Hex(0xFFFFFF, 0.3f), 0.03f);
-		}
-		for (const float F : { -1.0f, 1.0f })
-		{
-			HDEye(P, FV(0.5f + F * 0.07f, 0.83f), 0.018f, Hex(0x5A6A2A), FV(0.0f, -0.3f), 0.6f);
-		}
-		// the snout itself, pores glowing along its length
-		HDSaw(P, FV(0.5f, 0.8f), FV(0.5f, 0.24f), 0.05f, 8);
-		for (int32 k = 0; k < 16; ++k)
-		{
-			const float T = 0.08f + k * 0.055f;
-			const FV At = FMath::Lerp(FV(0.5f, 0.8f), FV(0.5f, 0.24f), T);
-			const float Wd = FMath::Lerp(0.05f, 0.0275f, T);
-			for (const float S : { -0.45f, 0.45f })
+			const FV Pore(0.2f + Rand01(4103, k) * 0.1f, -0.045f + Rand01(4104, k) * 0.07f);
+			if (SdEllipse(Pore, FV(0.25f, 0.0f), 0.07f, 0.045f) > 0.0f)
 			{
-				const FV Pore = At + FV(S * Wd, (k % 2) * 0.01f);
-				P.Glow([Pore](FV Q) { return SdCircle(Q, Pore, 0.003f); }, Hex(0x6AE0FF), 0.012f, 0.8f);
-				P.MCircle(Pore, 0.004f, Hex(0xD8FAFF));
+				continue;
 			}
+			P.Glow([Pore](FV Q) { return SdCircle(Q, Pore, 0.003f); }, Hex(0x6AE0FF), 0.012f, 0.8f);
+			P.MCircle(Pore, 0.004f, Hex(0xD8FAFF));
 		}
 	}
 
@@ -1490,109 +1397,6 @@
 			P.MLine({ FV(0.34f, 0.62f), FV(0.62f, 0.745f) }, 0.006f, Alpha(Back, 0.45f));
 		}
 	}
-	void HDHarpoonLauncher(FPainter& P)
-	{
-
-		// a weathered round piling, tapered and split, with real wood grain flowing around a knot
-		const auto Post = [](FV Q)
-		{
-			const float W = 0.1f + (Q.Y - 0.45f) * 0.03f;
-			return SdBox(Q, FV(0.47f - W, 0.46f), FV(0.47f + W, 0.87f), 0.03f) + Noise2(Q * 40.0f) * 0.003f;
-		};
-		{
-			FWith With(P);
-			P.Look.Dome = 0.12f;
-			P.Look.Spec = 0.2f;
-			P.Fill(Post, Wood);
-		}
-		{
-			FClip Clip(P, Post);
-			const FV Knot(0.52f, 0.76f);
-			// grain lines that part around the knot
-			for (int32 i = 0; i < 14; ++i)
-			{
-				const float X0 = 0.38f + i * 0.0135f;
-				TArray<FV> Line;
-				for (int32 k = 0; k <= 16; ++k)
-				{
-					const float Y = 0.45f + k * 0.027f;
-					FV Pt(X0 + Noise2(FV(i * 1.7f, Y * 9.0f)) * 0.004f, Y);
-					const FV D = Pt - Knot;
-					const float Push = 0.03f * FMath::Exp(-D.SizeSquared() / 0.0012f);
-					Pt.X += (D.X >= 0.0f ? 1.0f : -1.0f) * Push;
-					Line.Add(Pt);
-				}
-				P.MLine(Line, 0.0016f + (i % 3 == 0 ? 0.001f : 0.0f), Alpha(WoodDark, 0.55f));
-			}
-			P.MEllipse(Knot, 0.012f, 0.02f, Hex(0x3E2410));
-			P.Mark([Knot](FV Q) { return FMath::Abs(SdEllipse(Q, Knot, 0.02f, 0.03f)) - 0.0018f; }, Alpha(WoodDark, 0.8f));
-			// a long split, weathered silver top, and green slime at the waterline
-			Crack(P, { FV(0.42f, 0.47f), FV(0.425f, 0.52f), FV(0.418f, 0.58f) }, 0.003f, Hex(0x2A1808, 0.9f));
-			P.MEllipse(FV(0.47f, 0.47f), 0.12f, 0.03f, Hex(0xC8C0B0, 0.35f), 0.02f);
-			P.MEllipse(FV(0.47f, 0.88f), 0.14f, 0.05f, Hex(0x4E7A2A, 0.75f), 0.03f);
-			Speckle(P, FV(0.37f, 0.8f), FV(0.57f, 0.87f), 20, 0.002f, 0.005f, Hex(0x2E4A1A, 0.8f), 911);
-			P.MCapsule(FV(0.4f, 0.48f), FV(0.39f, 0.86f), 0.012f, Hex(0xFFE8C0, 0.18f));
-		}
-		// rope lashed round the post, sagging slightly at the front
-		for (int32 i = 0; i < 4; ++i)
-		{
-			const float Y = 0.565f + i * 0.05f;
-			Rope(P, FV(0.355f, Y + 0.012f), FV(0.585f, Y - 0.01f), 0.024f);
-		}
-		// the loose end of the line hanging down in a curl
-		P.Line(Smooth({ FV(0.58f, 0.7f), FV(0.64f, 0.74f), FV(0.66f, 0.8f), FV(0.63f, 0.84f), FV(0.6f, 0.82f) }), 0.009f, RopeColor);
-
-		// the launcher: a curved wooden stock and iron barrel on a swivel, aimed up and to the right
-		{
-			FNest Place(P, FV(0.47f, 0.43f), 1.0f, -32.0f);
-			// swivel yoke
-			P.Fill([](FV Q) { return SdCapsule(Q, FV(0.0f, 0.02f), FV(0.0f, 0.07f), 0.03f); }, Iron);
-			// stock with a curved grip
-			const TArray<FV> Stock = Smooth({ FV(-0.3f, 0.06f), FV(-0.22f, 0.02f), FV(-0.1f, 0.0f), FV(0.1f, -0.005f) });
-			P.Fill([&Stock](FV Q) { return SdRibbon(Q, Stock, 0.045f, 0.03f); }, Hex(0x8A5A2E));
-			{
-				FClip Clip(P, [&Stock](FV Q) { return SdRibbon(Q, Stock, 0.045f, 0.03f); });
-				Strands(P, FV(-0.3f, 0.04f), FV(0.1f, 0.0f), 0.08f, 10, 0.0014f, Alpha(WoodDark, 0.6f), 912, 0.006f);
-				P.MLine(Smooth({ FV(-0.28f, 0.035f), FV(-0.15f, 0.0f), FV(0.08f, -0.02f) }), 0.006f, Hex(0xFFE0B0, 0.35f));
-			}
-			// iron barrel with bands
-			P.Fill([](FV Q) { return SdCapsule(Q, FV(-0.08f, -0.03f), FV(0.18f, -0.03f), 0.026f); }, Iron);
-			{
-				FClip Clip(P, [](FV Q) { return SdCapsule(Q, FV(-0.08f, -0.03f), FV(0.18f, -0.03f), 0.026f); });
-				P.MCapsule(FV(-0.08f, -0.042f), FV(0.18f, -0.042f), 0.005f, Hex(0xC8D4DA, 0.6f));
-				Speckle(P, FV(-0.1f, -0.06f), FV(0.2f, 0.0f), 30, 0.002f, 0.006f, Hex(0x9A5A2E, 0.5f), 913);
-			}
-			for (const float X : { -0.05f, 0.06f, 0.16f })
-			{
-				P.Fill([X](FV Q) { return SdBox(Q, FV(X - 0.012f, -0.062f), FV(X + 0.012f, 0.002f), 0.006f); }, Brass);
-				Rivet(P, FV(X, -0.03f), 0.007f);
-			}
-			// the harpoon shaft and a forged, barbed head with a bright honed edge
-			P.Fill([](FV Q) { return SdCapsule(Q, FV(0.12f, -0.03f), FV(0.36f, -0.03f), 0.011f); }, WoodLight);
-			const TArray<FV> Head = Smooth({ FV(0.34f, -0.06f), FV(0.42f, -0.055f), FV(0.52f, -0.03f), FV(0.42f, -0.005f), FV(0.34f, 0.0f) }, true, 4);
-			const TArray<FV> BarbA = Smooth({ FV(0.37f, -0.05f), FV(0.33f, -0.09f), FV(0.3f, -0.11f), FV(0.35f, -0.075f), FV(0.39f, -0.055f) }, true, 3);
-			const TArray<FV> BarbB = Smooth({ FV(0.37f, -0.01f), FV(0.33f, 0.03f), FV(0.3f, 0.05f), FV(0.35f, 0.015f), FV(0.39f, -0.005f) }, true, 3);
-			const auto Steelhead = [&Head, &BarbA, &BarbB](FV Q) { return SMin(SMin(SdPoly(Q, Head), SdPoly(Q, BarbA), 0.008f), SdPoly(Q, BarbB), 0.008f); };
-			{
-				FWith With(P);
-				P.Look.Spec = 0.9f;
-				P.Look.Dome = 0.03f;
-				P.Fill(Steelhead, Steel);
-			}
-			{
-				FClip Clip(P, Steelhead);
-				P.MPoly({ FV(0.34f, -0.03f), FV(0.52f, -0.03f), FV(0.42f, -0.005f), FV(0.34f, 0.0f) }, Hex(0x5E6C76, 0.5f));
-				P.MLine({ FV(0.36f, -0.054f), FV(0.5f, -0.032f) }, 0.003f, Hex(0xFFFFFF, 0.9f));
-				P.MLine({ FV(0.34f, -0.03f), FV(0.5f, -0.03f) }, 0.0018f, Hex(0x3A464E, 0.8f));
-			}
-			// a socket collar binding the head to the shaft
-			P.Fill([](FV Q) { return SdBox(Q, FV(0.32f, -0.046f), FV(0.35f, -0.014f), 0.006f); }, Brass);
-			// line tied to the shaft, running back to the coil
-			P.MLine(Smooth({ FV(0.2f, -0.02f), FV(0.12f, 0.05f), FV(0.05f, 0.1f) }), 0.004f, Hex(0xD9BE8A, 0.9f));
-		}
-		Bubble(P, FV(0.83f, 0.5f), 0.022f);
-		Bubble(P, FV(0.86f, 0.42f), 0.014f);
-	}
 
 	void HDSkHeavyClubs2(FPainter& P)
 	{
@@ -1793,27 +1597,6 @@
 			FNest Place(P, FV(0.3f, 0.43f), 0.46f);
 			HDHumpbackBody(P);
 		}
-	}
-
-	void HDSkRapidReload2(FPainter& P)
-	{
-		// the harpoon launcher firing shot after shot: one harpoon already streaking away, the next loaded, more racked and ready
-		// the last shot, flying off with its line paying out behind it
-		const FV Tail(0.66f, 0.18f), Tip(0.96f, -0.06f);
-		for (int32 k = 0; k < 6; ++k)
-		{
-			Bubble(P, Tail + FV(-0.03f - k * 0.035f, 0.03f + k * 0.03f) + FV((Rand01(3060, k) - 0.5f) * 0.03f, 0.0f), 0.006f + k * 0.0015f);
-		}
-		P.MLine(Smooth({ FV(0.58f, 0.36f), FV(0.6f, 0.28f), Tail }), 0.004f, RopeColor);
-		HDHarpoon(P, Tail, Tip, 0.012f);
-		// spare harpoons racked against the post, lashed together
-		for (int32 k = 0; k < 3; ++k)
-		{
-			const FV Foot(0.2f + k * 0.035f, 0.88f);
-			HDHarpoon(P, Foot, Foot + FV(-0.06f + k * 0.03f, -0.48f), 0.011f);
-		}
-		Rope(P, FV(0.16f, 0.62f), FV(0.3f, 0.62f), 0.012f);
-		HDHarpoonLauncher(P);
 	}
 
 	void HDSkStrongerAcid2(FPainter& P)
@@ -2081,7 +1864,7 @@
 	{
 		using FSkill = void (*)(FPainter&);
 		static const FSkill Skills[][3] = {
-			{ HDSkPiercingBolt, HDSkRapidReload2, HDSkPoisonedTip },
+			{ HDSkPiercingJet, HDSkQuickSpit, HDSkToxicSpit },
 			{ HDSkDeepSting, HDSkNeurotoxin2, HDSkWideBloom },
 			{ HDSkBigSpines, HDSkShrapnel2, HDSkConcussion },
 			{ HDSkOvercharge, HDSkParalyzingShock, HDSkConductor2 },
@@ -2094,7 +1877,7 @@
 		int32 Row = -1;
 		switch (Tower)
 		{
-		case ETDTowerType::Harpoon:		Row = 0; break;
+		case ETDTowerType::Archerfish:		Row = 0; break;
 		case ETDTowerType::Jelly:		Row = 1; break;
 		case ETDTowerType::Puffer:		Row = 2; break;
 		case ETDTowerType::Eel:			Row = 3; break;

@@ -54,7 +54,7 @@ ATDProjectile* ATDProjectile::LaunchBolt(UWorld* World, const FVector& InStart, 
 				return (Flags & TDPartFlag::Tip) ? FLinearColor(1.0f, 0.8f, 0.2f) : Color;
 			};
 		}
-		ETDModel Model = ETDModel::ShotHarpoon;
+		ETDModel Model = ETDModel::ShotArcherfish;
 		switch (Style)
 		{
 		case ETDTowerType::Octopus:	Model = ETDModel::ShotRock; Bolt->bSpin = true; break;
@@ -133,7 +133,7 @@ void ATDProjectile::TickBolt(float DeltaTime)
 			ATDEnemy::DeliverHit(Enemy, Hit);
 		}
 
-		// Piercing Bolt: carry on to the nearest enemy not hit yet
+		// Piercing Jet: carry on to the nearest enemy not hit yet
 		ATDEnemy* Next = nullptr;
 		if (PierceLeft > 0)
 		{

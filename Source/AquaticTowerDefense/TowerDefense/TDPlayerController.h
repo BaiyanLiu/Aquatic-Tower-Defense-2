@@ -189,6 +189,11 @@ public:
 	UFUNCTION(Exec)
 	void ATDPreview(int32 TowerType, int32 X, int32 Y);
 
+	/** Console helper: five seconds from now (after a new board has framed itself), centres the camera on a tile at an ortho width
+	 *  (800 = closest zoom), to look at one tower up close, then takes Shots screenshots 0.35 s apart once the zoom has settled */
+	UFUNCTION(Exec)
+	void ATDLookAt(int32 X, int32 Y, float OrthoWidth = 800.0f, int32 Shots = 0);
+
 	/** Console helper: drives every HUD path through simulated clicks and logs PASS / FAIL */
 	UFUNCTION(Exec)
 	void ATDUITest();
@@ -255,6 +260,12 @@ protected:
 	void OnSelectSlot(const FInputActionValue& Value);
 	void OnClickStarted(const FInputActionValue& Value);
 	void OnClickCompleted(const FInputActionValue& Value);
+
+	/** Wall dragging: after a Coral Wall is placed by a click, holding the button and moving builds a line of walls */
+	bool bWallDrag = false;
+	FIntPoint WallDragCell = FIntPoint::ZeroValue;	// the last tile the drag reached
+	void UpdateWallDrag();
+	void EndWallDrag() { bWallDrag = false; }
 	void OnCancel(const FInputActionValue& Value);
 	void OnWave(const FInputActionValue& Value);
 	void OnSkills(const FInputActionValue& Value);

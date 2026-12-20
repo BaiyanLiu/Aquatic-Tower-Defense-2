@@ -14,7 +14,7 @@ class UMaterialInstanceDynamic;
 enum class ETDTowerType : uint8
 {
 	Wall,
-	Harpoon,		// long range (original "Harpoon Launcher")
+	Archerfish,		// long-range water jet (the old Harpoon Launcher; it keeps value 1, so saved towers still load)
 	Jelly,			// slow
 	Puffer,			// splash
 	Eel,			// chain
@@ -198,7 +198,7 @@ namespace TD
 	/**
 	 *  How far one hit's damage can stray from the tower's damage, as a fraction either way: a hit rolls evenly
 	 *  between Damage x (1 - spread) and Damage x (1 + spread), so the average stays the listed damage.
-	 *  Precise towers (Harpoon) are tight, chaotic ones (Puffer bombs, Eel lightning) wide.
+	 *  Precise towers (Archerfish) are tight, chaotic ones (Puffer bombs, Eel lightning) wide.
 	 */
 	float TowerDamageSpread(ETDTowerType Type);
 

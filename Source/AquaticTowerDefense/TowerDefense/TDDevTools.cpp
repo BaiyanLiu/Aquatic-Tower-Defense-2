@@ -11,6 +11,10 @@
 #include "TDIcons.h"
 #include "TDRun.h"
 #include "TDSaveGame.h"
+#include "TDCameraPawn.h"
+#include "Engine/LocalPlayer.h"
+#include "SceneView.h"
+#include "Engine/GameViewportClient.h"
 #include "AquaticTowerDefense.h"
 #include "EngineUtils.h"
 #include "Engine/World.h"
@@ -561,10 +565,10 @@ void FTDUITest::BuildScript()
 	Check(TEXT("keys swapped"), [G]() { return G()->GetKey(ETDBind::Wave) == EKeys::I && G()->GetKey(ETDBind::Storage) == EKeys::SpaceBar; });
 	Do(TEXT("click Reset to defaults"), [Click]() { Click(EB::ResetKeys, 0); });
 	Check(TEXT("default keys back"), [G]() { return G()->GetKey(ETDBind::Wave) == EKeys::SpaceBar && G()->GetKey(ETDBind::Storage) == EKeys::I; });
-	Do(TEXT("bind the Harpoon to the Alt key"), [G]() { G()->SetKey(TDBind::TowerBind(ETDTowerType::Harpoon), EKeys::LeftAlt); });
-	Check(TEXT("Harpoon and info keys swapped"), [G]() { return G()->GetKey(TDBind::TowerBind(ETDTowerType::Harpoon)) == EKeys::LeftAlt && G()->GetKey(ETDBind::Info) == EKeys::Two; });
+	Do(TEXT("bind the Archerfish to the Alt key"), [G]() { G()->SetKey(TDBind::TowerBind(ETDTowerType::Archerfish), EKeys::LeftAlt); });
+	Check(TEXT("Archerfish and info keys swapped"), [G]() { return G()->GetKey(TDBind::TowerBind(ETDTowerType::Archerfish)) == EKeys::LeftAlt && G()->GetKey(ETDBind::Info) == EKeys::Two; });
 	Do(TEXT("reset keys again"), [Click]() { Click(EB::ResetKeys, 0); });
-	Check(TEXT("tower and info keys back"), [G]() { return G()->GetKey(TDBind::TowerBind(ETDTowerType::Harpoon)) == EKeys::Two && G()->GetKey(ETDBind::Info) == EKeys::LeftAlt; });
+	Check(TEXT("tower and info keys back"), [G]() { return G()->GetKey(TDBind::TowerBind(ETDTowerType::Archerfish)) == EKeys::Two && G()->GetKey(ETDBind::Info) == EKeys::LeftAlt; });
 	Do(TEXT("click Back in controls"), [Click]() { Click(EB::ControlsBack, 0); });
 	Check(TEXT("back to settings"), [G]() { return G()->GetMenu() == ETDMenu::Settings; });
 
@@ -657,21 +661,21 @@ void FTDUITest::BuildScript()
 	Check(TEXT("range indicator hidden with nothing selected"), [Grid]() { return Grid()->GetVisibleRangeCount() == 0 && Grid()->GetTintedTileCount() == 0; });
 
 	// ---------------- tower panel: tabs, skills ----------------
-	Do(TEXT("click dock slot 2 (Harpoon)"), [Click]() { Click(EB::Slot, 1); });
-	Do(TEXT("hover (11,4) with the harpoon"), [WeakPC]() { WeakPC->SimSetCursor(CellToScreen(WeakPC.Get(), FIntPoint(11, 4))); });
+	Do(TEXT("click dock slot 2 (Archerfish)"), [Click]() { Click(EB::Slot, 1); });
+	Do(TEXT("hover (11,4) with the archerfish"), [WeakPC]() { WeakPC->SimSetCursor(CellToScreen(WeakPC.Get(), FIntPoint(11, 4))); });
 	Check(TEXT("placement ghost shows its range"), [Grid]()
 	{
-		return Grid()->GetVisibleRangeCount() == 1 && FMath::IsNearlyEqual(Grid()->GetFirstRangeTiles(), TD::TowerRange(ETDTowerType::Harpoon, 1), 0.05f)
+		return Grid()->GetVisibleRangeCount() == 1 && FMath::IsNearlyEqual(Grid()->GetFirstRangeTiles(), TD::TowerRange(ETDTowerType::Archerfish, 1), 0.05f)
 			&& Grid()->GetTintedTileCount() > 0;
 	});
-	Do(TEXT("place harpoon at (11,4)"), [ClickCell]() { ClickCell(FIntPoint(11, 4)); });
-	Check(TEXT("harpoon placed"), [TowerAt]() { return TowerAt(FIntPoint(11, 4)) && TowerAt(FIntPoint(11, 4))->GetTowerType() == ETDTowerType::Harpoon; });
+	Do(TEXT("place archerfish at (11,4)"), [ClickCell]() { ClickCell(FIntPoint(11, 4)); });
+	Check(TEXT("archerfish placed"), [TowerAt]() { return TowerAt(FIntPoint(11, 4)) && TowerAt(FIntPoint(11, 4))->GetTowerType() == ETDTowerType::Archerfish; });
 
 	// ---------------- building a tower straight onto a wall ----------------
 	static int32 RouteBeforeWallBuild = 0;
 	static int32 PearlsBeforeWallBuild = 0;
 	static int32 WallBuildCost = 0;
-	Do(TEXT("hover the wall at (6,5) with the harpoon"), [WeakPC]() { WeakPC->SimSetCursor(CellToScreen(WeakPC.Get(), FIntPoint(6, 5))); });
+	Do(TEXT("hover the wall at (6,5) with the archerfish"), [WeakPC]() { WeakPC->SimSetCursor(CellToScreen(WeakPC.Get(), FIntPoint(6, 5))); });
 	Check(TEXT("preview offers building onto the wall"), [Grid]()
 	{
 		return Grid()->IsPreviewOnWall() && Grid()->GetPreviewResult() == ETDPlaceResult::Ok && Grid()->GetPreviewDelta() == 0;
@@ -680,13 +684,13 @@ void FTDUITest::BuildScript()
 	{
 		RouteBeforeWallBuild = Grid()->GetRouteLength();
 		PearlsBeforeWallBuild = G()->GetPearls();
-		WallBuildCost = G()->GetBuildOnWallCost(FIntPoint(6, 5), ETDTowerType::Harpoon);
+		WallBuildCost = G()->GetBuildOnWallCost(FIntPoint(6, 5), ETDTowerType::Archerfish);
 		ClickCell(FIntPoint(6, 5));
 	});
-	Check(TEXT("harpoon replaced the wall, path unchanged"), [G, Grid, TowerAt]()
+	Check(TEXT("archerfish replaced the wall, path unchanged"), [G, Grid, TowerAt]()
 	{
 		const ATDTower* T = TowerAt(FIntPoint(6, 5));
-		return T && T->GetTowerType() == ETDTowerType::Harpoon && Grid()->GetRouteLength() == RouteBeforeWallBuild
+		return T && T->GetTowerType() == ETDTowerType::Archerfish && Grid()->GetRouteLength() == RouteBeforeWallBuild
 			&& WallBuildCost >= 0 && G()->GetPearls() == PearlsBeforeWallBuild - WallBuildCost;
 	});
 	Check(TEXT("walls next to it unlink from the new tower"), [TowerAt]()
@@ -695,9 +699,9 @@ void FTDUITest::BuildScript()
 	});
 	Do(TEXT("hover a plain wall with the Coral Wall picked"), [Click, WeakPC]() { Click(EB::Slot, 0); WeakPC->SimSetCursor(CellToScreen(WeakPC.Get(), FIntPoint(6, 3))); });
 	Check(TEXT("a wall can't be built onto a wall"), [Grid]() { return !Grid()->IsPreviewOnWall() && Grid()->GetPreviewResult() == ETDPlaceResult::Occupied; });
-	Do(TEXT("pick the harpoon again"), [Click]() { Click(EB::Slot, 1); });
-	Do(TEXT("click the harpoon"), [ClickCell]() { ClickCell(FIntPoint(11, 4)); });
-	Check(TEXT("harpoon selected"), [P, TowerAt]() { return P()->GetSelectedTower() == TowerAt(FIntPoint(11, 4)); });
+	Do(TEXT("pick the archerfish again"), [Click]() { Click(EB::Slot, 1); });
+	Do(TEXT("click the archerfish"), [ClickCell]() { ClickCell(FIntPoint(11, 4)); });
+	Check(TEXT("archerfish selected"), [P, TowerAt]() { return P()->GetSelectedTower() == TowerAt(FIntPoint(11, 4)); });
 	Do(TEXT("move the cursor off the board"), [WeakPC]() { WeakPC->SimSetCursor(FVector2D(5.0f, 400.0f)); });
 	Check(TEXT("selected tower shows its live range"), [Grid, TowerAt]()
 	{
@@ -718,7 +722,7 @@ void FTDUITest::BuildScript()
 		FVector2D C;
 		return ButtonCenter(EB::ChooseForm, 1, C) && ButtonCenter(EB::ChooseForm, 2, C) && !TowerAt(FIntPoint(11, 4))->CanChooseForm();
 	});
-	Do(TEXT("level the harpoon to 15"), [TowerAt]()
+	Do(TEXT("level the archerfish to 15"), [TowerAt]()
 	{
 		ATDTower* T = TowerAt(FIntPoint(11, 4));
 		for (int32 Guard = 0; Guard < 200 && T->GetLevel() < TD::FormLevel; ++Guard)
@@ -726,11 +730,11 @@ void FTDUITest::BuildScript()
 			T->AddXp(1.0e6f);
 		}
 	});
-	Check(TEXT("harpoon can pick a form"), [TowerAt]() { return TowerAt(FIntPoint(11, 4))->GetLevel() >= TD::FormLevel && TowerAt(FIntPoint(11, 4))->CanChooseForm(); });
-	Do(TEXT("click Swordfish once"), [Click]() { Click(EB::ChooseForm, 1); });
+	Check(TEXT("archerfish can pick a form"), [TowerAt]() { return TowerAt(FIntPoint(11, 4))->GetLevel() >= TD::FormLevel && TowerAt(FIntPoint(11, 4))->CanChooseForm(); });
+	Do(TEXT("click Twin Archers once"), [Click]() { Click(EB::ChooseForm, 1); });
 	Check(TEXT("first click only arms the form"), [P, TowerAt]() { return TowerAt(FIntPoint(11, 4))->GetForm() == 0 && P()->GetArmedForm() == 1; });
-	Do(TEXT("click Swordfish again"), [Click]() { Click(EB::ChooseForm, 1); });
-	Check(TEXT("harpoon became a Swordfish"), [TowerAt]() { return TowerAt(FIntPoint(11, 4))->GetForm() == 1 && !TowerAt(FIntPoint(11, 4))->CanChooseForm(); });
+	Do(TEXT("click Twin Archers again"), [Click]() { Click(EB::ChooseForm, 1); });
+	Check(TEXT("archerfish became the Twin Archers"), [TowerAt]() { return TowerAt(FIntPoint(11, 4))->GetForm() == 1 && !TowerAt(FIntPoint(11, 4))->CanChooseForm(); });
 	Do(TEXT("click Stats tab"), [Click]() { Click(EB::Tab, 0); });
 	Check(TEXT("stats tab shown"), [P]() { return P()->GetPanelTab() == 0; });
 	Do(TEXT("add a jellyfish, deselect, hold Alt"), [G, WeakPC]()
@@ -748,7 +752,7 @@ void FTDUITest::BuildScript()
 		}
 		return Ranged >= 2 && Grid()->GetVisibleRangeCount() == Ranged;
 	});
-	Do(TEXT("let go of Alt, reselect the harpoon"), [P, ClickCell]() { P()->ATDHoldAlt(0); ClickCell(FIntPoint(11, 4)); });
+	Do(TEXT("let go of Alt, reselect the archerfish"), [P, ClickCell]() { P()->ATDHoldAlt(0); ClickCell(FIntPoint(11, 4)); });
 
 	// ---------------- hotkeys on aura towers (they have skills and items like the attackers) ----------------
 	Do(TEXT("place a Humpback and an Acid Vent"), [G]()
@@ -786,7 +790,7 @@ void FTDUITest::BuildScript()
 	}
 	Do(TEXT("click a Coral Wall, press the Skills key"), [ClickCell, P]() { ClickCell(FIntPoint(6, 3)); P()->ToggleSkillsTab(); });
 	Check(TEXT("Skills key does nothing on a Coral Wall"), [P, TowerAt]() { return P()->GetSelectedTower() == TowerAt(FIntPoint(6, 3)) && P()->GetPanelTab() == 0; });
-	Do(TEXT("reselect the harpoon"), [ClickCell]() { ClickCell(FIntPoint(11, 4)); });
+	Do(TEXT("reselect the archerfish"), [ClickCell]() { ClickCell(FIntPoint(11, 4)); });
 
 	// ---------------- storage: toggle, equip, unequip, tooltip, salvage, sort ----------------
 	Do(TEXT("click Storage button"), [Click]() { Click(EB::StorageToggle, 0); });
@@ -853,7 +857,7 @@ void FTDUITest::BuildScript()
 	Do(TEXT("salvage the Legendary, click Unlock"), [G, Click]() { G()->SalvageItem(1); Click(EB::ItemLock, 0); });
 	Check(TEXT("item unlocked"), [G]() { return G()->GetStorage().Num() == 2 && G()->GetStorage()[0].Id == LockedId && !G()->GetStorage()[0].bLocked; });
 	Do(TEXT("reselect the tower"), [P, TowerAt]() { P()->SelectPlacedTower(TowerAt(FIntPoint(11, 4))); });
-	Check(TEXT("harpoon targets First"), [TowerAt]() { return TowerAt(FIntPoint(11, 4))->GetTargeting() == ETDTargeting::First; });
+	Check(TEXT("archerfish targets First"), [TowerAt]() { return TowerAt(FIntPoint(11, 4))->GetTargeting() == ETDTargeting::First; });
 	Do(TEXT("click the targeting arrow"), [Click]() { Click(EB::TargetCycle, 1); });
 	Check(TEXT("targeting Last"), [TowerAt]() { return TowerAt(FIntPoint(11, 4))->GetTargeting() == ETDTargeting::Last; });
 	Do(TEXT("click the other arrow twice"), [Click]() { Click(EB::TargetCycle, -1); Click(EB::TargetCycle, -1); });
@@ -1053,11 +1057,11 @@ namespace
 		Add(6, 6, ETDTowerType::Humpback);
 		Column(15, 2, 12);
 		Add(10, 6, ETDTowerType::AcidVent);
-		Add(13, 8, ETDTowerType::Harpoon);
+		Add(13, 8, ETDTowerType::Archerfish);
 		Add(13, 4, ETDTowerType::Sawfish);
 		Add(9, 10, ETDTowerType::Eel);
 		Add(1, 8, ETDTowerType::Lionfish);
-		Add(16, 8, ETDTowerType::Harpoon);
+		Add(16, 8, ETDTowerType::Archerfish);
 		Add(5, 9, ETDTowerType::Puffer);
 		Add(12, 6, ETDTowerType::Humpback);
 		Add(13, 11, ETDTowerType::Eel);
@@ -1067,7 +1071,7 @@ namespace
 		Add(8, 6, ETDTowerType::Jelly);
 		Add(14, 6, ETDTowerType::Lionfish);
 		Add(10, 2, ETDTowerType::Mantis);
-		Add(6, 11, ETDTowerType::Harpoon);
+		Add(6, 11, ETDTowerType::Archerfish);
 		Add(12, 9, ETDTowerType::Puffer);
 		Add(2, 6, ETDTowerType::Eel);
 		return Plan;
@@ -1083,10 +1087,10 @@ namespace
 	/** Order the adaptive builder buys towers in; it repeats after the last one */
 	const ETDTowerType BuildRotation[] = {
 		ETDTowerType::Mantis, ETDTowerType::Lionfish, ETDTowerType::Octopus, ETDTowerType::Mantis, ETDTowerType::Jelly,
-		ETDTowerType::Harpoon, ETDTowerType::Puffer, ETDTowerType::Sawfish, ETDTowerType::Eel, ETDTowerType::Lionfish,
-		ETDTowerType::Harpoon, ETDTowerType::Humpback, ETDTowerType::Puffer, ETDTowerType::Sawfish, ETDTowerType::AcidVent,
-		ETDTowerType::Eel, ETDTowerType::Mantis, ETDTowerType::Harpoon, ETDTowerType::Octopus, ETDTowerType::Sawfish,
-		ETDTowerType::Eel, ETDTowerType::Humpback, ETDTowerType::Puffer, ETDTowerType::Harpoon, ETDTowerType::AcidVent,
+		ETDTowerType::Archerfish, ETDTowerType::Puffer, ETDTowerType::Sawfish, ETDTowerType::Eel, ETDTowerType::Lionfish,
+		ETDTowerType::Archerfish, ETDTowerType::Humpback, ETDTowerType::Puffer, ETDTowerType::Sawfish, ETDTowerType::AcidVent,
+		ETDTowerType::Eel, ETDTowerType::Mantis, ETDTowerType::Archerfish, ETDTowerType::Octopus, ETDTowerType::Sawfish,
+		ETDTowerType::Eel, ETDTowerType::Humpback, ETDTowerType::Puffer, ETDTowerType::Archerfish, ETDTowerType::AcidVent,
 		ETDTowerType::Eel, ETDTowerType::Sawfish, ETDTowerType::Lionfish, ETDTowerType::Puffer, ETDTowerType::Eel,
 	};
 	constexpr int32 BuildRotationCount = UE_ARRAY_COUNT(BuildRotation);
@@ -1311,10 +1315,10 @@ void FTDSim::BuildAdaptive()
 		TSet<FIntPoint> OnRoute(Route);
 
 		ETDTowerType NextType = BuildRotation[RotationIndex % BuildRotationCount];
-		// -ATDSimNoSawfish builds Harpoons instead, to measure how much of the board's power is percentage bleed
+		// -ATDSimNoSawfish builds Archerfish instead, to measure how much of the board's power is percentage bleed
 		if (NextType == ETDTowerType::Sawfish && FParse::Param(FCommandLine::Get(), TEXT("ATDSimNoSawfish")))
 		{
-			NextType = ETDTowerType::Harpoon;
+			NextType = ETDTowerType::Archerfish;
 		}
 		const FTDTowerDef& Def = TD::Tower(NextType);
 
@@ -1642,7 +1646,7 @@ void FTDSim::LogBoard(const TCHAR* Label)
 	TArray<FIntPoint> Route;
 	CurrentRoute(Grid, Route);
 	const TSet<FIntPoint> OnRoute(Route);
-	UE_LOG(LogAquaticTowerDefense, Display, TEXT("SIM board (%s, wave %d): path %d (natural %d). # wall, R rock, X spawn, G goal, . route, letters H J P E M O L S W A = Harpoon Jelly Puffer Eel Mantis Octopus Lionfish Sawfish Humpback AcidVent"),
+	UE_LOG(LogAquaticTowerDefense, Display, TEXT("SIM board (%s, wave %d): path %d (natural %d). # wall, R rock, X spawn, G goal, . route, letters H J P E M O L S W A = Archerfish Jelly Puffer Eel Mantis Octopus Lionfish Thresher Humpback AcidVent"),
 		Label, M->GetWave(), Grid->GetRouteLength(), NaturalPath);
 	for (int32 Y = 0; Y < TD::Rows; ++Y)
 	{
@@ -1903,7 +1907,16 @@ namespace
 				Total += Tris;
 				TotalShadow += SM->CastShadow ? Tris : 0.0;
 				TPair<FString, double>& M = ByMesh.FindOrAdd(SM->GetStaticMesh());
-				M.Key = FString::Printf(TEXT("%s %d tris %d sections%s"), *It->GetClass()->GetName(), LOD.GetNumTriangles(), LOD.Sections.Num(), SM->CastShadow ? TEXT(" shadow") : TEXT(""));
+				// the coarser levels too (the default view draws level 1, zoomed out level 2) and the component, to tell the meshes apart
+				const TIndirectArray<FStaticMeshLODResources>& Levels = SM->GetStaticMesh()->GetRenderData()->LODResources;
+				FString Coarser;
+				for (int32 Level = 1; Level < Levels.Num(); ++Level)
+				{
+					Coarser += FString::Printf(TEXT("/%d"), Levels[Level].GetNumTriangles());
+				}
+				const ATDTower* Tower = Cast<ATDTower>(*It);
+				const FString Owner = Tower ? FString::Printf(TEXT("type %d"), (int32)Tower->GetTowerType()) : FString();
+				M.Key = FString::Printf(TEXT("%s %s %d%s tris %d sections%s"), *It->GetClass()->GetName(), *Owner, LOD.GetNumTriangles(), *Coarser, LOD.Sections.Num(), SM->CastShadow ? TEXT(" shadow") : TEXT(""));
 				M.Value += Tris;
 			}
 		}
@@ -2005,6 +2018,21 @@ void FTDPerf::Report(const TCHAR* Label)
 		}
 	}
 	UE_LOG(LogAquaticTowerDefense, Display, TEXT("PERF %s: median frame %.2f ms  hitches %d (%.0f%% of the time)"), Label, Median, Hitches, FrameMs > 0.0 ? 100.0 * HitchMs / FrameMs : 0.0);
+	if (PC->PlayerCameraManager)
+	{
+		// the view the models' levels of detail are picked for: the engine compares max(M00, M11) / 2 times the bounds radius with each level's screen size
+		FMinimalViewInfo View = PC->PlayerCameraManager->GetCameraCacheView();
+		int32 SizeX = 0, SizeY = 0;
+		PC->GetViewportSize(SizeX, SizeY);
+		ULocalPlayer* Player = PC->GetLocalPlayer();
+		FSceneViewProjectionData Projection;
+		if (Player && Player->ViewportClient && Player->ViewportClient->Viewport && Player->GetProjectionData(Player->ViewportClient->Viewport, Projection))
+		{
+			const FMatrix Proj = Projection.ProjectionMatrix;
+			UE_LOG(LogAquaticTowerDefense, Display, TEXT("PERF view: ortho width %.0f (game %.0f)  viewport %dx%d  M00 %.6f M11 %.6f  (1/width %.6f)"),
+				View.OrthoWidth, TD::ViewWidth(), SizeX, SizeY, Proj.M[0][0], Proj.M[1][1], 1.0f / FMath::Max(1.0f, View.OrthoWidth));
+		}
+	}
 	if (FCString::Strcmp(Label, TEXT("WHILE SPAWNING")) != 0)
 	{
 		LogTriangleCensus(PC->GetWorld());
@@ -2042,6 +2070,17 @@ bool FTDPerf::Tick(float RealDeltaTime)
 		PhaseTime = 0.0f;
 		break;
 	case 1:
+		// -ATDPerfZoom=<ortho width>: measure at another zoom (the default view is 1300; the models' finest level shows below 1250)
+		if (PhaseTime > 1.0f && !bZoomSet)
+		{
+			bZoomSet = true;
+			float ZoomWidth = 0.0f;
+			ATDCameraPawn* Camera = Cast<ATDCameraPawn>(PC->GetPawn());
+			if (Camera && FParse::Value(FCommandLine::Get(), TEXT("ATDPerfZoom="), ZoomWidth) && ZoomWidth > 0.0f)
+			{
+				Camera->SetZoomWidth(ZoomWidth);
+			}
+		}
 		if (PhaseTime > 4.0f)
 		{
 			// -ATDPerfCsv: per-pass GPU times for every sampled frame (r.GPUCsvStatsEnabled) in Saved/Profiling/CSV, one file per phase

@@ -1,19 +1,26 @@
 // Aquatic Tower Defense - isometric underwater tower defense with mazing.
 // GENERATED from the tower form builders (each form is its tower's model with a new look). Edit the builders and regenerate.
-// Part tables of the tower forms: harpoon to mantis shrimp.
+// Part tables of the tower forms: archerfish to mantis shrimp.
 
 #include "TDModelData.h"
 
 namespace
 {
-	// Swordfish: the Harpoon model reworked
-	const FTDModelPivot HarpoonSwordfishPivots[] =
+	// Twin Archers: the Archerfish model with a second fish (the plain shapes are still the old harpoon barrel)
+	const FTDModelPivot ArcherfishTwinPivots[] =
 	{
 		{ TEXT("Root"), -1, { 0.f, 0.f, 0.f }, { 0.f, 0.f, 0.f, 1.f } },
 		{ TEXT("Anim"), 0, { 0.f, 0.f, 46.f }, { 0.f, 0.f, 0.f, 1.f } },
-		{ TEXT("Muzzle"), 1, { 94.f, 0.f, 26.f }, { 0.f, 0.f, 0.f, 1.f } },
+		{ TEXT("Muzzle"), 1, { 49.f, -19.f, 38.f }, { 0.f, 0.f, 0.f, 1.f } },	// the front fish's mouth (its sculpted model)
+		{ TEXT("Muzzle2"), 1, { 39.f, 19.f, 31.f }, { 0.f, 0.f, 0.f, 1.f } },	// the second fish's mouth
+		{ TEXT("Tail"), 1, { -31.f, -11.4f, 23.2f }, { 0.f, 0.f, 0.f, 1.f } },	// the front fish's tail
+		{ TEXT("Tail2"), 1, { -37.2f, 11.6f, 16.5f }, { 0.f, 0.f, 0.f, 1.f } },	// the second fish's tail
+		{ TEXT("Tentacle"), 1, { 21.9f, -24.1f, 27.1f }, { 0.f, 0.f, 0.f, 1.f } },	// pectoral fins: the front fish's, then the second's
+		{ TEXT("Tentacle"), 1, { 23.3f, -9.4f, 27.1f }, { 0.f, 0.f, 0.f, 1.f } },
+		{ TEXT("Tentacle"), 1, { 14.4f, 9.7f, 20.2f }, { 0.f, 0.f, 0.f, 1.f } },
+		{ TEXT("Tentacle"), 1, { 13.f, 23.7f, 20.2f }, { 0.f, 0.f, 0.f, 1.f } },
 	};
-	const FTDModelPart HarpoonSwordfishParts[] =
+	const FTDModelPart ArcherfishTwinParts[] =
 	{
 		{ 0, 2, 0, 0, { 0.f, 0.f, 20.f }, { 52.f, 52.f, 40.f }, { 0.f, 0.f, 0.f, 1.f }, { 0.36f, 0.22f, 0.11f, 1.f } },
 		{ 0, 0, 0, 0, { 26.f, 0.f, 20.f }, { 1.5f, 2.f, 40.f }, { 0.f, 0.f, 0.f, 1.f }, { 0.2f, 0.12f, 0.06f, 1.f } },
@@ -276,14 +283,17 @@ namespace
 		{ 1, 1, 0, 0, { -48.f, 0.f, 40.f }, { 8.f, 2.f, 32.f }, { 0.f, -0.2099f, 0.f, 0.9777f }, { 0.04f, 0.2f, 0.62f, 1.f } },
 		{ 1, 1, 0, 0, { -50.f, 0.f, 41.f }, { 5.f, 2.4f, 26.f }, { 0.f, -0.2099f, 0.f, 0.9777f }, { 0.03f, 0.12f, 0.42f, 1.f } },
 	};
-	// Narwhal: the Harpoon model reworked
-	const FTDModelPivot HarpoonNarwhalPivots[] =
+	// Deadeye Archer: one bigger, spotted archerfish (the plain shapes are still the old harpoon barrel)
+	const FTDModelPivot ArcherfishDeadeyePivots[] =
 	{
 		{ TEXT("Root"), -1, { 0.f, 0.f, 0.f }, { 0.f, 0.f, 0.f, 1.f } },
 		{ TEXT("Anim"), 0, { 0.f, 0.f, 46.f }, { 0.f, 0.f, 0.f, 1.f } },
-		{ TEXT("Muzzle"), 1, { 94.f, 0.f, 26.f }, { 0.f, 0.f, 0.f, 1.f } },
+		{ TEXT("Muzzle"), 1, { 65.f, 0.f, 39.f }, { 0.f, 0.f, 0.f, 1.f } },	// the Deadeye archerfish's mouth (its sculpted model)
+		{ TEXT("Tail"), 1, { -52.9f, 0.f, 17.5f }, { 0.f, 0.f, 0.f, 1.f } },	// the sculpted tail fin, which wags
+		{ TEXT("Tentacle"), 1, { 25.8f, -10.8f, 23.2f }, { 0.f, 0.f, 0.f, 1.f } },	// the sculpted pectoral fins, which paddle
+		{ TEXT("Tentacle"), 1, { 25.8f, 10.8f, 23.2f }, { 0.f, 0.f, 0.f, 1.f } },
 	};
-	const FTDModelPart HarpoonNarwhalParts[] =
+	const FTDModelPart ArcherfishDeadeyeParts[] =
 	{
 		{ 0, 2, 0, 0, { 0.f, 0.f, 20.f }, { 52.f, 52.f, 40.f }, { 0.f, 0.f, 0.f, 1.f }, { 0.36f, 0.22f, 0.11f, 1.f } },
 		{ 0, 0, 0, 0, { 26.f, 0.f, 20.f }, { 1.5f, 2.f, 40.f }, { 0.f, 0.f, 0.f, 1.f }, { 0.2f, 0.12f, 0.06f, 1.f } },
@@ -2975,8 +2985,8 @@ TConstArrayView<FTDModel> TDModelData::Forms1()
 {
 	static const FTDModel Models[] =
 	{
-		{ HarpoonSwordfishPivots, UE_ARRAY_COUNT(HarpoonSwordfishPivots), HarpoonSwordfishParts, UE_ARRAY_COUNT(HarpoonSwordfishParts) },
-		{ HarpoonNarwhalPivots, UE_ARRAY_COUNT(HarpoonNarwhalPivots), HarpoonNarwhalParts, UE_ARRAY_COUNT(HarpoonNarwhalParts) },
+		{ ArcherfishTwinPivots, UE_ARRAY_COUNT(ArcherfishTwinPivots), ArcherfishTwinParts, UE_ARRAY_COUNT(ArcherfishTwinParts) },
+		{ ArcherfishDeadeyePivots, UE_ARRAY_COUNT(ArcherfishDeadeyePivots), ArcherfishDeadeyeParts, UE_ARRAY_COUNT(ArcherfishDeadeyeParts) },
 		{ JellyBoxPivots, UE_ARRAY_COUNT(JellyBoxPivots), JellyBoxParts, UE_ARRAY_COUNT(JellyBoxParts) },
 		{ JellyMoonPivots, UE_ARRAY_COUNT(JellyMoonPivots), JellyMoonParts, UE_ARRAY_COUNT(JellyMoonParts) },
 		{ PufferClusterPivots, UE_ARRAY_COUNT(PufferClusterPivots), PufferClusterParts, UE_ARRAY_COUNT(PufferClusterParts) },

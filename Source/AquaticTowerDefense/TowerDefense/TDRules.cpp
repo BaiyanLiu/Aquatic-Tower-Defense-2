@@ -68,6 +68,20 @@ void TD::ComputeField(const TArray<uint8>& Cells, TArray<int32>& OutDist)
 	}
 }
 
+void TD::WallDragLine(const FIntPoint& From, const FIntPoint& To, TArray<FIntPoint>& OutCells)
+{
+	OutCells.Reset();
+	FIntPoint At = From;
+	while (At != To)
+	{
+		const int32 DX = To.X - At.X, DY = To.Y - At.Y;
+		// the longer axis moves first; on a tie, alternate so a 45 degree drag makes an even staircase
+		const bool bAlongX = FMath::Abs(DX) > FMath::Abs(DY) || (FMath::Abs(DX) == FMath::Abs(DY) && OutCells.Num() % 2 == 0);
+		At += bAlongX ? FIntPoint(FMath::Sign(DX), 0) : FIntPoint(0, FMath::Sign(DY));
+		OutCells.Add(At);
+	}
+}
+
 bool TD::StepOnField(const TArray<int32>& Field, const FIntPoint& From, const FIntPoint& PrevDir, FIntPoint& OutNext)
 {
 	if (!InBounds(From) || !Field.IsValidIndex(CellIndex(From)))

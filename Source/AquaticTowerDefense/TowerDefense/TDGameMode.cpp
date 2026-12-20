@@ -1256,12 +1256,12 @@ void ATDGameMode::SetupDemo(int32 Waves)
 		}
 	}
 
-	ATDTower* Harpoon = TryPlaceTower(FIntPoint(5, 8), ETDTowerType::Harpoon, true);
-	TryPlaceTower(FIntPoint(2, 9), ETDTowerType::Harpoon, true);
+	ATDTower* Archer = TryPlaceTower(FIntPoint(5, 8), ETDTowerType::Archerfish, true);
+	TryPlaceTower(FIntPoint(2, 9), ETDTowerType::Archerfish, true);
 	ATDTower* Jelly = TryPlaceTower(FIntPoint(9, 4), ETDTowerType::Jelly, true);
 	ATDTower* Puffer = TryPlaceTower(FIntPoint(5, 3), ETDTowerType::Puffer, true);
 	ATDTower* Eel = TryPlaceTower(FIntPoint(13, 8), ETDTowerType::Eel, true);
-	TryPlaceTower(FIntPoint(16, 9), ETDTowerType::Harpoon, true);
+	TryPlaceTower(FIntPoint(16, 9), ETDTowerType::Archerfish, true);
 	ATDTower* Mantis = TryPlaceTower(FIntPoint(2, 3), ETDTowerType::Mantis, true);
 	ATDTower* Octopus = TryPlaceTower(FIntPoint(9, 8), ETDTowerType::Octopus, true);
 	ATDTower* Lionfish = TryPlaceTower(FIntPoint(6, 6), ETDTowerType::Lionfish, true);
@@ -1296,14 +1296,14 @@ void ATDGameMode::SetupDemo(int32 Waves)
 	AddToStorage(CreateItem(ETDRarity::Rare));
 	AddToStorage(CreateItem(ETDRarity::Epic));
 
-	if (Harpoon)
+	if (Archer)
 	{
-		const FString Before = Harpoon->DescribeStats();
-		EquipFromStorage(Harpoon, Storage.Num() - 1);
-		EquipFromStorage(Harpoon, 3);
+		const FString Before = Archer->DescribeStats();
+		EquipFromStorage(Archer, Storage.Num() - 1);
+		EquipFromStorage(Archer, 3);
 		UE_LOG(LogAquaticTowerDefense, Log, TEXT("Demo equip before: %s"), *Before);
-		UE_LOG(LogAquaticTowerDefense, Log, TEXT("Demo equip after:  %s"), *Harpoon->DescribeStats());
-		TryLearnSkill(Harpoon, 0);
+		UE_LOG(LogAquaticTowerDefense, Log, TEXT("Demo equip after:  %s"), *Archer->DescribeStats());
+		TryLearnSkill(Archer, 0);
 	}
 	if (Jelly)
 	{

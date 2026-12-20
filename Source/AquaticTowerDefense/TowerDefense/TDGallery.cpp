@@ -36,7 +36,7 @@ namespace
 		{
 			return 3.0f;
 		}
-		if ((Id >= ETDModel::Harpoon && Id <= ETDModel::AcidVent) || Id >= ETDModel::HarpoonSwordfish
+		if ((Id >= ETDModel::Archerfish && Id <= ETDModel::AcidVent) || Id >= ETDModel::ArcherfishTwin
 			|| (Id >= ETDModel::Boulders && Id <= ETDModel::KelpTall) || Id == ETDModel::Spines)
 		{
 			return 2.5f;
@@ -190,7 +190,17 @@ void FTDGallery::BuildPage()
 			FTDModelOptions Options;
 			Options.MinSize = GameMinSize(Id);
 			Options.Detail = (int8)Detail;
-			TD::BuildModel(Holder, Holder->GetRootComponent(), Id, Options);
+			const FTDModelInstance Model = TD::BuildModel(Holder, Holder->GetRootComponent(), Id, Options);
+			// -ATDGalleryTail=<deg> turns every Tail pivot as a wag would (the current column one way, the detailed the other),
+			// to check that the fins stay joined on
+			float TailYaw = 0.0f;
+			if (FParse::Value(FCommandLine::Get(), TEXT("ATDGalleryTail="), TailYaw))
+			{
+				for (USceneComponent* Tail : Model.FindAll(TEXT("Tail")))
+				{
+					Tail->SetRelativeRotation(FRotator(0.0f, Detail == 0 ? -TailYaw : TailYaw, 0.0f));
+				}
+			}
 			Spawned.Add(Holder);
 			AddLabel(Stage, At - Ahead * Reach * 1.25f, Detail == 0 ? TEXT("current") : TEXT("detailed"), LabelSize * 0.7f,
 				Detail == 0 ? FColor(200, 200, 200) : FColor(255, 220, 120));
@@ -207,8 +217,9 @@ void FTDGallery::BuildPage()
 		Aspect = (float)SizeX / SizeY;
 	}
 	float OrthoWidth = FMath::Max(Cols * CellW, Rows * CellScreenH * Aspect) * 1.04f;
-	// -ATDGalleryOrtho=<width> shows the models at a game zoom instead (1300 = the default view, 3000 = zoomed all the way out)
-	FParse::Value(FCommandLine::Get(), TEXT("ATDGalleryOrtho="), OrthoWidth);
+	// -ATDGalleryOrtho=<width> shows the models at a game zoom instead (1300 = the default view, 3000 = zoomed all the way out). The game's
+	// ortho width is the view's height (the local player keeps the vertical extent), so a game zoom keeps that; the fitted pages keep the width.
+	const bool bGameZoom = FParse::Value(FCommandLine::Get(), TEXT("ATDGalleryOrtho="), OrthoWidth);
 	const FVector LookAt = GalleryOrigin + FVector(0.0f, 0.0f, Height * 0.35f) - Ahead * Reach * 0.4f;
 	FActorSpawnParameters Params;
 	Params.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::AlwaysSpawn;
@@ -217,7 +228,7 @@ void FTDGallery::BuildPage()
 	Cam->GetCameraComponent()->SetOrthoWidth(OrthoWidth);
 	Cam->GetCameraComponent()->bConstrainAspectRatio = false;
 	Cam->GetCameraComponent()->SetUseCameraHeightAsViewTarget(false);
-	Cam->GetCameraComponent()->bOverrideAspectRatioAxisConstraint = true;
+	Cam->GetCameraComponent()->bOverrideAspectRatioAxisConstraint = !bGameZoom;
 	Cam->GetCameraComponent()->AspectRatioAxisConstraint = EAspectRatioAxisConstraint::AspectRatio_MaintainXFOV;
 	Spawned.Add(Cam);
 	P->SetViewTarget(Cam);

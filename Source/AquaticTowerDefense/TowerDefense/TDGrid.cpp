@@ -15,6 +15,7 @@
 #include "Engine/StaticMesh.h"
 #include "Materials/MaterialInstanceDynamic.h"
 #include "Engine/World.h"
+#include "HAL/IConsoleManager.h"
 
 namespace
 {
@@ -219,6 +220,23 @@ namespace
 			break;
 		}
 		return Parts;
+	}
+
+	TAutoConsoleVariable<int32> CVarDecorMinLod(
+		TEXT("atd.DecorMinLod"),
+		1,
+		TEXT("Finest level of detail the seabed props around the board show (0-2). They are scaled up 1.1-1.55x, so the zoom alone\n")
+		TEXT("would put them a level finer than the towers. Takes effect when the seabed is next built."));
+
+	/** Holds a seabed prop at atd.DecorMinLod or coarser */
+	void LimitDecorDetail(UStaticMeshComponent* Comp)
+	{
+		const int32 MinLod = FMath::Clamp(CVarDecorMinLod.GetValueOnGameThread(), 0, 2);
+		if (Comp && MinLod > 0)
+		{
+			Comp->bOverrideMinLOD = true;
+			Comp->MinLOD = MinLod;
+		}
 	}
 
 	/** A seafloor piece: its sculpted mesh baked under Content/ATDModels (one connected surface) when there is one, else its shapes */
@@ -659,7 +677,7 @@ void ATDGrid::BuildMapVisuals()
 			}
 			USceneComponent* VentPivot = TD::AddPivot(this, Root, P);
 			VentPivot->SetRelativeRotation(FRotator(0, DecorRand.FRandRange(0, 360), 0));
-			TD::AddMergedMesh(this, VentPivot, DecorMesh(TEXT("DecorVent"), DecorKeyBase + 100, [&Parts]() { return Parts; }), true);
+			LimitDecorDetail(TD::AddMergedMesh(this, VentPivot, DecorMesh(TEXT("DecorVent"), DecorKeyBase + 100, [&Parts]() { return Parts; }), true));
 		}
 
 		// rocks and coral most often, the flat pieces and anemones scattered between
@@ -701,7 +719,7 @@ void ATDGrid::BuildMapVisuals()
 			const uint64 Key = DecorKeyBase + (uint64)Kind * 8 + Variant;
 			const bool bShadows = Kind != EDecor::Shell && Kind != EDecor::Starfish;
 			const FString BakedName = FString::Printf(TEXT("%s%d"), DecorFiles[(int32)Kind], Variant);
-			TD::AddMergedMesh(this, Pivot, DecorMesh(*BakedName, Key, [Kind, Variant]() { return MakeDecorParts(Kind, Variant); }), bShadows);
+			LimitDecorDetail(TD::AddMergedMesh(this, Pivot, DecorMesh(*BakedName, Key, [Kind, Variant]() { return MakeDecorParts(Kind, Variant); }), bShadows));
 			if (Kind == EDecor::Anemone)
 			{
 				Anemones.Add(Pivot);

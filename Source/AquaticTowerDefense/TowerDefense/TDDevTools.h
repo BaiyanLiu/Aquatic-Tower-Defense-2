@@ -146,6 +146,7 @@ private:
 	float PhaseTime = 0.0f;
 	int32 Spawned = 0;
 	bool bShotTaken = false;
+	bool bZoomSet = false;
 	bool bCsvRunning = false;
 	/** Moving census: primitive transforms (and render state rebuilds) seen on one frame, compared on the next */
 	TMap<TWeakObjectPtr<class UPrimitiveComponent>, FTransform> CensusTransforms;

@@ -10,6 +10,7 @@
 #include "TDDevTools.h"
 #include "TDAudio.h"
 #include "TDMastery.h"
+#include "TDRules.h"
 #include "AquaticTowerDefense.h"
 #include "EnhancedInputComponent.h"
 #include "EnhancedInputSubsystems.h"
@@ -295,6 +296,7 @@ void ATDPlayerController::SelectPlacedTower(ATDTower* Tower)
 
 void ATDPlayerController::ClearSelection()
 {
+	EndWallDrag();
 	SelectedType = ETDTowerType::Count;
 	SelectedTower = nullptr;
 	SelectedEnemy = nullptr;
@@ -327,6 +329,7 @@ void ATDPlayerController::PlayerTick(float DeltaTime)
 	}
 
 	UpdateKeyBindings();
+	UpdateWallDrag();
 
 	ATDGameMode* GameMode = GetTDGameMode();
 	ATDGrid* Grid = GameMode ? GameMode->GetGrid() : nullptr;
@@ -497,7 +500,12 @@ void ATDPlayerController::OnClickStarted(const FInputActionValue& Value)
 
 	if (HasSelectedType())
 	{
-		GameMode->TryPlaceTower(Cell, SelectedType, false);	// one click, one tower (no dragging out a line)
+		// a Coral Wall placed by a click starts a drag: holding the button and moving lays more walls (see UpdateWallDrag)
+		if (GameMode->TryPlaceTower(Cell, SelectedType, false) && SelectedType == ETDTowerType::Wall)
+		{
+			bWallDrag = true;
+			WallDragCell = Cell;
+		}
 	}
 	else
 	{
@@ -505,8 +513,52 @@ void ATDPlayerController::OnClickStarted(const FInputActionValue& Value)
 	}
 }
 
+void ATDPlayerController::UpdateWallDrag()
+{
+	if (!bWallDrag)
+	{
+		return;
+	}
+	ATDGameMode* GameMode = GetTDGameMode();
+	ATDGrid* Grid = GameMode ? GameMode->GetGrid() : nullptr;
+	if (!Grid || SelectedType != ETDTowerType::Wall || GameMode->IsGameOver() || IsMenuOpen() || !IsInputKeyDown(EKeys::LeftMouseButton))
+	{
+		EndWallDrag();
+		return;
+	}
+
+	// the cursor over the HUD or off the board just waits; the drag carries on when it comes back
+	FVector2D Cursor;
+	FIntPoint Cell;
+	const ATDHUD* HUD = GetTDHUD();
+	if (!GetCursorPosition(Cursor) || (HUD && HUD->IsOverUI(Cursor)) || !GetHoveredCell(Cell) || !TD::InBounds(Cell) || Cell == WallDragCell)
+	{
+		return;
+	}
+
+	// fill every tile between the last one reached and the cursor; tiles already built on are stepped over,
+	// and the first refusal (path blocked, a creature in the way, not enough pearls) ends the drag with its one message
+	TArray<FIntPoint> Line;
+	TD::WallDragLine(WallDragCell, Cell, Line);
+	for (const FIntPoint& Step : Line)
+	{
+		WallDragCell = Step;
+		const ETDPlaceResult Result = Grid->EvaluatePlacement(Step);
+		if (Result == ETDPlaceResult::Occupied || Result == ETDPlaceResult::SpawnOrGoal || Result == ETDPlaceResult::OutOfBounds)
+		{
+			continue;
+		}
+		if (!GameMode->TryPlaceTower(Step, ETDTowerType::Wall, true))
+		{
+			EndWallDrag();
+			return;
+		}
+	}
+}
+
 void ATDPlayerController::OnClickCompleted(const FInputActionValue& Value)
 {
+	EndWallDrag();
 	if (ATDHUD* HUD = GetTDHUD())
 	{
 		HUD->EndDrag();
@@ -1051,7 +1103,7 @@ void ATDPlayerController::ATDDemo(int32 Waves, float ScreenshotDelay)
 		}
 		GameMode->SetupDemo(FMath::Max(0, Waves));
 
-		// show the new UI in the screenshot: select the itemized harpoon and open storage
+		// show the new UI in the screenshot: select the itemized archerfish and open storage
 		if (ATDTower* Tower = GameMode->GetGrid() ? GameMode->GetGrid()->GetTowerAt(FIntPoint(5, 8)) : nullptr)
 		{
 			SelectPlacedTower(Tower);
@@ -1205,6 +1257,31 @@ void ATDPlayerController::ATDPreview(int32 TowerType, int32 X, int32 Y)
 	if (ProjectWorldLocationToScreen(TD::CellToWorld(FIntPoint(X, Y)), Screen))
 	{
 		SimSetCursor(Screen);
+	}
+#endif
+}
+
+void ATDPlayerController::ATDLookAt(int32 X, int32 Y, float OrthoWidth, int32 Shots)
+{
+#if !UE_BUILD_SHIPPING
+	// the core ticker, which keeps going behind the menus
+	FTSTicker::GetCoreTicker().AddTicker(FTickerDelegate::CreateWeakLambda(this, [this, X, Y, OrthoWidth](float)
+	{
+		ATDCameraPawn* Camera = Cast<ATDCameraPawn>(GetPawn());
+		if (Camera)
+		{
+			Camera->DevLookAt(TD::CellToWorld(FIntPoint(X, Y)), OrthoWidth);
+		}
+		UE_LOG(LogAquaticTowerDefense, Display, TEXT("LOOKAT (%d,%d) width %.0f: %s"), X, Y, OrthoWidth, Camera ? TEXT("camera moved") : TEXT("no camera pawn"));
+		return false;
+	}), 5.0f);
+	for (int32 i = 0; i < Shots; ++i)
+	{
+		FTSTicker::GetCoreTicker().AddTicker(FTickerDelegate::CreateWeakLambda(this, [this](float)
+		{
+			ConsoleCommand(TEXT("Shot showui"));
+			return false;
+		}), 8.0f + 0.35f * i);
 	}
 #endif
 }

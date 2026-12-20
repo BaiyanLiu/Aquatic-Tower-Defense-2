@@ -477,11 +477,11 @@ namespace
 		{ 0, 1, 0, 0, { -30.26f, -72.04f, 273.76f }, { 24.f, 2.f, 10.f }, { -0.2156f, -0.0513f, 0.9608f, -0.1665f }, { 0.15f, 0.451f, 0.13f, 1.f } },
 		{ 0, 0, 0, 0, { -29.32f, -71.66f, 272.77f }, { 20.f, 0.6f, 0.8f }, { -0.2156f, -0.0513f, 0.9608f, -0.1665f }, { 0.08f, 0.281f, 0.06f, 1.f } },
 	};
-	const FTDModelPivot ShotHarpoonPivots[] =
+	const FTDModelPivot ShotArcherfishPivots[] =
 	{
 		{ TEXT("Root"), -1, { 0.f, 0.f, 0.f }, { 0.f, 0.f, 0.f, 1.f } },
 	};
-	const FTDModelPart ShotHarpoonParts[] =
+	const FTDModelPart ShotArcherfishParts[] =
 	{
 		{ 0, 2, 0, 0, { 0.f, 0.f, 0.f }, { 5.f, 5.f, 40.f }, { 0.f, 0.7071f, 0.f, 0.7071f }, { 0.55f, 0.38f, 0.2f, 1.f } },
 		{ 0, 2, 0, 0, { -10.f, 0.f, 0.f }, { 6.5f, 6.5f, 2.5f }, { 0.f, 0.7071f, 0.f, 0.7071f }, { 0.7f, 0.57f, 0.34f, 1.f } },
@@ -760,7 +760,7 @@ TConstArrayView<FTDModel> TDModelData::World()
 		{ KelpShortPivots, UE_ARRAY_COUNT(KelpShortPivots), KelpShortParts, UE_ARRAY_COUNT(KelpShortParts) },
 		{ KelpMidPivots, UE_ARRAY_COUNT(KelpMidPivots), KelpMidParts, UE_ARRAY_COUNT(KelpMidParts) },
 		{ KelpTallPivots, UE_ARRAY_COUNT(KelpTallPivots), KelpTallParts, UE_ARRAY_COUNT(KelpTallParts) },
-		{ ShotHarpoonPivots, UE_ARRAY_COUNT(ShotHarpoonPivots), ShotHarpoonParts, UE_ARRAY_COUNT(ShotHarpoonParts) },
+		{ ShotArcherfishPivots, UE_ARRAY_COUNT(ShotArcherfishPivots), ShotArcherfishParts, UE_ARRAY_COUNT(ShotArcherfishParts) },
 		{ ShotRockPivots, UE_ARRAY_COUNT(ShotRockPivots), ShotRockParts, UE_ARRAY_COUNT(ShotRockParts) },
 		{ ShotLionfishPivots, UE_ARRAY_COUNT(ShotLionfishPivots), ShotLionfishParts, UE_ARRAY_COUNT(ShotLionfishParts) },
 		{ ShotSawfishPivots, UE_ARRAY_COUNT(ShotSawfishPivots), ShotSawfishParts, UE_ARRAY_COUNT(ShotSawfishParts) },

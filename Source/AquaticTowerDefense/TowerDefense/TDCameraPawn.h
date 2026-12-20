@@ -29,6 +29,12 @@ public:
 	/** Positive zooms in. Wheel zoom keeps the ground point under the cursor in place. */
 	void AddZoom(float Amount, bool bTowardsCursor = true);
 
+	/** Eases to this ortho width (clamped to the zoom range), about the view centre (dev: ATDPerf's -ATDPerfZoom) */
+	void SetZoomWidth(float Width);
+
+	/** Dev (ATDLookAt): centres the view on a point and eases to an ortho width */
+	void DevLookAt(const FVector& Location, float Width);
+
 	/** Back to the start view of the current map */
 	void ResetView();
 
@@ -64,5 +70,7 @@ protected:
 	float HomeOrthoWidth = 1300.0f;
 	int32 FramedEpoch = -1;
 	bool bZoomAtCursor = false;
+	/** Set by DevLookAt: the view stays where it was put (a hidden test window still sees the real mouse at its edges) */
+	bool bDevLook = false;
 
 };

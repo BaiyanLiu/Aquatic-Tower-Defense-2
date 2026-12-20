@@ -53,6 +53,12 @@ namespace TD
 	 *  spawn must keep a route and every walker's next tile must still reach the goal.
 	 */
 	ETDPlaceResult EvaluatePlacement(const TArray<uint8>& Cells, const FIntPoint& Cell, const TArray<FTDWalker>& Walkers, TArray<int32>* OutField = nullptr);
+
+	/**
+	 *  The cells a wall drag fills going from From (already built, not included) to To: one 4-neighbour step at a time,
+	 *  along whichever axis has further to go, so the line has no diagonal gaps a creature could slip through.
+	 */
+	void WallDragLine(const FIntPoint& From, const FIntPoint& To, TArray<FIntPoint>& OutCells);
 }
 
 // ---------------------------------------------------------------------------------------------

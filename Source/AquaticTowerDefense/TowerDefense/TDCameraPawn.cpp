@@ -47,6 +47,19 @@ void ATDCameraPawn::AddZoom(float Amount, bool bTowardsCursor)
 	bZoomAtCursor = bTowardsCursor;
 }
 
+void ATDCameraPawn::SetZoomWidth(float Width)
+{
+	TargetOrthoWidth = FMath::Clamp(Width, MinOrthoWidth, MaxOrthoWidth);
+	bZoomAtCursor = false;
+}
+
+void ATDCameraPawn::DevLookAt(const FVector& Location, float Width)
+{
+	SetZoomWidth(Width);
+	ClampAndApply(Location);
+	bDevLook = true;
+}
+
 void ATDCameraPawn::ResetView()
 {
 	TargetOrthoWidth = HomeOrthoWidth;
@@ -81,7 +94,8 @@ void ATDCameraPawn::Tick(float DeltaTime)
 	}
 
 	ATDPlayerController* PC = Cast<ATDPlayerController>(GetController());
-	const bool bInputAllowed = PC && !PC->IsMenuOpen() && !PC->IsSimulatingInput();
+	// dev tools (benchmarks, tours, the gallery) keep the view still: a hidden test window still sees the real mouse at its edges
+	const bool bInputAllowed = PC && !PC->IsMenuOpen() && !PC->IsSimulatingInput() && !PC->IsRunningDevTool() && !bDevLook;
 
 	const FVector Forward = FRotator(0, CameraYaw, 0).Vector();
 	const FVector Right = FRotator(0, CameraYaw + 90.0f, 0).Vector();

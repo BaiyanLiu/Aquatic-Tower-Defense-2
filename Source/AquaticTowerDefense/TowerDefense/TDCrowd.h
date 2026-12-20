@@ -56,6 +56,9 @@ private:
 
 	int32 FindBatch(const FTDMergedMesh& Merged);
 
+	/** The level of detail the instanced components are held at (see TD::MergedLodForViewWidth) */
+	int32 ShownLod = 0;
+
 	TMap<const UStaticMesh*, int32> BatchIndex;
 	TArray<FBatch> Batches;
 

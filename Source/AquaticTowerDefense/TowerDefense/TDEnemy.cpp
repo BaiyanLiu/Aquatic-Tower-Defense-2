@@ -246,7 +246,18 @@ void ATDEnemy::UpdateVisuals()
 
 	Root->SetRelativeLocation_Direct(Location);
 	Root->SetRelativeRotation_Direct(Rotation);
+	const FTransform OldRoot = Root->GetComponentTransform();
 	Root->UpdateComponentToWorld();
+	// the engine only carries a root's update down to its children when the root itself moved. A creature standing still (stunned)
+	// still animates its body, so its glow parts would freeze while the solid parts in the crowd move on (the Kraken's glowing eyes
+	// then poked out through its eyelids and sank back): update them by hand then
+	if (Root->GetComponentTransform().Equals(OldRoot, UE_SMALL_NUMBER))
+	{
+		for (UStaticMeshComponent* Part : ShellParts)
+		{
+			Part->UpdateComponentToWorld();
+		}
+	}
 
 	if (Crowd)
 	{

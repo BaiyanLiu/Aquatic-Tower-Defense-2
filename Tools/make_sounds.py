@@ -84,6 +84,20 @@ def bubble(f0, length=0.12, seed=0):
     return sweep(f0, f0 * 2.2, length, length * 0.35)
 
 
+def water_spit(length=0.34, seed=2):
+    """Archerfish shot: a quick pressurized 'pssht' of water, a soft lip pop, then a few small bubbles and a wet tail"""
+    hiss_raw = noise(length, 0.045, 7000, attack=0.003, seed=seed)
+    hiss = [a - b for a, b in zip(hiss_raw, lowpass(hiss_raw, 1800))]  # high-passed spray
+    pop = gain(lowpass(sweep(340, 120, 0.06, 0.018, attack=0.002), 1500), 0.55)
+    rnd = random.Random(seed + 100)
+    slosh = noise(length, 0.09, 900, attack=0.02, seed=seed + 1)
+    slosh = [v * (0.7 + 0.3 * math.sin(2 * math.pi * 23 * i / RATE)) for i, v in enumerate(slosh)]
+    bubbles = [delay(gain(bubble(rnd.uniform(420, 900), rnd.uniform(0.04, 0.07)), rnd.uniform(0.12, 0.28) * (1.0 - k * 0.12)), 0.035 + k * 0.045 + rnd.uniform(0, 0.02)) for k in range(6)]
+    out = mix(gain(hiss, 1.0), pop, gain(slosh, 0.45), *bubbles)
+    peak = max(1e-6, max(abs(v) for v in out))
+    return [math.tanh(1.5 * v / peak) for v in out[:int(length * RATE)]]  # soft clip so the short spray is as loud as the other shots
+
+
 def square(p):
     return 1.0 if math.sin(p) >= 0 else -1.0
 
@@ -93,7 +107,7 @@ def make_all(out):
     S = {}
 
     # tower shots
-    S['Shot_Harpoon'] = mix(noise(0.25, 0.06, 2500, seed=2), gain(sweep(520, 140, 0.25, 0.07), 0.6))
+    S['Shot_Harpoon'] = water_spit()  # Archerfish: a wet pressurized spit with a bubbly tail (asset name kept)
     S['Shot_Mantis'] = mix(gain(noise(0.05, 0.008, 4500, seed=3), 0.8), gain(sweep(260, 70, 0.14, 0.04), 1.0))  # sharp snap and a low thump
     S['Shot_Rock'] = mix(gain(noise(0.08, 0.015, 5000, seed=4), 0.8), gain(sweep(900, 600, 0.08, 0.02), 0.4))
     S['Shot_Toxin'] = gain(lowpass(sweep(220, 300, 0.1, 0.035, attack=0.012), 1000), 0.8)  # soft low plip: it fires constantly

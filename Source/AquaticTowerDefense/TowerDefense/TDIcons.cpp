@@ -2728,7 +2728,7 @@ namespace
 		case ETDTowerType::Wall:
 			PaintWall(P);
 			break;
-		case ETDTowerType::Harpoon:
+		case ETDTowerType::Archerfish:
 			PaintHarpoon(P);
 			break;
 		case ETDTowerType::Jelly:
@@ -3911,7 +3911,7 @@ namespace
 		const FV Mid(0.5f, 0.5f);
 		switch (Tower)
 		{
-		case ETDTowerType::Harpoon:
+		case ETDTowerType::Archerfish:
 			if (Index == 0)
 			{
 				// one harpoon running through two fleeing fish

@@ -238,7 +238,7 @@ protected:
 	 *  shows, or a new one borrows the nearest finished pattern. */
 	void ShowWallMesh();
 
-	/** Builds the creature (or harpoon gun) on top of the platform: the base model, or its form's model once a form is chosen */
+	/** Builds the creature on top of the platform: the base model, or its form's model once a form is chosen */
 	void BuildTowerModel();
 
 	/** Swaps the model for the chosen form's (kept if it already shows that form) */
@@ -253,11 +253,12 @@ protected:
 	FTDHit MakeHit(float DamageScale = 1.0f) const;
 
 	/** Picks the creature in range by the tower's targeting priority (optionally skipping some). Secondary targets
-	 *  (Swordfish's second harpoon, the Octopus volley) follow the same priority. */
+	 *  (the Twin Archers' second jet, the Octopus volley) follow the same priority. */
 	ATDEnemy* FindTarget(bool bAllowFlying, const TArray<ATDEnemy*>* Exclude = nullptr) const;
 
-	void FireProjectile(ATDEnemy* Target, int32 Pierce, float DamageScale = 1.0f);
-	void FireHarpoon(ATDEnemy* Target);
+	/** Launches a bolt from From, or the Muzzle when From is null */
+	void FireProjectile(ATDEnemy* Target, int32 Pierce, float DamageScale = 1.0f, const USceneComponent* From = nullptr);
+	void FireArcherfish(ATDEnemy* Target);
 	void FireSawfish(ATDEnemy* Target);
 	void FireJelly();
 	void FirePuffer(ATDEnemy* Target);
@@ -322,9 +323,17 @@ protected:
 	UPROPERTY()
 	TObjectPtr<USceneComponent> Muzzle;
 
+	/** Second projectile spawn point, on models that have one (the Twin Archers' second fish) */
+	UPROPERTY()
+	TObjectPtr<USceneComponent> Muzzle2;
+
 	/** Fish tail that wags */
 	UPROPERTY()
 	TObjectPtr<USceneComponent> Tail;
+
+	/** The Twin Archers' second tail, which wags out of step with the first */
+	UPROPERTY()
+	TObjectPtr<USceneComponent> Tail2;
 
 	/** Octopus arms that take turns throwing, and how far through its throw each one is */
 	UPROPERTY()

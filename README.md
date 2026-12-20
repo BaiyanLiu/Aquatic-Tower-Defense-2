@@ -27,14 +27,14 @@ A maze-building tower defense game set on the seabed, written in C++ on Unreal E
 | Key | Tower | Cost | Role |
 |---|---|---|---|
 | 1 | Coral Wall | 4 | Blocks a tile to shape the maze |
-| 2 | Harpoon | 22 | Long range, hits swimmers |
+| 2 | Archerfish | 22 | Long-range water jet, hits swimmers |
 | 3 | Jellyfish | 28 | Area pulse that slows |
 | 4 | Puffer Mortar | 40 | Splash, crawlers only |
 | 5 | Electric Eel | 65 | Chain lightning that ignores armor |
 | 6 | Mantis Shrimp | 30 | Short-range heavy punch that stuns |
 | 7 | Octopus | 15 | Very fast, light damage |
 | 8 | Lionfish | 20 | Poison |
-| 9 | Sawfish | 30 | Bleed |
+| 9 | Thresher Shark | 30 | Bleed |
 | 0 | Humpback | 30 | Aura: faster attacks for nearby towers |
 | - | Acid Vent | 40 | Aura: lowers creature armor |
 
@@ -48,6 +48,7 @@ Crab, Piranha (fast), Sea Turtle (armored), Manta (swims over walls), Sea Star (
 |---|---|
 | Build / select, cancel | Left click, right click |
 | Build tower | 1-9, 0, - |
+| Build a line of walls | Hold left click and drag with the Coral Wall picked |
 | Send next wave | Space |
 | Show ranges (hold) | Alt |
 | Items, skills, storage | Q, E, I |

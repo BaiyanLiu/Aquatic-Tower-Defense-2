@@ -15,15 +15,15 @@ namespace
 	const FTDTowerDef GTowers[] =
 	{
 		// Name					Description											Cost	Range	Damage	Rate	Damage type				Proj	Attacks	Flying	Support
-		{ TEXT("Coral Wall"),		TEXT("Cheap blocker. Shapes the maze, never attacks."),	4,		0.0f,	0.0f,	0.0f,	ETDDamageType::None,	0.0f,	false,	false,	false },
-		{ TEXT("Harpoon"),			TEXT("Long-range homing harpoon. Hits swimming."),		22,		5.0f,	22.0f,	0.55f,	ETDDamageType::Normal,	12.0f,	true,	true,	false },
+		{ TEXT("Coral Wall"),		TEXT("Cheap blocker. Shapes the maze, never attacks. Drag to build a line."),	4,		0.0f,	0.0f,	0.0f,	ETDDamageType::None,	0.0f,	false,	false,	false },
+		{ TEXT("Archerfish"),		TEXT("Spits a long-range homing water jet. Hits swimming."),		22,		5.0f,	22.0f,	0.55f,	ETDDamageType::Normal,	12.0f,	true,	true,	false },
 		{ TEXT("Jellyfish"),			TEXT("Pulse hits everything in range and slows it."),	28,		2.3f,	3.0f,	1.1f,	ETDDamageType::Light,	0.0f,	true,	true,	false },
 		{ TEXT("Puffer Mortar"),		TEXT("Lobbed bomb with splash. Crawling only."),			40,		3.8f,	22.0f,	0.55f,	ETDDamageType::Heavy,	4.5f,	true,	false,	false },
 		{ TEXT("Electric Eel"),		TEXT("Chain lightning that ignores armor."),			65,		3.0f,	16.0f,	0.8f,	ETDDamageType::Light,	0.0f,	true,	true,	false },
 		{ TEXT("Mantis Shrimp"),		TEXT("Instant heavy punch that stuns. Short range, crawling only."),	30,		1.6f,	34.0f,	0.5f,	ETDDamageType::Heavy,	0.0f,	true,	false,	false },
 		{ TEXT("Octopus"),		TEXT("Two arms take turns throwing light stones, very fast. Hits swimming."),			15,		2.2f,	3.0f,	4.0f,	ETDDamageType::Light,	10.0f,	true,	true,	false },
 		{ TEXT("Lionfish"),		TEXT("Venom spines poison targets: damage every half second."),	20,		2.6f,	3.0f,	1.0f,	ETDDamageType::Normal,	7.0f,	true,	true,	false },
-		{ TEXT("Sawfish"),		TEXT("Thrown teeth bleed targets for a share of their health."),	30,		2.2f,	6.0f,	1.0f,	ETDDamageType::Light,	8.0f,	true,	true,	false },
+		{ TEXT("Thresher Shark"),	TEXT("Thrown teeth bleed targets for a share of their health."),	30,		2.2f,	6.0f,	1.0f,	ETDDamageType::Light,	8.0f,	true,	true,	false },
 		{ TEXT("Humpback"),			TEXT("Aura: whale song makes nearby towers attack faster."),				30,		2.5f,	0.0f,	0.0f,	ETDDamageType::None,	0.0f,	false,	false,	true },
 		{ TEXT("Acid Vent"),		TEXT("Aura: acid plume lowers armor of nearby enemies."),			40,		2.0f,	0.0f,	0.0f,	ETDDamageType::None,	0.0f,	false,	false,	true },
 	};
@@ -226,7 +226,7 @@ float TD::TowerDamageSpread(ETDTowerType Type)
 {
 	switch (Type)
 	{
-	case ETDTowerType::Harpoon:		return 0.10f;	// a sniper: almost every hit the same
+	case ETDTowerType::Archerfish:		return 0.10f;	// a sniper: almost every hit the same
 	case ETDTowerType::Jelly:		return 0.15f;
 	case ETDTowerType::Mantis:		return 0.15f;	// a trained punch
 	case ETDTowerType::Lionfish:	return 0.20f;	// the venom does the steady work
