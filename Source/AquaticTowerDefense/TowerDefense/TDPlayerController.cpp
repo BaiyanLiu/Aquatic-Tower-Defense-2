@@ -1142,15 +1142,20 @@ void ATDPlayerController::ATDDemo(int32 Waves, float ScreenshotDelay)
 #endif
 }
 
-void ATDPlayerController::ATDBoons(int32 ForceCursed)
+void ATDPlayerController::ATDBoons(int32 ForceCursed, int32 SelectCard)
 {
 #if !UE_BUILD_SHIPPING
 	if (ATDGameMode* GameMode = GetTDGameMode())
 	{
 		GameMode->DebugOfferBoons(ForceCursed != 0);
+		if (ATDHUD* TDHUD = GetTDHUD(); TDHUD && GameMode->GetBoonOffer().IsValidIndex(SelectCard))
+		{
+			TDHUD->DebugSelectBoon(GameMode->GetBoonOffer()[SelectCard]);
+		}
 	}
 #else
 	(void)ForceCursed;
+	(void)SelectCard;
 #endif
 }
 

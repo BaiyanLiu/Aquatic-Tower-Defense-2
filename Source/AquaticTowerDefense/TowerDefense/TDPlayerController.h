@@ -140,9 +140,10 @@ public:
 	UFUNCTION(Exec)
 	void ATDDemo(int32 Waves, float ScreenshotDelay);
 
-	/** Dev: offers three boons now (marks the run as not counting for records); ATDBoons 1 makes one card cursed */
+	/** Dev: offers three boons now (marks the run as not counting for records); ATDBoons 1 makes one card cursed;
+	 *  a second number N >= 0 picks card N, so the confirm step shows */
 	UFUNCTION(Exec)
-	void ATDBoons(int32 ForceCursed = 0);
+	void ATDBoons(int32 ForceCursed = 0, int32 SelectCard = -1);
 
 	/** Dev: takes the last boon on offer (the cursed one after ATDBoons 1); ATDPickBoon N takes boon N (ETDBoon) instead */
 	UFUNCTION(Exec)
@@ -218,9 +219,9 @@ public:
 	UFUNCTION(Exec)
 	void ATDCursor(float FractionX, float FractionY);
 
-	/** Dev: arms the Sell button of the selected tower (or the first tower that levels) */
+	/** Dev: arms the Sell button of the selected tower (or the first tower that levels), after Delay seconds if given */
 	UFUNCTION(Exec)
-	void ATDSellCard();
+	void ATDSellCard(float Delay = 0.0f);
 
 	/** Console helper: writes a contact sheet of all icons and the Windows app icon to Saved/Icons */
 	UFUNCTION(Exec)
@@ -244,10 +245,10 @@ public:
 	UFUNCTION(Exec)
 	void ATDTour();
 
-	/** Dev: screenshots models First to Last (ETDModel order; -1 for all), each as built now and with the detailed shapes side by side,
-	 *  PairsPerPage at a time, into Saved/Gallery. Quits afterwards with -ATDGalleryQuit. */
+	/** Dev: screenshots models First to Last (ETDModel order; -1 for all), as the game builds them,
+	 *  ModelsPerPage at a time, into Saved/Gallery. Quits afterwards with -ATDGalleryQuit. */
 	UFUNCTION(Exec)
-	void ATDGallery(int32 PairsPerPage = 8, int32 First = -1, int32 Last = -1);
+	void ATDGallery(int32 ModelsPerPage = 8, int32 First = -1, int32 Last = -1);
 
 protected:
 

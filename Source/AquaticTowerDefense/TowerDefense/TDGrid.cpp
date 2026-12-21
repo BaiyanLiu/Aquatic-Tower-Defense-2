@@ -332,7 +332,7 @@ void ATDGrid::AddPrewarmWork(FTDPrewarmExtras& Extras)
 		}
 	}
 	Extras.BakedProps.Append({ TEXT("DecorVent"), TEXT("DecorFish"), TEXT("DecorManta") });
-	if (TD::UseDetailedModels() && !PaintedCache().Contains(PaintKey(TD::GetMap(), TD::Run().Tier)))
+	if (!PaintedCache().Contains(PaintKey(TD::GetMap(), TD::Run().Tier)))
 	{
 		AddPaintedJobs(TD::Run().Tier, Extras.Surfaces);
 	}
@@ -423,10 +423,9 @@ void ATDGrid::BuildMapVisuals()
 		// open seafloor around the board
 		TD::AddShape(this, Root, ETDShape::Cube, FVector(0, 0, -95), FVector(9000, 9000, 20), Tinted(FLinearColor(0.031f, 0.098f, 0.14f)));
 
-		// the detailed look paints the board: sand tiles with ripples, pebbles and shell bits, a layered stone slab and a mottled
-		// patch of seafloor, each one vertex-coloured mesh (made once per map and tier, on all cores; the startup prewarm makes the first)
+		// the painted board: sand tiles with ripples, pebbles and shell bits, a layered stone slab and a mottled patch of seafloor,
+		// each one vertex-coloured mesh (made once per map and tier, on all cores; the startup prewarm makes the first)
 		FPainted* Painted = nullptr;
-		if (TD::UseDetailedModels())
 		{
 			const int32 Key = PaintKey(BuiltMap, BuiltTier);
 			if (!PaintedCache().Contains(Key))
@@ -884,10 +883,7 @@ void ATDGrid::BuildAmbience(USceneComponent* Root, const TFunctionRef<bool(const
 		}
 	}
 	BubbleISM = MakeInstanced(TD::UnitShapeMesh(ETDShape::Sphere, 6.0f), TD::SharedFxMaterial(FLinearColor(0.66f, 0.88f, 1.0f), 0.38f));
-	if (TD::UseDetailedModels())
-	{
-		BubbleGlintISM = MakeInstanced(TD::UnitShapeMesh(ETDShape::Sphere, 4.0f), TD::SharedFxMaterial(FLinearColor(1.0f, 1.0f, 1.0f), 0.85f));
-	}
+	BubbleGlintISM = MakeInstanced(TD::UnitShapeMesh(ETDShape::Sphere, 4.0f), TD::SharedFxMaterial(FLinearColor(1.0f, 1.0f, 1.0f), 0.85f));
 
 	// ---- small schools of dark fish circling far round the board ----
 	{
@@ -1143,9 +1139,8 @@ ATDGrid::FRangeIndicator& ATDGrid::GetIndicator(int32 Index)
 		FRangeIndicator& New = Indicators.AddDefaulted_GetRef();
 
 		New.Ring = NewObject<UInstancedStaticMeshComponent>(this);
-		// the detailed look: rounded beads that overlap into a smooth, softly lit band instead of flat boxes
-		bRoundRings = TD::UseDetailedModels();
-		New.Ring->SetStaticMesh(bRoundRings ? TD::UnitShapeMesh(ETDShape::Sphere, 12.0f) : LoadObject<UStaticMesh>(nullptr, TEXT("/Engine/BasicShapes/Cube.Cube")));
+		// rounded beads that overlap into a smooth, softly lit band
+		New.Ring->SetStaticMesh(TD::UnitShapeMesh(ETDShape::Sphere, 12.0f));
 		New.Ring->SetCollisionEnabled(ECollisionEnabled::NoCollision);
 		New.Ring->SetCastShadow(false);
 		// solid (lit) ring reads best over the seabed; the disc and tile tint stay see-through
@@ -1194,7 +1189,7 @@ void ATDGrid::SetRangeViews(const TArray<FTDRangeView>& Views)
 
 			TArray<FTransform> Segments;
 			Segments.Reserve(RingSegments);
-			const float SegmentLength = 2.0f * PI * Radius / RingSegments * (bRoundRings ? 1.9f : 1.08f);
+			const float SegmentLength = 2.0f * PI * Radius / RingSegments * 1.9f;
 			for (int32 Seg = 0; Seg < RingSegments; ++Seg)
 			{
 				const float Angle = 2.0f * PI * Seg / RingSegments;
@@ -1578,8 +1573,8 @@ void ATDGrid::RebuildField()
 UInstancedStaticMeshComponent* ATDGrid::MakeRouteMarkers(UMaterialInterface* Material)
 {
 	UInstancedStaticMeshComponent* Markers = NewObject<UInstancedStaticMeshComponent>(this);
-	// the detailed look shows each marker as a small domed pebble; the original a flat disc
-	Markers->SetStaticMesh(TD::UnitShapeMesh(TD::UseDetailedModels() ? ETDShape::Sphere : ETDShape::Cylinder, 24.0f));
+	// each marker is a small domed pebble
+	Markers->SetStaticMesh(TD::UnitShapeMesh(ETDShape::Sphere, 24.0f));
 	Markers->SetCollisionEnabled(ECollisionEnabled::NoCollision);
 	Markers->SetCastShadow(false);
 	Markers->SetMaterial(0, Material);
@@ -1591,7 +1586,7 @@ UInstancedStaticMeshComponent* ATDGrid::MakeRouteMarkers(UMaterialInterface* Mat
 
 void ATDGrid::LayoutRouteMarkers(const TArray<FIntPoint>& InRoute, UInstancedStaticMeshComponent* Markers, float Z, float Size)
 {
-	const FVector Scale(Size / 100.0f, Size / 100.0f, TD::UseDetailedModels() ? Size * 0.4f / 100.0f : 0.02f);
+	const FVector Scale(Size / 100.0f, Size / 100.0f, Size * 0.4f / 100.0f);
 	TArray<FTransform> Dots;
 	Dots.Reserve(InRoute.Num() * 2);
 	for (int32 i = 0; i < InRoute.Num(); ++i)

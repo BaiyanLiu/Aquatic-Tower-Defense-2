@@ -39,15 +39,12 @@ namespace
 
 	// merged mesh keys
 	constexpr uint64 PlatformKey = 1;
-	constexpr uint64 PipsKeyBase = 10;
-	constexpr uint64 FormBadgeKeyBase = 9000;	// + form (1 or 2), clear of the pips, the enemies' shadow blob (200) and the walls (10000+)
-	constexpr uint64 MasteryKeyBase = 9100;		// + mastery rank (1-4)
-	constexpr uint64 WallKeyBase = 10000;	// clear of the other merged keys: there are 256 link masks
-	constexpr uint64 DetailedWallKeyBase = 20000;	// the walls with the detailed shapes (atd.DetailedModels)
+	// (10-99 and 9000-9199 held the plain pips and badges before the low detail look was removed)
+	constexpr uint64 DetailedWallKeyBase = 20000;	// the walls with the detailed shapes: clear of the other merged keys, there are 256 link masks
 	constexpr uint64 SculptedWallKeyBase = 30000;	// the detailed walls with their rocks melted into one sculpted reef (atd.SculptedModels)
-	constexpr uint64 DetailedPipsKeyBase = 9200;	// the pips set in bezels (atd.DetailedModels)
-	constexpr uint64 DetailedFormBadgeKeyBase = 9300;
-	constexpr uint64 DetailedMasteryKeyBase = 9400;
+	constexpr uint64 DetailedPipsKeyBase = 9200;	// the pips set in bezels, clear of the enemies' shadow blob (200)
+	constexpr uint64 DetailedFormBadgeKeyBase = 9300;	// + form (1 or 2)
+	constexpr uint64 DetailedMasteryKeyBase = 9400;	// + mastery rank (1-4)
 	constexpr int32 WallVariants = 4;
 
 	static_assert((int32)ETDModel::AcidVentBlack - (int32)ETDModel::ArcherfishTwin + 1 == ((int32)ETDTowerType::AcidVent - (int32)ETDTowerType::Archerfish + 1) * TD::FormsPerTower,
@@ -387,12 +384,8 @@ namespace
 		Layer((PlinthHeight - 3.0f) * 0.5f, 90.0f, PlinthHeight - 3.0f, Style.Stone);
 		Layer(PlinthHeight - 2.0f, 93.0f, 4.0f, Style.Top);
 		const uint64 StyleBits = ((uint64)(Map + 1) << 42) | ((uint64)Tier << 46);
-		if (TD::UseDetailedModels())
-		{
-			AddPlatformTexture(Platform, Style, Shade);
-			return TD::GetMergedMesh(TD::MakeMergedKey(PlatformKey | (1ull << 41) | StyleBits), Platform);
-		}
-		return TD::GetMergedMesh(TD::MakeMergedKey(PlatformKey | StyleBits), Platform);
+		AddPlatformTexture(Platform, Style, Shade);
+		return TD::GetMergedMesh(TD::MakeMergedKey(PlatformKey | (1ull << 41) | StyleBits), Platform);
 	}
 }
 
@@ -455,7 +448,7 @@ void ATDTower::BuildTowerModel()
 		Puffs.Add(Puff);
 		PuffBases.Add(Puff->GetRelativeLocation());
 	}
-	if (Type == ETDTowerType::AcidVent && Puffs.Num() > 0 && TD::UseDetailedModels() && !bGhost)
+	if (Type == ETDTowerType::AcidVent && Puffs.Num() > 0 && !bGhost)
 	{
 		// the vent's plume reads as smoke, not solid balls: soft see-through puffs in the form's own colour
 		// (acid yellow-green, the Cold Seep's pale shimmer, the Black Smoker's sooty grey)
@@ -545,13 +538,13 @@ namespace
 		return FMath::Abs(Cell.X * 3 + Cell.Y * 7) % WallVariants;
 	}
 
-	uint64 WallMeshKey(uint8 Mask, int32 Variant, bool bDetailed, bool bSculpted)
+	uint64 WallMeshKey(uint8 Mask, int32 Variant, bool bSculpted)
 	{
-		return TD::MakeMergedKey((bSculpted ? SculptedWallKeyBase : (bDetailed ? DetailedWallKeyBase : WallKeyBase)) + Mask * WallVariants + Variant);
+		return TD::MakeMergedKey((bSculpted ? SculptedWallKeyBase : DetailedWallKeyBase) + Mask * WallVariants + Variant);
 	}
 
 	/** The parts of a Coral Wall for one link pattern and look */
-	void BuildWallParts(uint8 Mask, int32 Variant, bool bDetailed, bool bSculpted, TArray<FTDMergedPart>& Parts)
+	void BuildWallParts(uint8 Mask, int32 Variant, bool bSculpted, TArray<FTDMergedPart>& Parts)
 	{
 		// what the next shapes are made of in the detailed models
 		ETDSurface NextSurface = ETDSurface::Auto;
@@ -737,11 +730,8 @@ namespace
 			}
 		}
 
-		// the detailed look: rounded, smoother shapes plus speckled rock, pale barnacle and anemone tips
-		if (bDetailed)
-		{
-			TDModelDetail::AddDetail(Mask * WallVariants + Variant, 0.0f, Parts);
-		}
+		// rounded, smoother shapes plus speckled rock, pale barnacle and anemone tips
+		TDModelDetail::AddDetail(Mask * WallVariants + Variant, 0.0f, Parts);
 		if (bSculpted)
 		{
 			// the rocks melt into one another and into the coral, so the wall reads as one grown reef, not a pile of balls
@@ -771,16 +761,15 @@ void ATDTower::ShowWallMesh()
 {
 	const uint8 Mask = WallLinks;
 	const int32 Variant = WallVariant(Cell);
-	const bool bDetailed = TD::UseDetailedModels();
-	const bool bSculpted = bDetailed && TD::UseSculptedModels();
-	const uint64 Key = WallMeshKey(Mask, Variant, bDetailed, bSculpted);
+	const bool bSculpted = TD::UseSculptedModels();
+	const uint64 Key = WallMeshKey(Mask, Variant, bSculpted);
 	const FTDMergedMesh* Merged = TD::FindMergedMesh(Key);
 	if (!Merged && bSculpted)
 	{
 		// melting the rocks into one reef takes 100-500 ms, far too long for a click: it's sculpted on a worker thread, and the wall
 		// shows its real mesh when that lands
 		TArray<FTDMergedPart> Parts;
-		BuildWallParts(Mask, Variant, bDetailed, bSculpted, Parts);
+		BuildWallParts(Mask, Variant, bSculpted, Parts);
 		TD::RequestMergedMeshAsync(Key, MoveTemp(Parts), [WeakThis = TWeakObjectPtr<ATDTower>(this), Mask]()
 		{
 			ATDTower* Tower = WeakThis.Get();
@@ -792,14 +781,14 @@ void ATDTower::ShowWallMesh()
 		// meanwhile it borrows a finished pattern: its straight links in its own look (the same rocks without the diagonal ridges, always
 		// there once the prewarm is done), then these links in another look, then the straight ones in another
 		const uint8 Straight = Mask & 0x0F;
-		Merged = TD::FindMergedMesh(WallMeshKey(Straight, Variant, bDetailed, bSculpted));
+		Merged = TD::FindMergedMesh(WallMeshKey(Straight, Variant, bSculpted));
 		for (int32 v = 1; v < WallVariants && !Merged; ++v)
 		{
-			Merged = TD::FindMergedMesh(WallMeshKey(Mask, (Variant + v) % WallVariants, bDetailed, bSculpted));
+			Merged = TD::FindMergedMesh(WallMeshKey(Mask, (Variant + v) % WallVariants, bSculpted));
 		}
 		for (int32 v = 1; v < WallVariants && !Merged; ++v)
 		{
-			Merged = TD::FindMergedMesh(WallMeshKey(Straight, (Variant + v) % WallVariants, bDetailed, bSculpted));
+			Merged = TD::FindMergedMesh(WallMeshKey(Straight, (Variant + v) % WallVariants, bSculpted));
 		}
 		if (!Merged && WallParts.Num() > 0)
 		{
@@ -809,14 +798,14 @@ void ATDTower::ShowWallMesh()
 		{
 			// nothing sculpted yet (the prewarm is still running): the unsculpted detailed rocks, which merge in a few milliseconds
 			TArray<FTDMergedPart> Plain;
-			BuildWallParts(Mask, Variant, bDetailed, false, Plain);
-			Merged = &TD::GetMergedMesh(WallMeshKey(Mask, Variant, bDetailed, false), Plain);
+			BuildWallParts(Mask, Variant, false, Plain);
+			Merged = &TD::GetMergedMesh(WallMeshKey(Mask, Variant, false), Plain);
 		}
 	}
 	if (!Merged)
 	{
 		TArray<FTDMergedPart> Parts;
-		BuildWallParts(Mask, Variant, bDetailed, bSculpted, Parts);
+		BuildWallParts(Mask, Variant, bSculpted, Parts);
 		Merged = &TD::GetMergedMesh(Key, Parts);
 	}
 
@@ -838,7 +827,7 @@ void ATDTower::ShowWallMesh()
 void ATDTower::PrewarmBoardMeshes()
 {
 	TD::PrewarmShadowMesh(PlatformMesh());
-	if (!TD::UseDetailedModels() || !TD::UseSculptedModels())
+	if (!TD::UseSculptedModels())
 	{
 		return;
 	}
@@ -846,11 +835,11 @@ void ATDTower::PrewarmBoardMeshes()
 	{
 		for (int32 Variant = 0; Variant < WallVariants; ++Variant)
 		{
-			const uint64 Key = WallMeshKey((uint8)Straight, Variant, true, true);
+			const uint64 Key = WallMeshKey((uint8)Straight, Variant, true);
 			if (!TD::FindMergedMesh(Key))
 			{
 				TArray<FTDMergedPart> Parts;
-				BuildWallParts((uint8)Straight, Variant, true, true, Parts);
+				BuildWallParts((uint8)Straight, Variant, true, Parts);
 				TD::RequestMergedMeshAsync(Key, MoveTemp(Parts));
 			}
 		}
@@ -878,8 +867,6 @@ void ATDTower::UpdateLevelPips()
 		Pip.Size = FVector(9, 9, 9);
 		Pip.Color = FLinearColor(1.0f, 0.8f, 0.25f);
 	}
-	const bool bJewel = TD::UseDetailedModels();
-	if (bJewel)
 	{
 		// each pip a polished gold pearl seated in a dark bezel ringed with tiny beads
 		const int32 Count = Parts.Num();
@@ -907,9 +894,9 @@ void ATDTower::UpdateLevelPips()
 	}
 	for (FTDMergedPart& Part : Parts)
 	{
-		Part.bDetailed = bJewel;
+		Part.bDetailed = true;
 	}
-	const FTDMergedMesh& Merged = bJewel ? TD::GetMergedMesh(TD::MakeMergedKey(DetailedPipsKeyBase + Tiers), Parts) : TD::GetDetailedMergedMesh(PipsKeyBase + Tiers, Parts);
+	const FTDMergedMesh& Merged = TD::GetMergedMesh(TD::MakeMergedKey(DetailedPipsKeyBase + Tiers), Parts);
 	if (LevelPips)
 	{
 		LevelPips->SetStaticMesh(Merged.Mesh);
@@ -1404,8 +1391,6 @@ void ATDTower::UpdateFormBadge()
 	Gem.Location = FVector(-40.0f, 0.0f, PlinthHeight + 8.0f);
 	Gem.Size = FVector(11.0f, 11.0f, 17.0f);
 	Gem.Color = Color;
-	const bool bJewel = TD::UseDetailedModels();
-	if (bJewel)
 	{
 		// the gem cut into facets and held in a gold setting with four prongs; gold studs along the glowing band
 		const FVector GemAt = Gem.Location;
@@ -1448,9 +1433,9 @@ void ATDTower::UpdateFormBadge()
 
 	for (FTDMergedPart& Part : Parts)
 	{
-		Part.bDetailed = bJewel;
+		Part.bDetailed = true;
 	}
-	const FTDMergedMesh& Merged = bJewel ? TD::GetMergedMesh(TD::MakeMergedKey(DetailedFormBadgeKeyBase + Form), Parts) : TD::GetDetailedMergedMesh(FormBadgeKeyBase + Form, Parts);
+	const FTDMergedMesh& Merged = TD::GetMergedMesh(TD::MakeMergedKey(DetailedFormBadgeKeyBase + Form), Parts);
 	if (FormBadge)
 	{
 		FormBadge->SetStaticMesh(Merged.Mesh);
@@ -1515,8 +1500,6 @@ void ATDTower::UpdateMasteryTrim()
 		}
 	}
 
-	const bool bJewel = TD::UseDetailedModels();
-	if (bJewel)
 	{
 		// worked metal: the bands read as metal, and a row of small beads runs round the top of the upper band
 		for (FTDMergedPart& Part : Parts)
@@ -1541,7 +1524,7 @@ void ATDTower::UpdateMasteryTrim()
 			}
 		}
 	}
-	const FTDMergedMesh& Merged = bJewel ? TD::GetDetailedMergedMesh(DetailedMasteryKeyBase + Rank, Parts) : TD::GetDetailedMergedMesh(MasteryKeyBase + Rank, Parts);
+	const FTDMergedMesh& Merged = TD::GetDetailedMergedMesh(DetailedMasteryKeyBase + Rank, Parts);
 	if (MasteryTrim)
 	{
 		MasteryTrim->SetStaticMesh(Merged.Mesh);

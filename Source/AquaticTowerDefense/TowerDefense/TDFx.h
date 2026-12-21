@@ -51,7 +51,7 @@ protected:
 	UPROPERTY()
 	TObjectPtr<UInstancedStaticMeshComponent> Bubbles;
 
-	/** The detailed look (atd.DetailedModels): white glints trailing a ring, sparks flying from a splash */
+	/** White glints trailing a ring, sparks flying from a splash */
 	UPROPERTY()
 	TObjectPtr<UInstancedStaticMeshComponent> Glints;
 

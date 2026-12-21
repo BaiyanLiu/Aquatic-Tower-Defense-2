@@ -126,9 +126,19 @@ void ATDPlayerController::ATDCursor(float FractionX, float FractionY)
 #endif
 }
 
-void ATDPlayerController::ATDSellCard()
+void ATDPlayerController::ATDSellCard(float Delay)
 {
 #if !UE_BUILD_SHIPPING
+	// a delay lets a late ATDShot catch the button inside its short confirm window
+	if (Delay > 0.0f)
+	{
+		FTSTicker::GetCoreTicker().AddTicker(FTickerDelegate::CreateWeakLambda(this, [this](float)
+		{
+			ATDSellCard(0.0f);
+			return false;
+		}), Delay);
+		return;
+	}
 	// with nothing selected, picks the first tower that levels (walls sell at once, without arming the button)
 	if (!SelectedTower.IsValid())
 	{
@@ -470,7 +480,8 @@ void FTDUITest::BuildScript()
 			{
 				if (Boon != (int32)ETDBoon::KrakensPact)
 				{
-					Click(EB::PickBoon, Boon);
+					Click(EB::PickBoon, Boon);	// first click selects
+					Click(EB::PickBoon, Boon);	// second confirms
 					return;
 				}
 			}
@@ -803,7 +814,7 @@ void FTDUITest::BuildScript()
 	});
 	Do(TEXT("click storage item 1"), [Click]() { Click(EB::StorageItem, 0); });
 	Check(TEXT("item picked"), [P]() { return P()->GetWorkbenchIndex() == 0; });
-	Do(TEXT("click Equip"), [Click]() { Click(EB::ItemEquip, 0); });
+	Do(TEXT("equip the picked item"), [P]() { P()->EquipWorkbenchItem(); });
 	Check(TEXT("item equipped from storage"), [G, TowerAt]() { return TowerAt(FIntPoint(11, 4))->GetEquippedCount() == 1 && G()->GetStorage().Num() == 2; });
 	Do(TEXT("click the equipped item"), [Click, TowerAt]()
 	{
@@ -867,7 +878,7 @@ void FTDUITest::BuildScript()
 
 	// ---------------- sell refused with full storage ----------------
 	Do(TEXT("pick an item"), [Click]() { Click(EB::StorageItem, 0); });
-	Do(TEXT("equip it"), [Click]() { Click(EB::ItemEquip, 0); });
+	Do(TEXT("equip it"), [P]() { P()->EquipWorkbenchItem(); });
 	Do(TEXT("fill storage"), [G]() { while (G()->GetStorageFree() > 0) { G()->AddToStorage(G()->CreateItem(ETDRarity::Common)); } });
 	Do(TEXT("click Sell"), [Click]() { Click(EB::Sell, 0); });
 	Check(TEXT("sell refused while storage is full"), [TowerAt]() { return TowerAt(FIntPoint(11, 4)) != nullptr; });
@@ -977,7 +988,8 @@ void FTDUITest::BuildScript()
 		{
 			if (Boon != (int32)ETDBoon::KrakensPact)
 			{
-				Click(EB::PickBoon, Boon);
+				Click(EB::PickBoon, Boon);	// first click selects
+				Click(EB::PickBoon, Boon);	// second confirms
 				return;
 			}
 		}

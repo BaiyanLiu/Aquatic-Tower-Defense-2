@@ -117,21 +117,20 @@ void ATDEnemy::BuildVisuals()
 		const float Diameter = ShadowSize(Type);
 		const float Opacity = IsFlying() ? 0.4f : 0.6f;
 		TArray<FTDMergedPart> Blobs;
-		// the detailed look stacks more, finer discs, so the shadow fades smoothly from a dark core to nothing
-		const bool bSoft = TD::UseDetailedModels();
-		const int32 BlobLayers = bSoft ? 5 : 2;
+		// stacked fine discs, so the shadow fades smoothly from a dark core to nothing
+		constexpr int32 BlobLayers = 5;
 		for (int32 i = 0; i < BlobLayers; ++i)
 		{
 			// a wide faint disc under smaller darker ones reads as a soft edge
-			const float D = bSoft ? Diameter * (1.08f - 0.15f * i) : Diameter * (i == 0 ? 1.0f : 0.7f);
+			const float D = Diameter * (1.08f - 0.15f * i);
 			FTDMergedPart& Blob = Blobs.AddDefaulted_GetRef();
 			Blob.Shape = ETDShape::Cylinder;
 			Blob.Mat = ETDPartMaterial::Glass;
 			Blob.Location = FVector(0, 0, 1.0f + i * 0.3f);
 			Blob.Size = FVector(D, D, 0.4f);
-			Blob.Color = FLinearColor(0.0f, 0.02f, 0.03f, bSoft ? Opacity * (0.18f + 0.04f * i) : Opacity * (i == 0 ? 0.5f : 0.6f));
+			Blob.Color = FLinearColor(0.0f, 0.02f, 0.03f, Opacity * (0.18f + 0.04f * i));
 		}
-		TD::AddMergedMesh(this, Root, TD::GetMergedMesh(TD::MakeMergedKey(ShadowBlobKey + (uint64)Type + (bSoft ? 64ull : 0ull)), Blobs), false);
+		TD::AddMergedMesh(this, Root, TD::GetMergedMesh(TD::MakeMergedKey(ShadowBlobKey + (uint64)Type + 64ull), Blobs), false);
 	}
 
 	ETDModel Model = ETDModel::Crab;

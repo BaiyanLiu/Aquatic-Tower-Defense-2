@@ -70,11 +70,8 @@ ATDFx* ATDFx::SpawnRing(UWorld* World, const FVector& Center, float InRadius, co
 		Fx->Kind = EKind::Ring;
 		Fx->Radius = InRadius;
 		Fx->Drops = Fx->AddDroplets(TD::SharedColorMaterial(Color), RingParts);
-		if (TD::UseDetailedModels())
-		{
-			// a few bright glints riding just inside the wave
-			Fx->Glints = Fx->AddDroplets(TD::SharedFxMaterial(FMath::Lerp(Color, FLinearColor::White, 0.7f), 0.85f), RingGlints);
-		}
+		// a few bright glints riding just inside the wave
+		Fx->Glints = Fx->AddDroplets(TD::SharedFxMaterial(FMath::Lerp(Color, FLinearColor::White, 0.7f), 0.85f), RingGlints);
 		Fx->Tick(0.0f);
 	}
 	return Fx;
@@ -87,26 +84,16 @@ ATDFx* ATDFx::SpawnBurst(UWorld* World, const FVector& Center, float InRadius, c
 	{
 		Fx->Kind = EKind::Burst;
 		Fx->Radius = InRadius;
-		if (TD::UseDetailedModels())
-		{
-			// a see-through shell of churned water round a bright, smaller core
-			UStaticMeshComponent* Shell = TD::AddShape(Fx, Fx->GetRootComponent(), ETDShape::Sphere, FVector::ZeroVector, FVector(10, 10, 10), Color,
-				FRotator::ZeroRotator, TD::SharedFxMaterial(FMath::Lerp(Color, FLinearColor::White, 0.2f), 0.45f));
-			Shell->SetCastShadow(false);
-			Fx->Parts.Add(Shell);
-			Fx->PartWidths.Add(1.0f);
-			UStaticMeshComponent* Core = TD::AddShape(Fx, Fx->GetRootComponent(), ETDShape::Sphere, FVector::ZeroVector, FVector(10, 10, 10), FMath::Lerp(Color, FLinearColor::White, 0.35f));
-			Core->SetCastShadow(false);
-			Fx->Parts.Add(Core);
-			Fx->PartWidths.Add(0.5f);
-		}
-		else
-		{
-			UStaticMeshComponent* Part = TD::AddShape(Fx, Fx->GetRootComponent(), ETDShape::Sphere, FVector::ZeroVector, FVector(10, 10, 10), Color);
-			Part->SetCastShadow(false);
-			Fx->Parts.Add(Part);
-			Fx->PartWidths.Add(1.0f);
-		}
+		// a see-through shell of churned water round a bright, smaller core
+		UStaticMeshComponent* Shell = TD::AddShape(Fx, Fx->GetRootComponent(), ETDShape::Sphere, FVector::ZeroVector, FVector(10, 10, 10), Color,
+			FRotator::ZeroRotator, TD::SharedFxMaterial(FMath::Lerp(Color, FLinearColor::White, 0.2f), 0.45f));
+		Shell->SetCastShadow(false);
+		Fx->Parts.Add(Shell);
+		Fx->PartWidths.Add(1.0f);
+		UStaticMeshComponent* Core = TD::AddShape(Fx, Fx->GetRootComponent(), ETDShape::Sphere, FVector::ZeroVector, FVector(10, 10, 10), FMath::Lerp(Color, FLinearColor::White, 0.35f));
+		Core->SetCastShadow(false);
+		Fx->Parts.Add(Core);
+		Fx->PartWidths.Add(0.5f);
 		Fx->Tick(0.0f);
 	}
 	return Fx;
@@ -126,82 +113,48 @@ ATDFx* ATDFx::SpawnBolt(UWorld* World, const TArray<FVector>& Points, const FLin
 	}
 
 	Fx->Kind = EKind::Bolt;
-	UMaterialInterface* Mat = TD::SharedColorMaterial(Color);
 
-	if (TD::UseDetailedModels())
+	// a white-hot core inside a soft glow, more kinks per jump, and a short fork off some of them
+	UMaterialInterface* CoreMat = TD::SharedColorMaterial(FMath::Lerp(Color, FLinearColor::White, 0.65f));
+	UMaterialInterface* GlowMat = TD::SharedFxMaterial(Color, 0.35f);
+	auto Segment = [Fx, &Points, CoreMat, GlowMat, &Color](const FVector& From, const FVector& To, float Width)
 	{
-		// a white-hot core inside a soft glow, more kinks per jump, and a short fork off some of them
-		UMaterialInterface* CoreMat = TD::SharedColorMaterial(FMath::Lerp(Color, FLinearColor::White, 0.65f));
-		UMaterialInterface* GlowMat = TD::SharedFxMaterial(Color, 0.35f);
-		auto Segment = [Fx, &Points, CoreMat, GlowMat, &Color](const FVector& From, const FVector& To, float Width)
+		const FVector Delta = To - From;
+		const float Length = Delta.Size();
+		if (Length <= 1.0f)
 		{
-			const FVector Delta = To - From;
-			const float Length = Delta.Size();
-			if (Length <= 1.0f)
-			{
-				return;
-			}
-			const FVector Mid = (From + To) * 0.5f - Points[0];
-			const FRotator Rot = FRotationMatrix::MakeFromZ(Delta / Length).Rotator();
-			UStaticMeshComponent* Glow = TD::AddShape(Fx, Fx->GetRootComponent(), ETDShape::Cylinder, Mid, FVector(5, 5, Length), Color, Rot, GlowMat);
-			Glow->SetCastShadow(false);
-			Fx->Parts.Add(Glow);
-			Fx->PartWidths.Add(0.16f * Width);
-			UStaticMeshComponent* Core = TD::AddShape(Fx, Fx->GetRootComponent(), ETDShape::Cylinder, Mid, FVector(5, 5, Length), Color, Rot, CoreMat);
-			Core->SetCastShadow(false);
-			Fx->Parts.Add(Core);
-			Fx->PartWidths.Add(0.035f * Width);
-		};
-		for (int32 i = 0; i + 1 < Points.Num(); ++i)
-		{
-			const FVector A = Points[i];
-			const FVector B = Points[i + 1];
-			FVector Prev = A;
-			const int32 Pieces = 5;
-			for (int32 p = 1; p <= Pieces; ++p)
-			{
-				FVector Next = FMath::Lerp(A, B, (float)p / Pieces);
-				if (p < Pieces)
-				{
-					Next += FMath::VRand() * 10.0f;
-				}
-				Segment(Prev, Next, 1.0f);
-				if (p < Pieces && FMath::FRand() < 0.5f)
-				{
-					// a short fork jumping off the kink and fading out
-					const FVector Fork = Next + ((B - A).GetSafeNormal() * 0.5f + FMath::VRand()).GetSafeNormal() * FMath::FRandRange(14.0f, 26.0f);
-					Segment(Next, Fork, 0.55f);
-				}
-				Prev = Next;
-			}
+			return;
 		}
-		return Fx;
-	}
-
-	// each jump becomes a few jagged cylinder segments
+		const FVector Mid = (From + To) * 0.5f - Points[0];
+		const FRotator Rot = FRotationMatrix::MakeFromZ(Delta / Length).Rotator();
+		UStaticMeshComponent* Glow = TD::AddShape(Fx, Fx->GetRootComponent(), ETDShape::Cylinder, Mid, FVector(5, 5, Length), Color, Rot, GlowMat);
+		Glow->SetCastShadow(false);
+		Fx->Parts.Add(Glow);
+		Fx->PartWidths.Add(0.16f * Width);
+		UStaticMeshComponent* Core = TD::AddShape(Fx, Fx->GetRootComponent(), ETDShape::Cylinder, Mid, FVector(5, 5, Length), Color, Rot, CoreMat);
+		Core->SetCastShadow(false);
+		Fx->Parts.Add(Core);
+		Fx->PartWidths.Add(0.035f * Width);
+	};
 	for (int32 i = 0; i + 1 < Points.Num(); ++i)
 	{
 		const FVector A = Points[i];
 		const FVector B = Points[i + 1];
 		FVector Prev = A;
-		const int32 Pieces = 3;
+		const int32 Pieces = 5;
 		for (int32 p = 1; p <= Pieces; ++p)
 		{
 			FVector Next = FMath::Lerp(A, B, (float)p / Pieces);
 			if (p < Pieces)
 			{
-				Next += FMath::VRand() * 12.0f;
+				Next += FMath::VRand() * 10.0f;
 			}
-			const FVector Delta = Next - Prev;
-			const float Length = Delta.Size();
-			if (Length > 1.0f)
+			Segment(Prev, Next, 1.0f);
+			if (p < Pieces && FMath::FRand() < 0.5f)
 			{
-				const FVector Mid = (Prev + Next) * 0.5f - Points[0];
-				UStaticMeshComponent* Part = TD::AddShape(Fx, Fx->GetRootComponent(), ETDShape::Cylinder, Mid, FVector(5, 5, Length), Color,
-					FRotationMatrix::MakeFromZ(Delta / Length).Rotator(), Mat);
-				Part->SetCastShadow(false);
-				Fx->Parts.Add(Part);
-				Fx->PartWidths.Add(0.05f);
+				// a short fork jumping off the kink and fading out
+				const FVector Fork = Next + ((B - A).GetSafeNormal() * 0.5f + FMath::VRand()).GetSafeNormal() * FMath::FRandRange(14.0f, 26.0f);
+				Segment(Next, Fork, 0.55f);
 			}
 			Prev = Next;
 		}
@@ -219,15 +172,11 @@ ATDFx* ATDFx::SpawnSplash(UWorld* World, const FVector& Center, const FLinearCol
 	Fx->Kind = EKind::Splash;
 	const int32 Drops = 9;
 	const int32 Bubbles = 4;
-	const bool bDetailed = TD::UseDetailedModels();
-	const int32 Sparks = bDetailed ? SplashGlints : 0;
+	const int32 Sparks = SplashGlints;
 	Fx->Drops = Fx->AddDroplets(TD::SharedColorMaterial(Color), Drops);
-	// the detailed look: clear, glassy bubbles and a few bright sparks thrown out fastest
-	Fx->Bubbles = Fx->AddDroplets(bDetailed ? TD::SharedFxMaterial(FLinearColor(0.8f, 0.97f, 1.0f), 0.5f) : TD::SharedColorMaterial(FLinearColor(0.75f, 0.95f, 1.0f)), Bubbles);
-	if (bDetailed)
-	{
-		Fx->Glints = Fx->AddDroplets(TD::SharedColorMaterial(FMath::Lerp(Color, FLinearColor::White, 0.75f)), Sparks);
-	}
+	// clear, glassy bubbles and a few bright sparks thrown out fastest
+	Fx->Bubbles = Fx->AddDroplets(TD::SharedFxMaterial(FLinearColor(0.8f, 0.97f, 1.0f), 0.5f), Bubbles);
+	Fx->Glints = Fx->AddDroplets(TD::SharedColorMaterial(FMath::Lerp(Color, FLinearColor::White, 0.75f)), Sparks);
 	for (int32 i = 0; i < Drops + Bubbles + Sparks; ++i)
 	{
 		if (i >= Drops + Bubbles)

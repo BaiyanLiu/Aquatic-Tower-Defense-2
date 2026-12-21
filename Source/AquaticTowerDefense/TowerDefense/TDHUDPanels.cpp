@@ -46,52 +46,146 @@ void ATDHUD::DrawInfoPanel(ATDGameMode* GameMode, ATDPlayerController* PC)
 		return;
 	}
 
-	// info about the tower type about to be built
+	// info about the tower type about to be built, laid out like the panel of a placed tower
 	const float S = UIScale;
-	const float PanelW = 420.0f * S;
+	const float PanelW = 350.0f * S;
 	const float X = Canvas->ClipX - PanelW - 14.0f * S;
 	const float Y = SideTop * S;
 	const float Pad = 16.0f * S;
-	const float Line = 27.0f * S;
 	const float InnerW = PanelW - Pad * 2.0f;
 
 	const ETDTowerType Type = PC->GetSelectedType();
 	const FTDTowerDef& Def = TD::Tower(Type);
-	const int32 Lines = (Def.bAttacks || Def.bSupport) ? 5 : 2;
-	const float IconSize = HeaderIcon * S;
-	// the description wraps (effect words in their stat colors), and the panel grows by any extra lines
+	const bool bStats = Def.bAttacks || Def.bSupport;
+	const float TitleH = HeaderIcon * S + 6.0f * S;
+	const float CardH = 66.0f * S;
+	const float ChipH = 24.0f * S;
+	// the description wraps (effect words in their stat colors)
 	const TArray<TPair<FString, FLinearColor>> DescParts = ColorizeEffects(Def.Description, DimText);
 	const float DescLineH = 21.0f * S;
-	const float DescH = FMath::Max(Line, WrappedColoredText(DescParts, 0, 0, InnerW, SizeField, DescLineH, false) + 6.0f * S);
-	const FBox2D Rect(FVector2D(X, Y), FVector2D(X + PanelW, Y + Pad * 2.0f + IconSize + 6.0f * S + (Lines - 1) * Line + DescH - 6.0f * S));
+	const float DescH = WrappedColoredText(DescParts, 0, 0, InnerW, SizeField, DescLineH, false) + 8.0f * S;
+	const float MetaH = 24.0f * S;
+	const float ContentH = (bStats ? CardH + 10.0f * S : 0.0f) + DescH + (Def.bAttacks ? ChipH + 10.0f * S : 0.0f) + (bStats ? MetaH : 0.0f) + MetaH;
+	const FBox2D Rect(FVector2D(X, Y), FVector2D(X + PanelW, Y + Pad * 2.0f + TitleH + ContentH));
 
 	FramedPanel(Rect, PanelEdge);
 
 	float CY = Y + Pad;
 	PanelHeader(TDIcons::Tower(Type), X + Pad, CY, InnerW, Def.Name, AccentColor, FString::Printf(TEXT("%d pearls"), TD::TowerCost(Type)), PearlColor);
-	CY += IconSize + 6.0f * S;
+	CY += TitleH;
+
+	// headline cards, as on a placed tower: damage, speed and range for attackers, aura range and XP for support towers
+	if (bStats)
+	{
+		const float CardGap = 6.0f * S;
+		const int32 Count = Def.bAttacks ? 3 : 2;
+		const float CardW = (InnerW - (Count - 1) * CardGap) / Count;
+		TArray<FString> Values;
+		TArray<FString> Captions;
+		TArray<FLinearColor> Colors;
+		if (Def.bAttacks)
+		{
+			Values = { DamageRangeText(TD::TowerDamage(Type, 1), TD::TowerDamageSpread(Type)), FString::Printf(TEXT("%.2f/s"), TD::TowerRate(Type, 1)), FString::Printf(TEXT("%.2f"), TD::TowerRange(Type, 1)) };
+			Captions = { TEXT("DAMAGE"), TEXT("SPEED"), TEXT("RANGE") };
+			Colors = { StatDamage, StatRate, StatRange };
+		}
+		else
+		{
+			Values = { FString::Printf(TEXT("%.1f"), TD::TowerRange(Type, 1)), FString::Printf(TEXT("%.1f/s"), TD::SupportXpRate(Type)) };
+			Captions = { TEXT("AURA RANGE"), TEXT("XP IN WAVES") };
+			Colors = { StatRange, StatXp };
+		}
+		for (int32 i = 0; i < Count; ++i)
+		{
+			const float CardX = X + Pad + i * (CardW + CardGap);
+			const FBox2D Card(FVector2D(CardX, CY), FVector2D(CardX + CardW, CY + CardH));
+			StatCard(Card, Values[i], Captions[i], Colors[i], (Def.bAttacks && i == 0) ? FString(TD::DamageTypeName(Def.DamageType)) : FString());
+			if (Card.IsInside(MousePos))
+			{
+				if (!Def.bAttacks)
+				{
+					SetTip({ { i == 0 ? FString(TEXT("Aura range")) : FString(TEXT("XP during waves")), Colors[i] },
+						{ i == 0 ? FString::Printf(TEXT("%.1f tiles"), TD::TowerRange(Type, 1)) : FString::Printf(TEXT("%.1f XP per second"), TD::SupportXpRate(Type)), FLinearColor::White } });
+				}
+				else if (i == 0)
+				{
+					SetTip({ { FString::Printf(TEXT("Damage per hit (%s)"), TD::DamageTypeName(Def.DamageType)), StatDamage },
+						{ TEXT("At level 1; each hit rolls within this range"), FLinearColor::White } });
+				}
+				else if (i == 1)
+				{
+					SetTip({ { TEXT("Attack speed"), StatRate }, { FString::Printf(TEXT("%.2f attacks per second at level 1"), TD::TowerRate(Type, 1)), FLinearColor::White } });
+				}
+				else
+				{
+					SetTip({ { TEXT("Range"), StatRange }, { FString::Printf(TEXT("%.2f tiles at level 1"), TD::TowerRange(Type, 1)), FLinearColor::White } });
+				}
+			}
+		}
+		CY += CardH + 10.0f * S;
+	}
+
 	WrappedColoredText(DescParts, X + Pad, CY, InnerW, SizeField, DescLineH);
 	CY += DescH;
+
+	// what it can hit, as a chip like the effect chips on a placed tower
 	if (Def.bAttacks)
 	{
-		FieldRow(X + Pad, CY, InnerW, Line, TEXT("Damage"), FString::Printf(TEXT("%s (%s)"), *DamageRangeText(TD::TowerDamage(Type, 1), TD::TowerDamageSpread(Type)), TD::DamageTypeName(Def.DamageType)),
-			TEXT("Range"), FString::Printf(TEXT("%.2f tiles"), TD::TowerRange(Type, 1)), StatDamage, StatRange);
-		FieldRow(X + Pad, CY, InnerW, Line, TEXT("Attack speed"), FString::Printf(TEXT("%.2f/s"), TD::TowerRate(Type, 1)),
-			TEXT("Targets"), Def.bHitsFlying ? TEXT("All creatures") : TEXT("Crawling only"), StatRate);
+		StatChip(X + Pad, CY, Def.bHitsFlying ? TEXT("Hits all creatures") : TEXT("Crawling creatures only"), Def.bHitsFlying ? StatRange : StatLoss, InnerW);
+		CY += ChipH + 10.0f * S;
 	}
-	else if (Def.bSupport)
+
+	if (bStats)
 	{
-		Field(X + Pad, CY, InnerW, TEXT("Aura range"), FString::Printf(TEXT("%.1f tiles"), TD::TowerRange(Type, 1)), StatRange);
-		CY += Line;
-		Field(X + Pad, CY, InnerW, TEXT("XP during waves"), FString::Printf(TEXT("%.1f per second"), TD::SupportXpRate(Type)), StatXp);
-		CY += Line;
+		Text(FString::Printf(TEXT("Levels up to %d, holds items, learns skills"), TD::MaxTowerLevel), X + Pad, CY + MetaH * 0.5f, DimText, SizeSmall, false, true);
+		CY += MetaH;
 	}
-	if (Def.bAttacks || Def.bSupport)
+	Text(TEXT("Click to place"), X + Pad, CY + MetaH * 0.5f, InfoText, SizeSmall, false, true);
+}
+
+// a headline stat card: value on top in its stat colour, caption under it, an accent bar on the left, and an optional small tag
+void ATDHUD::StatCard(const FBox2D& Card, const FString& Value, const FString& Caption, const FLinearColor& StatColor, const FString& Tag)
+{
+	const float S = UIScale;
+	const float CardX = Card.Min.X;
+	const float CY = Card.Min.Y;
+	const float CardW = Card.GetSize().X;
+	const float CardH = Card.GetSize().Y;
+	RoundFill(Card, InsetColor, RadiusButton * S);
+	RoundFill(Card, WithAlpha(StatColor, 0.05f), RadiusButton * S);
+	RoundFrame(Card, WithAlpha(StatColor, 0.16f), RadiusButton * S, 1.0f);
+	RoundFill(Snap(FBox2D(FVector2D(CardX + 4.0f * S, CY + 10.0f * S), FVector2D(CardX + 7.0f * S, CY + CardH - 10.0f * S))), WithAlpha(StatColor, 0.85f), 1.5f * S);
+	const float TX = CardX + 14.0f * S;
+	const float TextW = CardW - 20.0f * S;
 	{
-		Text(FString::Printf(TEXT("Levels up to %d, holds items, learns skills"), TD::MaxTowerLevel), X + Pad, CY, DimText, SizeSmall);
-		CY += Line;
+		TGuardValue<bool> Bold(bBoldText, true);
+		Text(Value, TX, CY + 20.0f * S, StatColor, FitSize(Value, 19.0f, TextW), false, true);
 	}
-	Text(TEXT("Click to place"), X + Pad, CY, InfoText, SizeField);
+	Text(Caption, TX, CY + 39.0f * S, FMath::Lerp(DimText, StatColor, 0.55f), SizeCaption, false, true);
+	if (!Tag.IsEmpty())
+	{
+		const float TagSize = FitSize(Tag, SizeCaption, TextW - 10.0f * S);
+		const float TagH = 16.0f * S;
+		const FBox2D TagBox(FVector2D(TX, CY + 54.0f * S - TagH * 0.5f), FVector2D(TX + MeasureText(Tag, TagSize).X + 10.0f * S, CY + 54.0f * S + TagH * 0.5f));
+		RoundFill(TagBox, WithAlpha(StatColor * 0.35f, 0.9f), 4.0f * S);
+		TGuardValue<bool> Plain(bPlainText, true);
+		Text(Tag, TagBox.GetCenter().X, TagBox.GetCenter().Y, FLinearColor::White, TagSize, true, true);
+	}
+}
+
+// a rounded chip with its text in a lighter shade of its colour, no shadow; returns its width
+float ATDHUD::StatChip(float X, float Y, const FString& Label, const FLinearColor& Color, float MaxW)
+{
+	const float S = UIScale;
+	const float ChipH = 24.0f * S;
+	const float TextSize = FitSize(Label, SizeSmall, MaxW - 16.0f * S);
+	const float CW = MeasureText(Label, TextSize).X + 16.0f * S;
+	const FBox2D Box(FVector2D(X, Y), FVector2D(X + CW, Y + ChipH));
+	RoundFill(Box, WithAlpha(Color * 0.22f, 0.85f), ChipH * 0.5f);
+	RoundFrame(Box, WithAlpha(Color, 0.45f), ChipH * 0.5f, 1.0f * S);
+	TGuardValue<bool> Plain(bPlainText, true);
+	Text(Label, Box.GetCenter().X, Box.GetCenter().Y, Lighten(Color, 0.15f), TextSize, true, true);
+	return CW;
 }
 
 void ATDHUD::DrawEnemyPanel(ATDGameMode* GameMode, ATDEnemy* Enemy)
@@ -186,38 +280,29 @@ void ATDHUD::DrawWavePreview(ATDGameMode* GameMode)
 {
 	const float S = UIScale;
 	const int32 Next = GameMode->GetWave() + 1;
-	if (!GameMode->GetRunRules().ShowsWavePreview())
+	const bool bShowPreview = GameMode->GetRunRules().ShowsWavePreview();
+	if (bShowPreview)
 	{
-		// Eclipse (cursed boon): only a dark card in the preview's place
-		const FString Hidden = GameMode->GetRunRules().Has(ETDMutator::MurkyWater) ? FString::Printf(TEXT("Wave %d: hidden in murky water"), Next)
-			: FString::Printf(TEXT("Wave %d: hidden by the Eclipse"), Next);
-		const float HW = MeasureText(Hidden, SizeField).X + 32.0f * S;
-		const float HH = 40.0f * S;
-		const float HX = Canvas->ClipX * 0.5f - HW * 0.5f;
-		const float HY = 12.0f * S + (TopClusterH * S - HH) * 0.5f;
-		if (!TopLeftRect.bIsValid || HX > TopLeftRect.Max.X)
+		const int32 RulesKey = (int32)GameMode->GetRunRules().Mutators | (GameMode->GetRunRules().Tier << 16);
+		if (PreviewWave != Next || PreviewRulesKey != RulesKey)
 		{
-			const FBox2D Card(FVector2D(HX, HY), FVector2D(HX + HW, HY + HH));
-			FramedPanel(Card, WithAlpha(VioletColor, 0.5f));
-			Text(Hidden, Card.GetCenter().X, Card.GetCenter().Y, VioletColor, SizeField, true, true);
+			PreviewWave = Next;
+			PreviewRulesKey = RulesKey;
+			ATDGameMode::GetWaveComposition(Next, PreviewGroups);
 		}
-		return;
 	}
-	const int32 RulesKey = (int32)GameMode->GetRunRules().Mutators | (GameMode->GetRunRules().Tier << 16);
-	if (PreviewWave != Next || PreviewRulesKey != RulesKey)
-	{
-		PreviewWave = Next;
-		PreviewRulesKey = RulesKey;
-		ATDGameMode::GetWaveComposition(Next, PreviewGroups);
-	}
-	const TArray<TPair<ETDEnemyType, int32>>& Groups = PreviewGroups;
+	// Eclipse (cursed boon) and Murky Water (mutator) hide what's coming
+	static const TArray<TPair<ETDEnemyType, int32>> NoGroups;
+	const TArray<TPair<ETDEnemyType, int32>>& Groups = bShowPreview ? PreviewGroups : NoGroups;
+	const FString HiddenText = bShowPreview ? FString()
+		: (GameMode->GetRunRules().Has(ETDMutator::MurkyWater) ? FString(TEXT("Hidden in murky water")) : FString(TEXT("Hidden by the Eclipse")));
 	const float HealthMul = TD::WaveHealthMultiplier(Next) * GameMode->GetEnemyHealthPercent() / 100.0f;
-	const TCHAR* Tag = Next % 10 == 0 ? TEXT("BOSS") : (ATDGameMode::IsMiniBossWave(Next) ? TEXT("MINI-BOSS") : (ATDGameMode::IsMixedWave(Next) ? TEXT("MIXED") : TEXT("")));
+	const TCHAR* Tag = !bShowPreview ? TEXT("") : (Next % 10 == 0 ? TEXT("BOSS") : (ATDGameMode::IsMiniBossWave(Next) ? TEXT("MINI-BOSS") : (ATDGameMode::IsMixedWave(Next) ? TEXT("MIXED") : TEXT(""))));
 	const FString TagText = Tag;
 
 	// fast / shielded odds for each regular creature of the wave (bosses and the elite never roll them)
 	const float ModChance = TD::ModifierChance(Next);
-	const FString ModText = ModChance > 0.0f ? FString::Printf(TEXT("FAST / SHIELD %d%%"), FMath::RoundToInt(ModChance * 100.0f)) : FString();
+	const FString ModText = bShowPreview && ModChance > 0.0f ? FString::Printf(TEXT("FAST / SHIELD %d%%"), FMath::RoundToInt(ModChance * 100.0f)) : FString();
 
 	// one creature group: tinted icon well and count, with details on hover
 	auto Entry = [this, &Groups, Next, HealthMul, S](int32 i, const FBox2D& Rect, float IconW)
@@ -230,7 +315,10 @@ void ATDHUD::DrawWavePreview(ATDGameMode* GameMode)
 		const float IY = Rect.GetCenter().Y - IconW * 0.5f;
 		const FBox2D IconRect(FVector2D(Rect.Min.X + 6.0f * S, IY), FVector2D(Rect.Min.X + 6.0f * S + IconW, IY + IconW));
 		Icon(TDIcons::Enemy(Type), IconRect);
-		Text(FString::Printf(TEXT("x%d"), Groups[i].Value), IconRect.Max.X + 4.0f * S, Rect.GetCenter().Y, FLinearColor::White, SizeField, false, true);
+		{
+			TGuardValue<bool> Plain(bPlainText, true);
+			Text(FString::Printf(TEXT("%d"), Groups[i].Value), IconRect.Max.X + 4.0f * S, Rect.GetCenter().Y, FLinearColor::White, SizeField, false, true);
+		}
 
 		Buttons.Add({ Rect, EButton::PreviewEntry, i, false });
 		if (Rect.IsInside(MousePos))
@@ -255,7 +343,7 @@ void ATDHUD::DrawWavePreview(ATDGameMode* GameMode)
 	auto EntryWidth = [this, &Groups, S](int32 i, float IconW)
 	{
 		// icon 6 in from the left edge, count 8 in from the right
-		return 6.0f * S + IconW + 4.0f * S + MeasureText(FString::Printf(TEXT("x%d"), Groups[i].Value), SizeField).X + 8.0f * S;
+		return 6.0f * S + IconW + 4.0f * S + MeasureText(FString::Printf(TEXT("%d"), Groups[i].Value), SizeField).X + 8.0f * S;
 	};
 	auto Pill = [this, S](const FString& PillText, const FLinearColor& Color, float X, float CY)
 	{
@@ -263,6 +351,7 @@ void ATDHUD::DrawWavePreview(ATDGameMode* GameMode)
 		const FBox2D Box(FVector2D(X, CY - Extent.Y * 0.5f - 3.0f * S), FVector2D(X + Extent.X + 14.0f * S, CY + Extent.Y * 0.5f + 3.0f * S));
 		RoundFill(Box, WithAlpha(Color * 0.25f, 0.9f), 6.0f * S);
 		RoundFrame(Box, WithAlpha(Color, 0.6f), 6.0f * S, 1.0f * S);
+		TGuardValue<bool> Plain(bPlainText, true);
 		Text(PillText, Box.GetCenter().X, Box.GetCenter().Y, Color, SizeCaption, true, true);
 		return Box;
 	};
@@ -281,35 +370,90 @@ void ATDHUD::DrawWavePreview(ATDGameMode* GameMode)
 	};
 	auto PillWidth = [this, S](const FString& PillText) { return PillText.IsEmpty() ? 0.0f : 10.0f * S + MeasureText(PillText, SizeCaption).X + 14.0f * S; };
 
-	// ---- preferred: a slim card in the top row, between the two top clusters ----
+	// ---- the wave pill, centred in the top row: wave and goal, the next wave's creatures and tags, then the call button ----
 	{
 		const float Top = 12.0f * S;
 		const float H = TopClusterH * S;
-		const float MidY = Top + H * 0.5f;
-		const float Inner = 14.0f * S;
-		const float IconW = 32.0f * S;
+		// the content sits a little above centre so it clears the progress line along the bottom
+		const float MidY = Top + H * 0.5f - 2.0f * S;
+		const float Inner = 16.0f * S;
+		const float SectionGap = 14.0f * S;
+		const float IconW = 28.0f * S;
 		const float EntryGap = 6.0f * S;
-		const FString Caption = TEXT("INCOMING");
-		const FString WaveLabel = FString::Printf(TEXT("Wave %d"), Next);
-		const float TitleW = FMath::Max(MeasureText(Caption, SizeCaption).X, MeasureText(WaveLabel, SizeBody).X);
-		float RowW = Inner * 2.0f + TitleW;
-		for (int32 i = 0; i < Groups.Num(); ++i)
+
+		const bool bWaveActive = GameMode->IsWaveActive();
+		const int32 WaveNumber = bWaveActive ? GameMode->GetCurrentWaveNumber() : GameMode->GetWave();
+		const FString WaveText = FString::Printf(TEXT("Wave %d"), WaveNumber);
+		// "/ 100" until the final wave is beaten, then "endless"
+		const FString WaveGoal = GameMode->IsEndless() ? FString(TEXT(" endless")) : FString::Printf(TEXT(" / %d"), TD::FinalWave);
+		float WaveTextW = 0.0f;
 		{
-			RowW += EntryGap + EntryWidth(i, IconW);
+			TGuardValue<bool> Bold(bBoldText, true);
+			WaveTextW = MeasureText(WaveText, SizeHeading).X;
 		}
-		RowW += PillWidth(TagText);
+		const float WaveW = WaveTextW + MeasureText(WaveGoal, SizeSmall).X;
+
+		// the call button: release the next wave, or send it early for a bonus
+		const bool bFinalWaveOut = !GameMode->IsEndless() && GameMode->GetWave() >= TD::FinalWave;
+		const FString CallLabel = bFinalWaveOut ? FString(TEXT("Final wave"))
+			: bWaveActive ? FString::Printf(TEXT("Send early  +%d"), GameMode->GetEarlyBonus())
+			: FString::Printf(TEXT("Release wave %d"), Next);
+		const float CallW = MeasureText(CallLabel, SizeBody).X + 32.0f * S;
+		const float CallH = H - 20.0f * S;
+
+		const FString NextCaption = TEXT("NEXT");
+		float NextW = 0.0f;
+		if (Groups.Num() > 0)
+		{
+			NextW = MeasureText(NextCaption, SizeCaption).X;
+			for (int32 i = 0; i < Groups.Num(); ++i)
+			{
+				NextW += EntryGap + EntryWidth(i, IconW);
+			}
+			NextW += PillWidth(TagText) + PillWidth(ModText);
+		}
+		else if (!HiddenText.IsEmpty())
+		{
+			NextW = MeasureText(HiddenText, SizeSmall).X;
+		}
+		const float CompactW = Inner + WaveW + SectionGap + CallW + 7.0f * S;
+		const float FullW = CompactW + (NextW > 0.0f ? NextW + SectionGap : 0.0f);
 
 		const float Left = TopLeftRect.bIsValid ? TopLeftRect.Max.X + 12.0f * S : 14.0f * S;
 		const float Right = TopRightRect.bIsValid ? TopRightRect.Min.X - 12.0f * S : Canvas->ClipX - 14.0f * S;
-		if (Right - Left >= RowW)
+		const bool bFull = Right - Left >= FullW;
+		const float RowW = bFull ? FullW : CompactW;
+		// centred on the screen, moved aside only if the side clusters are in the way
+		const float X = FMath::RoundToFloat(FMath::Clamp((Canvas->ClipX - RowW) * 0.5f, Left, FMath::Max(Left, Right - RowW)));
+		const FBox2D Rect(FVector2D(X, Top), FVector2D(X + RowW, Top + H));
+		FramedPanel(Rect, PanelEdge);
+		PreviewPillBottom = Rect.Max.Y;
+
+		// wave number in bold with the goal after it, centred on the NEXT caption's line
+		float EX = X + Inner;
 		{
-			const float X = FMath::Clamp((Canvas->ClipX - RowW) * 0.5f, Left, Right - RowW);
-			const FBox2D Rect(FVector2D(X, Top), FVector2D(X + RowW, Top + H));
-			FramedPanel(Rect, PanelEdge);
-			Text(Caption, X + Inner, MidY - 10.0f * S, DimText, SizeCaption, false, true);
-			Text(WaveLabel, X + Inner, MidY + 9.0f * S, FLinearColor::White, SizeBody, false, true);
-			float EX = X + Inner + TitleW;
-			const float EntryH = IconW + 10.0f * S;
+			// the bold heading's glyphs sit about a pixel low of the smaller texts' centre, so lift it onto their line
+			TGuardValue<bool> Bold(bBoldText, true);
+			Text(WaveText, EX, MidY - 1.0f * S, FLinearColor::White, SizeHeading, false, true);
+		}
+		Text(WaveGoal, EX + WaveTextW, MidY, DimText, SizeSmall, false, true);
+		if (FBox2D(FVector2D(EX, Top), FVector2D(EX + WaveW, Top + H)).IsInside(MousePos))
+		{
+			TArray<TPair<FString, FLinearColor>> Tip = { { TEXT("Wave"), FLinearColor::White },
+				{ TEXT("Waves released so far, with progress through the latest one along the bottom. Every 10th wave brings a boss, and beating wave 100 wins the game. Endless mode follows, where creatures grow much stronger every wave."), FLinearColor::White } };
+			if (bWaveActive)
+			{
+				Tip.Add({ FString::Printf(TEXT("Wave %d is %d%% through"), WaveNumber, FMath::RoundToInt(FMath::Clamp(GameMode->GetCurrentWaveProgress(), 0.0f, 1.0f) * 100)), AccentColor });
+			}
+			SetTip(Tip);
+		}
+		EX += WaveW + SectionGap;
+
+		if (bFull && Groups.Num() > 0)
+		{
+			Text(NextCaption, EX, MidY, DimText, SizeCaption, false, true);
+			EX += MeasureText(NextCaption, SizeCaption).X;
+			const float EntryH = IconW + 4.0f * S;
 			for (int32 i = 0; i < Groups.Num(); ++i)
 			{
 				EX += EntryGap;
@@ -321,13 +465,43 @@ void ATDHUD::DrawWavePreview(ATDGameMode* GameMode)
 			{
 				EX += 10.0f * S + TagPill(EX + 10.0f * S, MidY);
 			}
-			// the odds hang just under the card, where they never crowd the top row
 			if (!ModText.IsEmpty())
 			{
-				const float PillH = MeasureText(ModText, SizeCaption).Y + 6.0f * S;
-				ModPill(X + Inner, Rect.Max.Y + 4.0f * S + PillH * 0.5f);
-				PreviewPillBottom = Rect.Max.Y + 4.0f * S + PillH;
+				EX += 10.0f * S + ModPill(EX + 10.0f * S, MidY);
 			}
+			EX += SectionGap;
+		}
+		else if (bFull && !HiddenText.IsEmpty())
+		{
+			Text(HiddenText, EX, MidY, VioletColor, SizeSmall, false, true);
+			EX += NextW + SectionGap;
+		}
+
+		const FBox2D CallRect(FVector2D(Rect.Max.X - 7.0f * S - CallW, MidY - CallH * 0.5f), FVector2D(Rect.Max.X - 7.0f * S, MidY + CallH * 0.5f));
+		Button(CallRect, CallLabel, EButton::Wave, 0, bFinalWaveOut ? ButtonColor : AmberButton, true, false, SizeBody);
+		if (CallRect.IsInside(MousePos))
+		{
+			const FString Key = GameMode->GetKeyName(ETDBind::Wave);
+			SetTip(bWaveActive && !bFinalWaveOut
+				? TArray<TPair<FString, FLinearColor>>{ { FString::Printf(TEXT("Send wave %d early"), Next), PearlColor }, { FString::Printf(TEXT("Early bonus: +%d pearls  [%s]"), GameMode->GetEarlyBonus(), *Key), FLinearColor::White } }
+				: TArray<TPair<FString, FLinearColor>>{ { bFinalWaveOut ? FString(TEXT("Final wave")) : FString::Printf(TEXT("Release wave %d"), Next), PearlColor }, { FString::Printf(TEXT("Press %s"), *Key), FLinearColor::White } });
+		}
+
+		// progress through the current wave: a thin line along the pill's bottom
+		if (bWaveActive)
+		{
+			const float Progress = FMath::Clamp(GameMode->GetCurrentWaveProgress(), 0.0f, 1.0f);
+			const float R = RadiusPanel * S;
+			const FBox2D Track(FVector2D(Rect.Min.X + R, Rect.Max.Y - 7.0f * S), FVector2D(Rect.Max.X - R, Rect.Max.Y - 4.0f * S));
+			RoundFill(Track, TrackColor, 1.5f * S);
+			if (Progress > 0.0f)
+			{
+				RoundFill(FBox2D(Track.Min, FVector2D(Track.Min.X + FMath::Max(3.0f * S, Track.GetSize().X * Progress), Track.Max.Y)), AccentColor, 1.5f * S);
+			}
+		}
+
+		if (bFull || !bShowPreview)
+		{
 			return;
 		}
 	}
@@ -378,14 +552,12 @@ void ATDHUD::DrawWavePreview(ATDGameMode* GameMode)
 void ATDHUD::DrawTowerPanel(ATDGameMode* GameMode, ATDPlayerController* PC, ATDTower* Tower)
 {
 	const float S = UIScale;
-	const float PanelW = 420.0f * S;
+	const float PanelW = 350.0f * S;
 	const float X = Canvas->ClipX - PanelW - 14.0f * S;
 	const float Y = bFittingPanel ? FittedPanelTop : SideTop * S;
 	const float Pad = 16.0f * S;
 	const float Line = 27.0f * S;
 	const float InnerW = PanelW - Pad * 2.0f;
-	const float StatCardH = 50.0f * S;
-	const float StatCardGap = 6.0f * S;
 
 	const ETDTowerType Type = Tower->GetTowerType();
 	const FTDTowerDef& Def = TD::Tower(Type);
@@ -412,7 +584,8 @@ void ATDHUD::DrawTowerPanel(ATDGameMode* GameMode, ATDPlayerController* PC, ATDT
 
 	// form section: heading, then one wide card (chosen) or two side by side, each sized to its wrapped text
 	const FTDFormDef* ChosenForm = Tower->CanSpecialise() ? TD::Form(Type, Tower->GetForm()) : nullptr;
-	const FString FormHeading = ChosenForm ? FString(TEXT("Form")) : FString::Printf(TEXT("Form (pick one at level %d, it's permanent)"), TD::FormLevel);
+	// the level needed shows on the buttons and "permanent" in the cards' tooltips
+	const FString FormHeading = TEXT("Form");
 	const float FormHeadingLineH = 22.0f * S;
 	const float FormCardGap = 8.0f * S;
 	const float FormCardW = ChosenForm ? InnerW : (InnerW - FormCardGap) * 0.5f;
@@ -473,6 +646,7 @@ void ATDHUD::DrawTowerPanel(ATDGameMode* GameMode, ATDPlayerController* PC, ATDT
 		return FMath::Max(Line, WrappedColoredText(Parts, 0, 0, InfoW, SizeField, StatLineH, false) + 6.0f * S);
 	};
 	TArray<TArray<TPair<FString, FLinearColor>>> StatRows;
+	TArray<TPair<FString, FLinearColor>> Chips;
 	if (bAttack && Tab == 0)
 	{
 		if (Tower->IsSupportTower())
@@ -484,35 +658,29 @@ void ATDHUD::DrawTowerPanel(ATDGameMode* GameMode, ATDPlayerController* PC, ATDT
 		{
 			StatRows.Add(ColorizeEffects(Tower->GetSpecialText(), InfoText));
 
-			// lead in, then each piece in its stat color, or a dim line when there are none
-			auto Listed = [](const TCHAR* Lead, const TArray<TPair<FString, FLinearColor>>& Pieces, const TCHAR* NoneText)
+			// what the tower has beyond its headline numbers, as chips; nothing is listed when it has none
+			auto Capitalized = [](FString Str) { if (Str.Len() > 0) { Str[0] = FChar::ToUpper(Str[0]); } return Str; };
+			if (Stats.Crit > 0.0f)
 			{
-				TArray<TPair<FString, FLinearColor>> Parts;
-				if (Pieces.Num() == 0)
-				{
-					Parts.Add({ NoneText, DimText });
-					return Parts;
-				}
-				Parts.Add({ Lead, InfoText });
-				for (int32 i = 0; i < Pieces.Num(); ++i)
-				{
-					Parts.Add({ i + 1 < Pieces.Num() ? Pieces[i].Key + TEXT(", ") : Pieces[i].Key, Pieces[i].Value });
-				}
-				return Parts;
-			};
+				Chips.Add({ Stats.CritMultiplier > 2.0f ? FString::Printf(TEXT("Crit %d%% x%.1f"), FMath::RoundToInt(Stats.Crit * 100), Stats.CritMultiplier) : FString::Printf(TEXT("Crit %d%%"), FMath::RoundToInt(Stats.Crit * 100)), StatCrit });
+			}
+			if (Stats.ArmorPierce > 0.0f)
+			{
+				Chips.Add({ FString::Printf(TEXT("Armor pierce %.0f"), Stats.ArmorPierce), StatPierce });
+			}
 			TArray<TPair<FString, FLinearColor>> Effects;
 			if (Stats.PoisonPerTick > 0.0f && Type != ETDTowerType::Lionfish) Effects.Add({ FString::Printf(TEXT("poison %.1f"), Stats.PoisonPerTick), StatDot });
 			if (Stats.OnHitSlow > 0.0f) Effects.Add({ FString::Printf(TEXT("slow %d%%"), FMath::RoundToInt(Stats.OnHitSlow * 100)), StatSlow });
 			if (Stats.ExtraSplash > 0.0f) Effects.Add({ FString::Printf(TEXT("splash %.2f tiles"), Stats.ExtraSplash), StatArea });
 			if (Stats.ExtraChain > 0) Effects.Add({ FString::Printf(TEXT("chain +%d targets"), Stats.ExtraChain), StatArea });
 			if (Stats.StunChance > 0.0f) Effects.Add({ FString::Printf(TEXT("stun %d%%"), FMath::RoundToInt(Stats.StunChance * 100)), StatStun });
-			StatRows.Add(Listed(TEXT("On hit: "), Effects, TEXT("No extra on-hit effects")));
-
-			TArray<TPair<FString, FLinearColor>> Auras;
-			if (Tower->GetAuraRateUp() > 0.0f) Auras.Add({ FString::Printf(TEXT("+%d%% speed"), FMath::RoundToInt(Tower->GetAuraRateUp() * 100)), StatRate });
-			if (Tower->GetAuraDamageUp() > 0.0f) Auras.Add({ FString::Printf(TEXT("+%d%% damage"), FMath::RoundToInt(Tower->GetAuraDamageUp() * 100)), StatDamage });
-			if (Tower->GetAuraDamageDown() < 0.0f) Auras.Add({ FString::Printf(TEXT("%d%% damage (Shock Eel)"), FMath::RoundToInt(Tower->GetAuraDamageDown() * 100)), StatLoss });
-			StatRows.Add(Listed(TEXT("Auras: "), Auras, TEXT("No auras affecting this tower")));
+			for (const TPair<FString, FLinearColor>& Effect : Effects)
+			{
+				Chips.Add({ Capitalized(Effect.Key) + TEXT(" on hit"), Effect.Value });
+			}
+			if (Tower->GetAuraRateUp() > 0.0f) Chips.Add({ FString::Printf(TEXT("Aura +%d%% speed"), FMath::RoundToInt(Tower->GetAuraRateUp() * 100)), StatRate });
+			if (Tower->GetAuraDamageUp() > 0.0f) Chips.Add({ FString::Printf(TEXT("Aura +%d%% damage"), FMath::RoundToInt(Tower->GetAuraDamageUp() * 100)), StatDamage });
+			if (Tower->GetAuraDamageDown() < 0.0f) Chips.Add({ FString::Printf(TEXT("Aura %d%% damage (Shock Eel)"), FMath::RoundToInt(Tower->GetAuraDamageDown() * 100)), StatLoss });
 		}
 	}
 	float StatRowsH = 0.0f;
@@ -521,12 +689,50 @@ void ATDHUD::DrawTowerPanel(ATDGameMode* GameMode, ATDPlayerController* PC, ATDT
 		StatRowsH += StatRowH(Parts);
 	}
 
+	// Stats tab of an attack tower: three headline cards, the special ability, the chips, a summary line with
+	// More stats, and the secondary stats when that is open
+	const bool bAttackStats = bAttack && Tab == 0 && !Tower->IsSupportTower();
+	const float HeadCardH = 66.0f * S;
+	const float ChipH = 24.0f * S;
+	const float ChipGap = 6.0f * S;
+	const float MetaH = 24.0f * S;
+	const float MoreRowH = 22.0f * S;
+	const float MoreBoxH = 9.0f * MoreRowH + 9.0f * S + 16.0f * S;	// nine rows, the divider, the padding
+	auto LayoutChips = [this, &Chips, ChipH, ChipGap, S](float X0, float Y0, float Width, bool bDraw)
+	{
+		if (Chips.Num() == 0)
+		{
+			return 0.0f;
+		}
+		float ChipX = X0;
+		float ChipY = Y0;
+		for (const TPair<FString, FLinearColor>& Chip : Chips)
+		{
+			const float TextSize = FitSize(Chip.Key, SizeSmall, Width - 16.0f * S);
+			const float CW = MeasureText(Chip.Key, TextSize).X + 16.0f * S;
+			if (ChipX > X0 && ChipX + CW > X0 + Width)
+			{
+				ChipX = X0;
+				ChipY += ChipH + ChipGap;
+			}
+			if (bDraw)
+			{
+				StatChip(ChipX, ChipY, Chip.Key, Chip.Value, Width);
+			}
+			ChipX += CW + ChipGap;
+		}
+		return ChipY + ChipH - Y0;
+	};
+	const float SpecialH = (bAttackStats && !Tower->GetSpecialText().IsEmpty()) ? WrappedColoredText(StatRows[0], 0, 0, InnerW, SizeField, StatLineH, false) + 8.0f * S : 0.0f;
+	const float ChipsH = bAttackStats ? LayoutChips(0.0f, 0.0f, InnerW, false) : 0.0f;
+	const float AttackStatsH = HeadCardH + 10.0f * S + SpecialH + (ChipsH > 0.0f ? ChipsH + 10.0f * S : 0.0f) + MetaH + (bMoreStats ? 6.0f * S + MoreBoxH : 0.0f) + 4.0f * S;
+
 	// content height per tab
 	float ContentH = 2.0f * Line;
 	if (bAttack)
 	{
 		// attack towers: three rows of stat cards, then three field rows and the text rows; support towers: two field rows and two text rows
-		const float StatsH = Tower->IsSupportTower() ? 3.0f * Line + StatRowsH : 3.0f * (StatCardH + StatCardGap) + 3.0f * Line + StatRowsH + 12.0f * S;
+		const float StatsH = Tower->IsSupportTower() ? 3.0f * Line + StatRowsH : AttackStatsH;
 		float SkillsH = 0.0f;
 		if (Tab == 2)
 		{
@@ -539,11 +745,13 @@ void ATDHUD::DrawTowerPanel(ATDGameMode* GameMode, ATDPlayerController* PC, ATDT
 		ContentH = (Tab == 0) ? StatsH : (Tab == 1 ? 3.0f * 62.0f * S + Line : SkillsH);
 	}
 	const float TitleH = HeaderIcon * S + 6.0f * S;
-	const float HeaderH = bAttack ? TitleH + 18.0f * S + 8.0f * S + 38.0f * S + 12.0f * S : TitleH;
-	// the targeting priority sits above Sell for towers that aim at one creature
+	const float XpBlockH = 26.0f * S;	// the thin XP bar and its numbers under it
+	const float TabH = 32.0f * S;
+	const float HeaderH = bAttack ? TitleH + XpBlockH + TabH + 12.0f * S : TitleH;
+	// the targeting priority shares the bottom row with Sell, for towers that aim at one creature
 	const bool bTargeting = Tower->CanChooseTargeting() || (Tower->IsAttackTower() && Tower->GetTowerType() == ETDTowerType::Puffer && Tower->GetForm() == 2);
-	const float TargetRowH = 46.0f * S;
-	const float FooterH = 56.0f * S + (bTargeting ? TargetRowH : 0.0f);
+	const float FooterRowH = 40.0f * S;
+	const float FooterH = 12.0f * S + FooterRowH;
 	const FBox2D Rect(FVector2D(X, Y), FVector2D(X + PanelW, Y + Pad * 2.0f + HeaderH + ContentH + FooterH));
 
 	// a large interface size can make the panel reach down over the dock: draw it once more at a scale that fits above it
@@ -564,43 +772,49 @@ void ATDHUD::DrawTowerPanel(ATDGameMode* GameMode, ATDPlayerController* PC, ATDT
 
 	// header: name, level, XP bar
 	PanelHeader(TDIcons::Tower(Type), X + Pad, CY, InnerW, Def.Name, AccentColor,
-		bAttack ? FString::Printf(TEXT("Level %d of %d"), Tower->GetLevel(), TD::MaxTowerLevel) : FString(), DimText);
+		bAttack ? FString::Printf(TEXT("Lv %d/%d"), Tower->GetLevel(), TD::MaxTowerLevel) : FString(), DimText);
 	CY += TitleH;
 
 	if (bAttack)
 	{
-		const float BarH = 18.0f * S;
+		// a thin XP bar with its numbers under the right end
+		const float BarH = 6.0f * S;
 		const float Fraction = Tower->IsMaxLevel() ? 1.0f : FMath::Clamp(Tower->GetXp() / FMath::Max(1, Tower->GetXpToNext()), 0.0f, 1.0f);
 		const FString XpText = Tower->IsMaxLevel() ? FString(TEXT("MAX LEVEL"))
 			: FString::Printf(TEXT("XP %d / %d"), FMath::FloorToInt(Tower->GetXp()), Tower->GetXpToNext());
-		Meter(FBox2D(FVector2D(X + Pad, CY), FVector2D(X + Pad + InnerW, CY + BarH)), Fraction, Tower->IsMaxLevel() ? WithAlpha(PearlColor * 0.6f, 0.95f) : SRGB(2, 126, 185, 0.95f), XpText);
-		CY += BarH + 8.0f * S;
+		Meter(FBox2D(FVector2D(X + Pad, CY), FVector2D(X + Pad + InnerW, CY + BarH)), Fraction, Tower->IsMaxLevel() ? WithAlpha(PearlColor * 0.6f, 0.95f) : SRGB(2, 126, 185, 0.95f), FString());
+		Text(XpText, X + Pad + InnerW - MeasureText(XpText, SizeCaption).X, CY + BarH + 10.0f * S, Tower->IsMaxLevel() ? PearlColor : DimText, SizeCaption, false, true);
+		CY += XpBlockH;
 
-		// tabs; unspent skill points show on the Skills tab
-		const float TabW = (InnerW - 2.0f * 6.0f * S) / 3.0f;
-		const float TabH = 38.0f * S;
+		// tabs as a segmented control; unspent skill points show as a count on the Skills tab, the keys in the tooltips
+		const float TabGap = 4.0f * S;
+		const float TabW = (InnerW - 2.0f * TabGap) / 3.0f;
 		const int32 SkillPoints = Tower->GetSkillPoints();
-		// segmented control: one dark track, the active tab lit inside it
 		RoundFill(FBox2D(FVector2D(X + Pad, CY), FVector2D(X + Pad + InnerW, CY + TabH)).ExpandBy(3.0f * S), InsetColor, (RadiusButton + 3.0f) * S);
 		for (int32 i = 0; i < 3; ++i)
 		{
-			const FBox2D TabRect(FVector2D(X + Pad + i * (TabW + 6.0f * S), CY), FVector2D(X + Pad + i * (TabW + 6.0f * S) + TabW, CY + TabH));
-			FString TabLabel = TabNames[i];
-			if (i == 1)
+			const FBox2D TabRect(FVector2D(X + Pad + i * (TabW + TabGap), CY), FVector2D(X + Pad + i * (TabW + TabGap) + TabW, CY + TabH));
+			Button(TabRect, FString(), EButton::Tab, i, i == Tab ? ActiveButton : WithAlpha(ButtonColor, 0.3f), true, i == Tab, SizeField);
+			const FString TabLabel = TabNames[i];
+			const float LabelW = MeasureText(TabLabel, SizeField).X;
+			const FString PointsText = FString::Printf(TEXT("%d"), SkillPoints);
+			const float BadgeH = 18.0f * S;
+			const float BadgeW = (i == 2 && SkillPoints > 0) ? FMath::Max(BadgeH, MeasureText(PointsText, SizeCaption).X + 10.0f * S) : 0.0f;
+			const float GroupW = LabelW + (BadgeW > 0.0f ? 6.0f * S + BadgeW : 0.0f);
+			const float LX = FMath::RoundToFloat(TabRect.GetCenter().X - GroupW * 0.5f);
+			const float MidY = TabRect.GetCenter().Y;
+			Text(TabLabel, LX, MidY, i == Tab ? FLinearColor::White : DimText, SizeField, false, true);
+			if (BadgeW > 0.0f)
 			{
-				TabLabel = FString::Printf(TEXT("%s [%s]"), TabNames[i], *GameMode->GetKeyName(ETDBind::Items));
+				const FBox2D Badge(FVector2D(LX + LabelW + 6.0f * S, MidY - BadgeH * 0.5f), FVector2D(LX + LabelW + 6.0f * S + BadgeW, MidY + BadgeH * 0.5f));
+				RoundFill(Badge, AmberButton, BadgeH * 0.5f);
+				TGuardValue<bool> Bold(bBoldText, true);
+				Text(PointsText, Badge.GetCenter().X, Badge.GetCenter().Y, DarkText, SizeCaption, true, true);
 			}
-			else if (i == 2)
+			if (TabRect.IsInside(MousePos) && i > 0)
 			{
-				TabLabel = SkillPoints > 0 ? FString::Printf(TEXT("  %s (%d) [%s]"), TabNames[i], SkillPoints, *GameMode->GetKeyName(ETDBind::Skills))
-					: FString::Printf(TEXT("%s [%s]"), TabNames[i], *GameMode->GetKeyName(ETDBind::Skills));
-			}
-			Button(TabRect, TabLabel, EButton::Tab, i, i == Tab ? ActiveButton : WithAlpha(ButtonColor, 0.3f), true, i == Tab, SizeBody);
-			if (i == 2 && SkillPoints > 0)
-			{
-				const float StarSize = 16.0f * S;
-				const FVector2D StarMin(TabRect.Min.X + 4.0f * S, TabRect.GetCenter().Y - StarSize * 0.5f);
-				Icon(TDIcons::Misc(ETDMiscIcon::SkillPoint), FBox2D(StarMin, StarMin + FVector2D(StarSize, StarSize)));
+				const FString Key = GameMode->GetKeyName(i == 1 ? ETDBind::Items : ETDBind::Skills);
+				SetTip({ { TabLabel, AccentColor }, { i == 2 && SkillPoints > 0 ? FString::Printf(TEXT("%d skill point%s to spend  [%s]"), SkillPoints, SkillPoints == 1 ? TEXT("") : TEXT("s"), *Key) : FString::Printf(TEXT("Press %s"), *Key), FLinearColor::White } });
 			}
 		}
 		// a thin, slowly drifting wave under the tab row instead of a straight rule
@@ -645,48 +859,106 @@ void ATDHUD::DrawTowerPanel(ATDGameMode* GameMode, ATDPlayerController* PC, ATDT
 		}
 		else
 		{
-			// headline stats as small cards: caption on top, big value below, each in its stat color with an accent bar
+			// three headline cards: value on top in its stat colour, caption under it, an accent bar on the left;
+			// the damage card adds the damage type as a small tag
 			{
-				const FLinearColor CardColors[6] = { StatDamage, StatRange, StatRate, StatCrit, DimText, StatPierce };
-				const FString Cards[6][2] = {
-					{ TEXT("DAMAGE PER HIT"), FString::Printf(TEXT("%s (%s)"), *DamageRangeText(Tower->GetDamage(), TD::TowerDamageSpread(Type)), TD::DamageTypeName(Def.DamageType)) },
-					{ TEXT("RANGE"), Tower->GetAuraRangeUp() > 0.0f ? FString::Printf(TEXT("%.2f tiles (+%.1f sonar)"), Tower->GetRange(), Tower->GetAuraRangeUp()) : FString::Printf(TEXT("%.2f tiles"), Tower->GetRange()) },
-					{ TEXT("ATTACK SPEED"), FString::Printf(TEXT("%.2f/s"), Tower->GetRate()) },
-					{ TEXT("CRITICAL HIT"), Stats.CritMultiplier > 2.0f ? FString::Printf(TEXT("%d%% (x%.1f)"), FMath::RoundToInt(Stats.Crit * 100), Stats.CritMultiplier) : FString::Printf(TEXT("%d%%"), FMath::RoundToInt(Stats.Crit * 100)) },
-					{ TEXT("PROJECTILE"), Stats.ProjectileSpeed > 0.0f ? FString::Printf(TEXT("%.1f tiles/s"), Stats.ProjectileSpeed) : FString(TEXT("Instant")) },
-					{ TEXT("ARMOR PIERCE"), FString::Printf(TEXT("%.0f"), Stats.ArmorPierce) } };
-				const float CardW = (InnerW - StatCardGap) * 0.5f;
-				for (int32 i = 0; i < 6; ++i)
+				const float CardGap = 6.0f * S;
+				const float CardW = (InnerW - 2.0f * CardGap) / 3.0f;
+				const FString Values[3] = {
+					DamageRangeText(Tower->GetDamage(), TD::TowerDamageSpread(Type)),
+					FString::Printf(TEXT("%.2f/s"), Tower->GetRate()),
+					Tower->GetAuraRangeUp() > 0.0f ? FString::Printf(TEXT("%.2f +%.1f"), Tower->GetRange(), Tower->GetAuraRangeUp()) : FString::Printf(TEXT("%.2f"), Tower->GetRange()) };
+				const TCHAR* const Captions[3] = { TEXT("DAMAGE"), TEXT("SPEED"), TEXT("RANGE") };
+				const FLinearColor Colors[3] = { StatDamage, StatRate, StatRange };
+				for (int32 i = 0; i < 3; ++i)
 				{
-					const float CX = X + Pad + (i % 2) * (CardW + StatCardGap);
-					const float CardY = CY + (i / 2) * (StatCardH + StatCardGap);
-					const FBox2D Card(FVector2D(CX, CardY), FVector2D(CX + CardW, CardY + StatCardH));
-					const FLinearColor& StatColor = CardColors[i];
-					RoundFill(Card, InsetColor, RadiusButton * S);
-					RoundFill(Card, WithAlpha(StatColor, 0.05f), RadiusButton * S);
-					RoundFrame(Card, WithAlpha(StatColor, 0.16f), RadiusButton * S, 1.0f);
-					RoundFill(Snap(FBox2D(FVector2D(CX + 4.0f * S, CardY + 9.0f * S), FVector2D(CX + 7.0f * S, CardY + StatCardH - 9.0f * S))), WithAlpha(StatColor, 0.85f), 1.5f * S);
-					Text(Cards[i][0], CX + 14.0f * S, CardY + 14.0f * S, FMath::Lerp(DimText, StatColor, 0.55f), SizeCaption, false, true);
-					Text(Cards[i][1], CX + 14.0f * S, CardY + 34.0f * S, i == 4 ? FLinearColor::White : StatColor, FitSize(Cards[i][1], 19.0f, CardW - 24.0f * S), false, true);
-					if (i == 0 && Card.IsInside(MousePos))
+					const float CardX = X + Pad + i * (CardW + CardGap);
+					const FBox2D Card(FVector2D(CardX, CY), FVector2D(CardX + CardW, CY + HeadCardH));
+					const FLinearColor& StatColor = Colors[i];
+					StatCard(Card, Values[i], Captions[i], StatColor, i == 0 ? FString(TD::DamageTypeName(Def.DamageType)) : FString());
+					if (Card.IsInside(MousePos))
 					{
-						const float Spread = TD::TowerDamageSpread(Type);
-						SetTip({ { TEXT("Damage per hit"), StatDamage },
-							{ FString::Printf(TEXT("Each hit rolls between %s, %s on average (%s%d%%)"), *DamageRangeText(Tower->GetDamage(), Spread), *ShortNumber(Tower->GetDamage(), 1), TEXT("+/-"), FMath::RoundToInt(Spread * 100)), FLinearColor::White },
-							{ TEXT("Critical hits multiply the rolled damage"), DimText } });
+						if (i == 0)
+						{
+							const float Spread = TD::TowerDamageSpread(Type);
+							SetTip({ { FString::Printf(TEXT("Damage per hit (%s)"), TD::DamageTypeName(Def.DamageType)), StatDamage },
+								{ FString::Printf(TEXT("Each hit rolls between %s, %s on average (%s%d%%)"), *DamageRangeText(Tower->GetDamage(), Spread), *ShortNumber(Tower->GetDamage(), 1), TEXT("+/-"), FMath::RoundToInt(Spread * 100)), FLinearColor::White },
+								{ TEXT("Critical hits multiply the rolled damage"), DimText } });
+						}
+						else if (i == 1)
+						{
+							SetTip({ { TEXT("Attack speed"), StatRate }, { FString::Printf(TEXT("%.2f attacks per second"), Tower->GetRate()), FLinearColor::White } });
+						}
+						else
+						{
+							SetTip({ { TEXT("Range"), StatRange }, { Tower->GetAuraRangeUp() > 0.0f ? FString::Printf(TEXT("%.2f tiles, including +%.1f from sonar"), Tower->GetRange(), Tower->GetAuraRangeUp()) : FString::Printf(TEXT("%.2f tiles"), Tower->GetRange()), FLinearColor::White } });
+						}
 					}
 				}
-				CY += 3.0f * (StatCardH + StatCardGap);
+				CY += HeadCardH + 10.0f * S;
 			}
-			InfoCard(CY, 3.0f * Line + StatRowsH + 6.0f * S);
-			CY += 6.0f * S;
-			FieldRow(IX, CY, InfoW, Line, TEXT("Damage dealt"), ShortNumber(Tower->GetDamageDone()), TEXT("Kills"), FString::Printf(TEXT("%d"), Tower->GetKills()), StatDamage);
-			FieldRow(IX, CY, InfoW, Line, TEXT("Bonus XP"), Percent(Stats.XpMult - 1.0f), TEXT("Bonus pearls"), Percent(Stats.BountyPct), StatXp, StatPearls);
-			FieldRow(IX, CY, InfoW, Line, TEXT("Item chance"), Percent(Stats.ItemChance), TEXT("Targets"), Tower->HitsFlying() ? TEXT("All creatures") : TEXT("Crawling only"), StatPearls);
-			// special ability, on-hit effects and auras: each effect in its stat color
-			for (const TArray<TPair<FString, FLinearColor>>& Parts : StatRows)
+
+			// the special ability, then the chips
+			if (SpecialH > 0.0f)
 			{
-				Row(Parts);
+				WrappedColoredText(StatRows[0], X + Pad, CY, InnerW, SizeField, StatLineH);
+				CY += SpecialH;
+			}
+			if (ChipsH > 0.0f)
+			{
+				LayoutChips(X + Pad, CY, InnerW, true);
+				CY += ChipsH + 10.0f * S;
+			}
+
+			// summary on the left, More stats on the right
+			{
+				const float MidY = CY + MetaH * 0.5f;
+				const FString Summary = FString::Printf(TEXT("%s damage  \u00B7  %d kills"), *ShortNumber(Tower->GetDamageDone()), Tower->GetKills());
+				const FString MoreLabel = bMoreStats ? FString(TEXT("Fewer stats")) : FString(TEXT("More stats"));
+				const float MoreW = MeasureText(MoreLabel, SizeSmall).X;
+				Text(Summary, X + Pad, MidY, DimText, FitSize(Summary, SizeSmall, InnerW - MoreW - 16.0f * S), false, true);
+				const FBox2D MoreRect(FVector2D(X + Pad + InnerW - MoreW - 8.0f * S, CY), FVector2D(X + Pad + InnerW, CY + MetaH));
+				const bool bHover = MoreRect.IsInside(MousePos);
+				Text(MoreLabel, MoreRect.Max.X - MoreW, MidY, bHover ? Lighten(AccentColor, 0.3f) : AccentColor, SizeSmall, false, true);
+				// underline while hovered, so it reads as a link
+				if (bHover)
+				{
+					Fill(FBox2D(FVector2D(MoreRect.Max.X - MoreW, MidY + 9.0f * S), FVector2D(MoreRect.Max.X, MidY + 9.0f * S + FMath::Max(1.0f, S))), Lighten(AccentColor, 0.3f));
+				}
+				Buttons.Add({ MoreRect, EButton::MoreStats, 0, true });
+				CY += MetaH;
+			}
+
+			// the secondary stats, on their own darker card
+			if (bMoreStats)
+			{
+				CY += 6.0f * S;
+				const FBox2D Box(FVector2D(X + Pad, CY), FVector2D(X + Pad + InnerW, CY + MoreBoxH));
+				RoundFill(Box, InfoCardColor, RadiusButton * S);
+				RoundFrame(Box, WithAlpha(PanelEdge, 0.1f), RadiusButton * S, 1.0f);
+				const float LX = Box.Min.X + 12.0f * S;
+				const float RX = Box.Max.X - 12.0f * S;
+				float RowY = Box.Min.Y + 8.0f * S;
+				auto MoreRow = [this, &RowY, LX, RX, MoreRowH](const TCHAR* Label, const FString& Value, const FLinearColor& Color)
+				{
+					const float MidY = RowY + MoreRowH * 0.5f;
+					Text(Label, LX, MidY, DimText, SizeSmall, false, true);
+					Text(Value, RX - MeasureText(Value, SizeSmall).X, MidY, Color, SizeSmall, false, true);
+					RowY += MoreRowH;
+				};
+				MoreRow(TEXT("Critical hit"), Stats.CritMultiplier > 2.0f ? FString::Printf(TEXT("%d%% (x%.1f)"), FMath::RoundToInt(Stats.Crit * 100), Stats.CritMultiplier) : FString::Printf(TEXT("%d%%"), FMath::RoundToInt(Stats.Crit * 100)), StatCrit);
+				MoreRow(TEXT("Armor pierce"), FString::Printf(TEXT("%.0f"), Stats.ArmorPierce), StatPierce);
+				MoreRow(TEXT("Projectile"), Stats.ProjectileSpeed > 0.0f ? FString::Printf(TEXT("%.1f tiles/s"), Stats.ProjectileSpeed) : FString(TEXT("Instant")), FLinearColor::White);
+				MoreRow(TEXT("Targets"), Tower->HitsFlying() ? FString(TEXT("All creatures")) : FString(TEXT("Crawling only")), FLinearColor::White);
+				// a hairline between what the tower is and what it has done
+				Fill(FBox2D(FVector2D(LX, RowY + 4.0f * S), FVector2D(RX, RowY + 4.0f * S + FMath::Max(1.0f, FMath::RoundToFloat(S)))), WithAlpha(PanelEdge, 0.15f));
+				RowY += 9.0f * S;
+				MoreRow(TEXT("Damage dealt"), ShortNumber(Tower->GetDamageDone()), StatDamage);
+				MoreRow(TEXT("Kills"), FString::Printf(TEXT("%d"), Tower->GetKills()), FLinearColor::White);
+				MoreRow(TEXT("Bonus XP"), Percent(Stats.XpMult - 1.0f), StatXp);
+				MoreRow(TEXT("Bonus pearls"), Percent(Stats.BountyPct), StatPearls);
+				MoreRow(TEXT("Item chance"), Percent(Stats.ItemChance), StatPearls);
+				CY += MoreBoxH;
 			}
 		}
 	}
@@ -731,7 +1003,7 @@ void ATDHUD::DrawTowerPanel(ATDGameMode* GameMode, ATDPlayerController* PC, ATDT
 	}
 	else
 	{
-		const float BtnW = 170.0f * S;
+		const float BtnW = 110.0f * S;
 		const float BtnH = SkillBtnH;
 		for (int32 i = 0; i < TD::SkillsPerTower; ++i)
 		{
@@ -798,11 +1070,13 @@ void ATDHUD::DrawTowerPanel(ATDGameMode* GameMode, ATDPlayerController* PC, ATDT
 			const bool bCanLearn = Tower->CanLearnSkill(i, &Reason);
 			FString Label;
 			bool bEnabled = false;
+			int32 LearnCost = 0;
 			if (bCanLearn)
 			{
 				const int32 Cost = TD::SkillCost(Type, i, Rank + 1);
 				bEnabled = GameMode->GetPearls() >= Cost;
-				Label = FString::Printf(TEXT("Learn (%d pearls)"), Cost);
+				LearnCost = Cost;
+				Label = FString();
 			}
 			else
 			{
@@ -811,6 +1085,21 @@ void ATDHUD::DrawTowerPanel(ATDGameMode* GameMode, ATDPlayerController* PC, ATDT
 			const float BtnY = CY + FMath::Max(50.0f * S, 26.0f * S + DescH + 5.0f * S);
 			const FBox2D BtnRect(FVector2D(X + PanelW - Pad - BtnW, BtnY), FVector2D(X + PanelW - Pad, BtnY + BtnH));
 			Button(BtnRect, Label, EButton::LearnSkill, i, GreenButton, bEnabled, false, SizeSmall);
+			if (bCanLearn)
+			{
+				// a pearl and the cost, centred as a group
+				const FString CostText = FString::Printf(TEXT("%d"), LearnCost);
+				const float PearlSize = 16.0f * S;
+				const float GroupW = PearlSize + 5.0f * S + MeasureText(CostText, SizeField).X;
+				const FVector2D C = BtnRect.GetCenter();
+				const float GX = FMath::RoundToFloat(C.X - GroupW * 0.5f);
+				Icon(TDIcons::Misc(ETDMiscIcon::Pearl), FBox2D(FVector2D(GX, C.Y - PearlSize * 0.5f), FVector2D(GX + PearlSize, C.Y + PearlSize * 0.5f)), bEnabled ? FLinearColor::White : FLinearColor(0.55f, 0.55f, 0.55f, 0.8f));
+				Text(CostText, GX + PearlSize + 5.0f * S, C.Y, bEnabled ? FLinearColor::White : DisabledText, SizeField, false, true);
+				if (BtnRect.IsInside(MousePos))
+				{
+					SetTip({ { FString::Printf(TEXT("Learn %s rank %d"), *SkillName, Rank + 1), PearlColor }, { FString::Printf(TEXT("Costs %d pearls"), LearnCost), FLinearColor::White } });
+				}
+			}
 			CY += RowH;
 		}
 
@@ -886,8 +1175,7 @@ void ATDHUD::DrawTowerPanel(ATDGameMode* GameMode, ATDPlayerController* PC, ATDT
 					Button(BtnRect, Label, EButton::ChooseForm, FormIndex, bArmed ? ActiveButton : GreenButton, bCanChoose, bArmed, SizeSmall);
 					if (Card.IsInside(MousePos))
 					{
-						SetTip({ { FormDef->Name, PearlColor }, { FormDef->Line1, FLinearColor::White }, { FormDef->Line2, DimText },
-							{ TEXT("Free, but permanent: the tower keeps this form until it's sold"), InfoText } }, true);
+						SetTip({ { FormDef->Name, PearlColor }, { FormDef->Line1, FLinearColor::White }, { FormDef->Line2, DimText } }, true);
 					}
 				}
 			}
@@ -895,32 +1183,46 @@ void ATDHUD::DrawTowerPanel(ATDGameMode* GameMode, ATDPlayerController* PC, ATDT
 		}
 	}
 
-	// footer: targeting priority ([<] name [>] and its key), then sell
+	// footer: one row with the targeting priority ([<] name [>]) on the left and Sell on the right
+	// (Sell takes the whole row for towers that don't aim)
+	const float RowY = Rect.Max.Y - Pad - FooterRowH;
+	const FString SellKey = GameMode->GetKeyName(ETDBind::Sell);
+	const int32 SellValue = GameMode->GetSellValue(Tower);
+	const FString SellValueText = FString::Printf(TEXT("%d"), SellValue);
+	const float PearlIcon = 16.0f * S;
+	const float ValueGroupW = 8.0f * S + PearlIcon + 4.0f * S + MeasureText(SellValueText, SizeField).X;
+	const float SellGroupW = MeasureText(TEXT("Sell"), SizeField).X + ValueGroupW;
+	const float ConfirmGroupW = MeasureText(TEXT("Confirm"), SizeField).X + ValueGroupW;
+	// as wide as its widest label, so it doesn't jump when it's armed
+	const float SellW = bTargeting ? FMath::Max(SellGroupW, ConfirmGroupW) + 28.0f * S : InnerW;
+	const FBox2D SellRect(FVector2D(X + Pad + InnerW - SellW, RowY), FVector2D(X + Pad + InnerW, RowY + FooterRowH));
+
 	if (bTargeting)
 	{
-		const float RowY = Rect.Max.Y - Pad - 40.0f * S - TargetRowH;
 		const bool bChoose = Tower->CanChooseTargeting();
 		const ETDTargeting Mode = Tower->GetEffectiveTargeting();
-		Text(TEXT("Target"), X + Pad, RowY + 18.0f * S, DimText, SizeField, false, true);
-		const float LabelW = 74.0f * S;
-		const float ArrowW = 34.0f * S;
-		const FString KeyName = GameMode->GetKeyName(ETDBind::Targeting);
-		const float KeyW = bChoose ? MeasureText(KeyName, SizeCaption).X + 24.0f * S : 0.0f;
-		const float SelX = X + Pad + LabelW;
-		const float SelW = PanelW - Pad * 2.0f - LabelW - KeyW;
-		const FBox2D Prev(FVector2D(SelX, RowY), FVector2D(SelX + ArrowW, RowY + 36.0f * S));
-		const FBox2D Next(FVector2D(SelX + SelW - ArrowW, RowY), FVector2D(SelX + SelW, RowY + 36.0f * S));
-		const FBox2D Middle(FVector2D(Prev.Max.X + 6.0f * S, RowY), FVector2D(Next.Min.X - 6.0f * S, RowY + 36.0f * S));
+		const float SelW = InnerW - SellW - 8.0f * S;
+		const float ArrowW = 30.0f * S;
+		const float SelX = X + Pad;
+		const FBox2D Prev(FVector2D(SelX, RowY), FVector2D(SelX + ArrowW, RowY + FooterRowH));
+		const FBox2D Next(FVector2D(SelX + SelW - ArrowW, RowY), FVector2D(SelX + SelW, RowY + FooterRowH));
+		const FBox2D Middle(FVector2D(Prev.Max.X + 4.0f * S, RowY), FVector2D(Next.Min.X - 4.0f * S, RowY + FooterRowH));
 		Button(Prev, TEXT("<"), EButton::TargetCycle, -1, ButtonColor, bChoose, false, SizeBody);
 		Button(Next, TEXT(">"), EButton::TargetCycle, 1, ButtonColor, bChoose, false, SizeBody);
 		RoundFill(Middle, InsetColor, RadiusButton * S);
-		const FString ModeText = bChoose ? FString(TD::TargetingName(Mode)) : FString(TEXT("Toughest (Deep Lobber)"));
-		Text(ModeText, Middle.GetCenter().X, Middle.GetCenter().Y, bChoose ? AccentColor : DimText, FitSize(ModeText, SizeBody, Middle.GetSize().X - 12.0f * S), true, true);
-		if (bChoose)
+		// "Target:" dim, then the mode, centred together
 		{
-			KeyCap(KeyName, SelX + SelW + 10.0f * S, Middle.GetCenter().Y);
+			const FString Lead = TEXT("Target: ");
+			const FString ModeText = bChoose ? FString(TD::TargetingName(Mode)) : FString(TEXT("Toughest"));
+			const float Room = Middle.GetSize().X - 12.0f * S;
+			const float Size = FMath::Min(FitSize(Lead + ModeText, SizeField, Room), SizeField);
+			const float LeadW = MeasureText(Lead, Size).X;
+			const float GroupW = LeadW + MeasureText(ModeText, Size).X;
+			const float LX = FMath::RoundToFloat(Middle.GetCenter().X - GroupW * 0.5f);
+			Text(Lead, LX, Middle.GetCenter().Y, DimText, Size, false, true);
+			Text(ModeText, LX + LeadW, Middle.GetCenter().Y, bChoose ? AccentColor : DimText, Size, false, true);
 		}
-		if (FBox2D(FVector2D(X + Pad, RowY), FVector2D(X + PanelW - Pad, RowY + 36.0f * S)).IsInside(MousePos))
+		if (FBox2D(Prev.Min, Next.Max).IsInside(MousePos))
 		{
 			TArray<TPair<FString, FLinearColor>> Tip = { { TEXT("Targeting priority"), AccentColor } };
 			if (!bChoose)
@@ -934,42 +1236,55 @@ void ATDHUD::DrawTowerPanel(ATDGameMode* GameMode, ATDPlayerController* PC, ATDT
 					const ETDTargeting Each = (ETDTargeting)m;
 					Tip.Add({ FString::Printf(TEXT("%s: %s"), TD::TargetingName(Each), TD::TargetingDescription(Each)), Each == Mode ? AccentColor : DimText });
 				}
-				Tip.Add({ FString::Printf(TEXT("Click the arrows or press %s. New %s towers start with the last choice."), *KeyName, Tower->GetDef().Name), FLinearColor::White });
+				Tip.Add({ FString::Printf(TEXT("Click the arrows or press %s. New %s towers start with the last choice."), *GameMode->GetKeyName(ETDBind::Targeting), Tower->GetDef().Name), FLinearColor::White });
 			}
 			SetTip(Tip);
 		}
 	}
 
-	// footer: sell
-	// the first press arms the button itself (no popup): it lights up and asks to be pressed again, for 3 seconds
-	CY = Rect.Max.Y - Pad - 40.0f * S;
-	const FBox2D SellRect(FVector2D(X + Pad, CY), FVector2D(X + PanelW - Pad, CY + 40.0f * S));
+	// sell: the first press arms the button itself (no popup): it lights up and asks to be pressed again, for 3 seconds
 	const bool bArmed = PC->GetPendingSell() == Tower;
 	if (bArmed && PC->IsSellArmedByClick() && !SellRect.IsInside(MousePos))
 	{
 		PC->CancelSell();	// armed by a click, then the mouse moved away
 	}
-	const FString SellKey = GameMode->GetKeyName(ETDBind::Sell);
-	const FString SellLabel = PC->GetPendingSell() == Tower
-		? FString::Printf(TEXT("Confirm sell? +%d pearls [%s]"), GameMode->GetSellValue(Tower), *SellKey)
-		: FString::Printf(TEXT("Sell [%s] for %d pearls%s"), *SellKey, GameMode->GetSellValue(Tower), Tower->GetEquippedCount() > 0 ? TEXT(" (items go to storage)") : TEXT(""));
 	const bool bShowArmed = PC->GetPendingSell() == Tower;
 	FString SellBlocked;
 	if (!GameMode->CanSellTower(Tower, &SellBlocked))
 	{
 		// Fixed Towers (mutator): no selling after the tower's own build phase
-		Button(SellRect, TEXT("Can't sell (Fixed Towers)"), EButton::Sell, 0, DangerButton, false, false, SizeField);
+		Button(SellRect, TEXT("Can't sell"), EButton::Sell, 0, DangerButton, false, false, SizeField);
 		if (SellRect.IsInside(MousePos))
 		{
 			SetTip({ { TEXT("Fixed Towers"), LifeColor }, { TEXT("Towers and walls can only be sold in the build phase they were bought in."), FLinearColor::White } });
 		}
 		return;
 	}
-	Button(SellRect, SellLabel, EButton::Sell, 0, bShowArmed ? SRGB(156, 34, 52, 0.96f) : DangerButton, true, bShowArmed, SizeField);
+	Button(SellRect, FString(), EButton::Sell, 0, bShowArmed ? SRGB(156, 34, 52, 0.96f) : DangerButton, true, bShowArmed, SizeField);
 	if (bShowArmed)
 	{
 		// a coral rim over the accent highlight, so it reads as a warning
 		RoundFrame(SellRect, LifeColor, RadiusButton * S, 1.5f * S);
+	}
+	{
+		// "Sell" (or "Confirm" when armed), a pearl and the value, centred as a group
+		const FVector2D C = SellRect.GetCenter();
+		const TCHAR* const Lead = bShowArmed ? TEXT("Confirm") : TEXT("Sell");
+		float SX = FMath::RoundToFloat(C.X - (bShowArmed ? ConfirmGroupW : SellGroupW) * 0.5f);
+		SX += Text(Lead, SX, C.Y, FLinearColor::White, SizeField, false, true).X + 8.0f * S;
+		Icon(TDIcons::Misc(ETDMiscIcon::Pearl), FBox2D(FVector2D(SX, C.Y - PearlIcon * 0.5f), FVector2D(SX + PearlIcon, C.Y + PearlIcon * 0.5f)));
+		SX += PearlIcon + 4.0f * S;
+		Text(SellValueText, SX, C.Y, PearlColor, SizeField, false, true);
+	}
+	if (SellRect.IsInside(MousePos))
+	{
+		TArray<TPair<FString, FLinearColor>> Tip = { { FString::Printf(TEXT("Sell for %d pearls  [%s]"), SellValue, *SellKey), PearlColor } };
+		if (Tower->GetEquippedCount() > 0)
+		{
+			Tip.Add({ TEXT("Its items go to storage"), FLinearColor::White });
+		}
+		Tip.Add({ bShowArmed ? FString(TEXT("Press again to confirm")) : FString(TEXT("Press twice to confirm")), DimText });
+		SetTip(Tip);
 	}
 }
 
@@ -983,7 +1298,7 @@ void ATDHUD::DrawStorage(ATDGameMode* GameMode, ATDPlayerController* PC)
 	const float GridW = StorageColumns * Tile + (StorageColumns - 1) * Gap;
 	const float GridH = RowCount * Tile + (RowCount - 1) * Gap;
 	const float HeaderH = 52.0f * S;
-	const float FooterH = 176.0f * S;	// the two hint lines and three button rows, so the bottom padding matches the sides
+	const float FooterH = 76.0f * S;	// one hint line and one row of buttons, so the bottom padding matches the sides
 
 	const float X = 14.0f * S;
 	const float Y = SideTop * S;
@@ -1038,58 +1353,79 @@ void ATDHUD::DrawStorage(ATDGameMode* GameMode, ATDPlayerController* PC)
 	}
 
 	const bool bCanEquip = PC->GetSelectedTower() && PC->GetSelectedTower()->CanProgress();
-	const FString Hint = bCanEquip ? TEXT("Click an item to pick it, double-click to equip it") : TEXT("Click an item to pick it (select a tower to equip)");
-	Text(Hint, X + Pad, GY + GridH + 8.0f * S, DimText, FitSize(Hint, SizeSmall, GridW));
-	Text(TEXT("Right-click an item: salvage it for pearls (locked items are kept)"), X + Pad, GY + GridH + 30.0f * S,
-		DimText, FitSize(TEXT("Right-click an item: salvage it for pearls (locked items are kept)"), SizeSmall, GridW));
+	const FTDItem* Item = Storage.IsValidIndex(Bench) ? &Storage[Bench] : nullptr;
+	const bool bCanUpgrade = Item && Item->Level < TD::MaxItemLevel;
+	const bool bUnique = Item && TD::IsUnique(*Item);
 
-	// workbench buttons
+	// one hint line: how to use the grid, or what the picked item's actions cost
 	{
-		const FTDItem* Item = Storage.IsValidIndex(Bench) ? &Storage[Bench] : nullptr;
-		const float BY = GY + GridH + 56.0f * S;
-		const float BH = 36.0f * S;
-		const float BGap = 6.0f * S;
-		const float BW = (GridW - BGap) * 0.5f;
-		const bool bCanUpgrade = Item && Item->Level < TD::MaxItemLevel;
-		const FString UpgradeLabel = !Item ? FString(TEXT("Upgrade")) : (bCanUpgrade ? FString::Printf(TEXT("Upgrade (%d)"), TD::UpgradeCost(*Item)) : FString(TEXT("Max level")));
-		const FString RerollLabel = Item ? FString::Printf(TEXT("Reroll (%d)"), TD::RerollCost(*Item)) : FString(TEXT("Reroll"));
-		const FString SalvageLabel = Item ? FString::Printf(TEXT("Salvage (+%d)"), TD::SalvageValue(Item->Rarity)) : FString(TEXT("Salvage"));
-		// row 1: equip / salvage, row 2: upgrade / reroll
-		const float BY2 = BY + BH + BGap;
-		const FBox2D EquipRect(FVector2D(GX, BY), FVector2D(GX + BW, BY + BH));
-		const FBox2D SalvageRect(FVector2D(GX + BW + BGap, BY), FVector2D(GX + GridW, BY + BH));
-		const FBox2D UpRect(FVector2D(GX, BY2), FVector2D(GX + BW, BY2 + BH));
-		const FBox2D RerollRect(FVector2D(GX + BW + BGap, BY2), FVector2D(GX + GridW, BY2 + BH));
-		Button(EquipRect, bCanEquip ? TEXT("Equip on tower") : TEXT("Equip (select a tower)"), EButton::ItemEquip, 0, ActiveButton, Item && bCanEquip, false, SizeSmall);
-		Button(UpRect, UpgradeLabel, EButton::ItemUpgrade, 0, GreenButton, bCanUpgrade && GameMode->GetPearls() >= TD::UpgradeCost(*Item), false, SizeSmall);
-		const bool bUnique = Item && TD::IsUnique(*Item);
-		Button(RerollRect, bUnique ? FString(TEXT("Reroll (unique)")) : RerollLabel, EButton::ItemReroll, 0, ButtonColor, Item && !bUnique && GameMode->GetPearls() >= TD::RerollCost(*Item), false, SizeSmall);
-		if (bUnique && RerollRect.IsInside(MousePos))
+		FString Hint;
+		if (Item)
 		{
-			SetTip({ { TEXT("Uniques can't be rerolled"), UniqueColor }, { TEXT("A unique is one of a kind. It can still be upgraded."), FLinearColor::White } });
+			Hint = FString::Printf(TEXT("Salvage +%d"), TD::SalvageValue(Item->Rarity));
+			Hint += bCanUpgrade ? FString::Printf(TEXT("  \u00B7  Upgrade %d"), TD::UpgradeCost(*Item)) : FString(TEXT("  \u00B7  Max level"));
+			if (!bUnique)
+			{
+				Hint += FString::Printf(TEXT("  \u00B7  Reroll %d"), TD::RerollCost(*Item));
+			}
+			Hint += TEXT(" pearls");
 		}
-		Button(SalvageRect, SalvageLabel, EButton::ItemSalvage, 0, DangerButton, Item && !Item->bLocked, false, SizeSmall);
+		else
+		{
+			Hint = bCanEquip ? TEXT("Click to pick  \u00B7  double-click to equip  \u00B7  right-click to salvage")
+				: TEXT("Click to pick  \u00B7  right-click to salvage  \u00B7  select a tower to equip");
+		}
+		Text(Hint, X + Pad, GY + GridH + 19.0f * S, Item ? PearlColor : DimText, FitSize(Hint, SizeSmall, GridW), false, true);
+	}
 
-		// row 3: lock / unlock, and the auto-salvage setting for new drops
-		const float BY3 = BY2 + BH + BGap;
-		const FBox2D LockRect(FVector2D(GX, BY3), FVector2D(GX + BW, BY3 + BH));
-		Button(LockRect, (Item && Item->bLocked) ? TEXT("Unlock item") : TEXT("Lock item"), EButton::ItemLock, 0, ButtonColor, Item != nullptr, false, SizeSmall);
-		const FBox2D AutoRect(FVector2D(GX + BW + BGap, BY3), FVector2D(GX + GridW, BY3 + BH));
+	// the workbench buttons in one row: equip, salvage, upgrade, reroll, lock, and the auto-salvage setting for new drops
+	{
+		const float BY = GY + GridH + 36.0f * S;
+		const float BH = 32.0f * S;
+		const float BGap = 5.0f * S;
+		const int32 BtnCount = 4;
+		// the last button holds the auto-salvage dots, so it gets a little more room
+		const float AutoW = (GridW - BGap * (BtnCount - 1)) / BtnCount + 12.0f * S;
+		const float BW = (GridW - BGap * (BtnCount - 1) - AutoW) / (BtnCount - 1);
+		auto BtnRect = [GX, BY, BH, BW, BGap](int32 Index) { return FBox2D(FVector2D(GX + Index * (BW + BGap), BY), FVector2D(GX + Index * (BW + BGap) + BW, BY + BH)); };
+		const FBox2D UpRect = BtnRect(0);
+		const FBox2D RerollRect = BtnRect(1);
+		const FBox2D LockRect = BtnRect(2);
+		const FBox2D AutoRect(FVector2D(GX + GridW - AutoW, BY), FVector2D(GX + GridW, BY + BH));
+
+		// every label at one size (the smallest that fits all of them), centred in its button
+		const FString UpgradeLabel = (Item && !bCanUpgrade) ? FString(TEXT("Max")) : FString(TEXT("Upgrade"));
+		const FString RerollLabel = TEXT("Reroll");
+		const FString LockLabel = (Item && Item->bLocked) ? FString(TEXT("Unlock")) : FString(TEXT("Lock"));
+		float LabelSize = SizeSmall;
+		for (const FString* Label : { &UpgradeLabel, &RerollLabel, &LockLabel })
+		{
+			LabelSize = FMath::Min(LabelSize, FitSize(*Label, SizeSmall, BW - 10.0f * S));
+		}
+		auto ActionButton = [this, LabelSize](const FBox2D& Box, const FString& Label, EButton Id, const FLinearColor& Base, bool bEnabled)
+		{
+			Button(Box, FString(), Id, 0, Base, bEnabled, false, LabelSize);
+			Text(Label, Box.GetCenter().X, Box.GetCenter().Y, bEnabled ? FLinearColor::White : DisabledText, LabelSize, true, true);
+		};
+		ActionButton(UpRect, UpgradeLabel, EButton::ItemUpgrade, GreenButton, bCanUpgrade && GameMode->GetPearls() >= TD::UpgradeCost(*Item));
+		ActionButton(RerollRect, RerollLabel, EButton::ItemReroll, ButtonColor, Item && !bUnique && GameMode->GetPearls() >= TD::RerollCost(*Item));
+		ActionButton(LockRect, LockLabel, EButton::ItemLock, ButtonColor, Item != nullptr);
+
 		const int32 Auto = GameMode->GetAutoSalvage();
 		// off looks disabled (dark button, dim label) but stays clickable so it can be turned on
-		Button(AutoRect, FString(), EButton::CycleAutoSalvage, 0, Auto > 0 ? ButtonColor : DisabledButton, true, Auto > 0, SizeSmall);
+		Button(AutoRect, FString(), EButton::CycleAutoSalvage, 0, Auto > 0 ? ButtonColor : DisabledButton, true, Auto > 0, LabelSize);
 		{
 			// label plus one dot per rarity being salvaged (Common, Rare, Epic), in the rarity colour; no dots when off
-			const FString AutoLabel = TEXT("Auto-salvage");
-			const float Dot = 10.0f * S, DotGap = 5.0f * S, LabelGap = 8.0f * S;
+			const FString AutoLabel = TEXT("Auto");
+			const float Dot = 8.0f * S, DotGap = 4.0f * S, LabelGap = 6.0f * S;
 			const int32 DotCount = FMath::Clamp(Auto, 0, 3);
-			const float MaxDotsW = Dot * 3.0f + DotGap * 2.0f;	// the label keeps one size whatever the setting
 			const float DotsW = DotCount > 0 ? LabelGap + Dot * DotCount + DotGap * (DotCount - 1) : 0.0f;
-			const float LabelSize = FitSize(AutoLabel, SizeSmall, AutoRect.GetSize().X - 14.0f * S - MaxDotsW - LabelGap);
-			const float LabelW = MeasureText(AutoLabel, LabelSize).X;
+			const float MaxDotsW = LabelGap + Dot * 3.0f + DotGap * 2.0f;
+			const float AutoSize = FMath::Min(LabelSize, FitSize(AutoLabel, SizeSmall, AutoRect.GetSize().X - 12.0f * S - MaxDotsW));
+			const float LabelW = MeasureText(AutoLabel, AutoSize).X;
 			const FVector2D C = AutoRect.GetCenter();
-			const float Left = C.X - (LabelW + DotsW) * 0.5f;
-			Text(AutoLabel, Left, C.Y, Auto > 0 ? FLinearColor::White : DisabledText, LabelSize, false, true);
+			const float Left = FMath::RoundToFloat(C.X - (LabelW + DotsW) * 0.5f);
+			Text(AutoLabel, Left, C.Y, Auto > 0 ? FLinearColor::White : DisabledText, AutoSize, false, true);
 			for (int32 r = 0; r < DotCount; ++r)
 			{
 				const float DX = Left + LabelW + LabelGap + r * (Dot + DotGap);
@@ -1098,22 +1434,36 @@ void ATDHUD::DrawStorage(ATDGameMode* GameMode, ATDPlayerController* PC)
 				RoundFill(DotRect, Lighten(TD::RarityColor((ETDRarity)r), 0.2f), Dot * 0.5f);
 			}
 		}
+
+		// the costs and details that the short labels leave out
 		if (AutoRect.IsInside(MousePos))
 		{
-			SetTip({ { TEXT("Auto-salvage drops"), AccentColor }, { TEXT("Drops of the chosen rarities turn straight into pearls instead of going to storage"), FLinearColor::White },
+			static const TCHAR* const AutoModes[] = { TEXT("Off"), TEXT("Common"), TEXT("Common and Rare"), TEXT("Common, Rare and Epic") };
+			SetTip({ { FString::Printf(TEXT("Auto-salvage: %s"), AutoModes[FMath::Clamp(Auto, 0, 3)]), AccentColor },
+				{ TEXT("Drops of the chosen rarities turn straight into pearls instead of going to storage"), FLinearColor::White },
 				{ TEXT("Click to cycle: Off, Common, up to Rare, up to Epic"), DimText } });
 		}
-		if (Item && LockRect.IsInside(MousePos))
+		else if (UpRect.IsInside(MousePos))
+		{
+			SetTip({ { Item && bCanUpgrade ? FString::Printf(TEXT("Upgrade for %d pearls"), TD::UpgradeCost(*Item)) : FString(TEXT("Upgrade")), PearlColor },
+				{ Item ? FString::Printf(TEXT("+%d item levels: its bonuses grow, drawbacks stay the same (item level %d now)"), TD::ItemUpgradeLevels, Item->Level)
+					: FString::Printf(TEXT("+%d item levels: its bonuses grow, drawbacks stay the same"), TD::ItemUpgradeLevels), FLinearColor::White } });
+		}
+		else if (RerollRect.IsInside(MousePos))
+		{
+			if (bUnique)
+			{
+				SetTip({ { TEXT("Uniques can't be rerolled"), UniqueColor }, { TEXT("A unique is one of a kind. It can still be upgraded."), FLinearColor::White } });
+			}
+			else
+			{
+				SetTip({ { Item ? FString::Printf(TEXT("Reroll for %d pearls"), TD::RerollCost(*Item)) : FString(TEXT("Reroll")), PearlColor },
+					{ TEXT("Turns it into a different item of the same slot, rarity and level"), FLinearColor::White } });
+			}
+		}
+		else if (LockRect.IsInside(MousePos))
 		{
 			SetTip({ { TEXT("Lock"), PearlColor }, { TEXT("A locked item can't be salvaged, and Sort leaves it in its place"), FLinearColor::White } });
-		}
-		if (Item && UpRect.IsInside(MousePos))
-		{
-			SetTip({ { TEXT("Upgrade"), PearlColor }, { FString::Printf(TEXT("+%d item levels: its bonuses grow, drawbacks stay the same (item level %d now)"), TD::ItemUpgradeLevels, Item->Level), FLinearColor::White } });
-		}
-		else if (Item && RerollRect.IsInside(MousePos))
-		{
-			SetTip({ { TEXT("Reroll"), PearlColor }, { TEXT("Turns it into a different item of the same slot, rarity and level"), FLinearColor::White } });
 		}
 	}
 }

@@ -29,6 +29,8 @@ class ATDHUD : public AHUD
 	GENERATED_BODY()
 
 public:
+	/** Dev: marks a boon card as picked, waiting for the confirming click */
+	void DebugSelectBoon(int32 Boon) { PendingBoon = Boon; }
 
 	virtual void DrawHUD() override;
 
@@ -113,7 +115,8 @@ public:
 		ConfirmYes,
 		ConfirmNo,
 		Retry,
-		TargetCycle	// Param: -1 previous, 1 next
+		TargetCycle,	// Param: -1 previous, 1 next
+		MoreStats	// tower panel: show or hide the secondary stats
 	};
 
 	/** For the UI test: centre of a button drawn last frame */
@@ -288,6 +291,8 @@ protected:
 	float WrappedColoredText(const TArray<TPair<FString, FLinearColor>>& Parts, float X, float Y, float W, float Size, float LineH, bool bDraw = true);
 
 	/** Panel title row: icon and title on the left, a short note aligned right */
+	void StatCard(const FBox2D& Card, const FString& Value, const FString& Caption, const FLinearColor& StatColor, const FString& Tag);
+	float StatChip(float X, float Y, const FString& Label, const FLinearColor& Color, float MaxW);
 	void PanelHeader(UTexture2D* Texture, float X, float Y, float W, const FString& Title, const FLinearColor& TitleColor, const FString& Note, const FLinearColor& NoteColor);
 
 	/** Dim label on the left, value aligned right */
@@ -380,11 +385,18 @@ protected:
 	float PreviewPillBottom = 0.0f;
 	FBox2D TopRightRect = FBox2D(ForceInit);
 
+	/** Tower panel: the secondary stats box is open (More stats) */
+	bool bMoreStats = false;
+	/** Boon offer: the card picked once, taken on a second click (-1: none) */
+	int32 PendingBoon = -1;
+
 	/** UI scale relative to a 1080p viewport */
 	float UIScale = 1.0f;
 
 	/** Text and MeasureText use the bold face at any size while this is set (see TGuardValue in DrawTopBar) */
 	bool bBoldText = false;
+	/** Text draws without its outline and drop shadow while this is set (text on the tower panel's pills) */
+	bool bPlainText = false;
 
 	FVector2D MousePos = FVector2D(-1, -1);
 };

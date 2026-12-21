@@ -1,5 +1,5 @@
 ﻿// Aquatic Tower Defense - isometric underwater tower defense with mazing.
-// Dev model gallery (ATDGallery): each model as built now next to its detailed version, for previews.
+// Dev model gallery (ATDGallery): models as the game builds them, a few to a page, for previews.
 
 #include "TDDevTools.h"
 #include "TDPlayerController.h"
@@ -13,10 +13,10 @@
 #include "UnrealClient.h"
 #include "GameFramework/HUD.h"
 
-void ATDPlayerController::ATDGallery(int32 PairsPerPage, int32 First, int32 Last)
+void ATDPlayerController::ATDGallery(int32 ModelsPerPage, int32 First, int32 Last)
 {
 #if !UE_BUILD_SHIPPING
-	DevTask = MakeShared<FTDGallery>(this, PairsPerPage, First, Last);
+	DevTask = MakeShared<FTDGallery>(this, ModelsPerPage, First, Last);
 #endif
 }
 
@@ -97,9 +97,9 @@ namespace
 	}
 }
 
-FTDGallery::FTDGallery(ATDPlayerController* InPC, int32 InPairsPerPage, int32 InFirst, int32 InLast)
+FTDGallery::FTDGallery(ATDPlayerController* InPC, int32 InModelsPerPage, int32 InFirst, int32 InLast)
 	: PC(InPC)
-	, PairsPerPage(FMath::Clamp(InPairsPerPage, 1, 16))
+	, ModelsPerPage(FMath::Clamp(InModelsPerPage, 1, 16))
 	, First(InFirst < 0 ? 0 : FMath::Min(InFirst, (int32)ETDModel::Count - 1))
 	, Last(InLast < 0 ? (int32)ETDModel::Count - 1 : FMath::Clamp(InLast, 0, (int32)ETDModel::Count - 1))
 {
@@ -127,7 +127,7 @@ FTDGallery::FTDGallery(ATDPlayerController* InPC, int32 InPairsPerPage, int32 In
 	}
 	Next = 0;
 	Timer = 1.0f;
-	UE_LOG(LogAquaticTowerDefense, Display, TEXT("GALLERY models %d to %d, %d per page"), First, Last, PairsPerPage);
+	UE_LOG(LogAquaticTowerDefense, Display, TEXT("GALLERY models %d to %d, %d per page"), First, Last, ModelsPerPage);
 }
 
 void FTDGallery::ClearPage()
@@ -146,7 +146,7 @@ void FTDGallery::BuildPage()
 {
 	ATDPlayerController* P = PC.Get();
 	UWorld* World = P->GetWorld();
-	const int32 Count = FMath::Min(PairsPerPage, Ids.Num() - Next);
+	const int32 Count = FMath::Min(ModelsPerPage, Ids.Num() - Next);
 	const int32 Cols = Count <= 2 ? Count : FMath::DivideAndRoundUp(Count, 2);
 	const int32 Rows = FMath::DivideAndRoundUp(Count, Cols);
 
@@ -163,8 +163,7 @@ void FTDGallery::BuildPage()
 	const FVector Ahead = FRotator(0.0f, ViewYaw, 0.0f).Vector();
 	const float SinPitch = FMath::Sin(FMath::DegreesToRadians(-ViewPitch));
 	const float CosPitch = FMath::Cos(FMath::DegreesToRadians(-ViewPitch));
-	const float Sep = Reach * 2.3f;
-	const float CellW = Sep * 2.25f;
+	const float CellW = Reach * 2.6f;
 	const float CellScreenH = (Reach * 2.0f * SinPitch + Height * CosPitch) * 1.45f;
 	const float CellD = CellScreenH / SinPitch;
 
@@ -180,32 +179,27 @@ void FTDGallery::BuildPage()
 		const int32 Col = i % Cols;
 		const int32 Row = i / Cols;
 		const FVector Center = GalleryOrigin + Right * ((Col - (Cols - 1) * 0.5f) * CellW) + Ahead * (((Rows - 1) * 0.5f - Row) * CellD);
-		for (int32 Detail = 0; Detail < 2; ++Detail)
 		{
-			const FVector At = Center + Right * ((Detail == 0 ? -0.5f : 0.5f) * Sep);
+			const FVector At = Center;
 			// -ATDGalleryYaw=<deg> turns every model, e.g. 135 for a side view
 			float ModelYaw = 200.0f;
 			FParse::Value(FCommandLine::Get(), TEXT("ATDGalleryYaw="), ModelYaw);
 			AActor* Holder = SpawnHolder(World, At, FRotator(0.0f, ModelYaw, 0.0f));
 			FTDModelOptions Options;
 			Options.MinSize = GameMinSize(Id);
-			Options.Detail = (int8)Detail;
 			const FTDModelInstance Model = TD::BuildModel(Holder, Holder->GetRootComponent(), Id, Options);
-			// -ATDGalleryTail=<deg> turns every Tail pivot as a wag would (the current column one way, the detailed the other),
-			// to check that the fins stay joined on
+			// -ATDGalleryTail=<deg> turns every Tail pivot as a wag would, to check that the fins stay joined on
 			float TailYaw = 0.0f;
 			if (FParse::Value(FCommandLine::Get(), TEXT("ATDGalleryTail="), TailYaw))
 			{
 				for (USceneComponent* Tail : Model.FindAll(TEXT("Tail")))
 				{
-					Tail->SetRelativeRotation(FRotator(0.0f, Detail == 0 ? -TailYaw : TailYaw, 0.0f));
+					Tail->SetRelativeRotation(FRotator(0.0f, TailYaw, 0.0f));
 				}
 			}
 			Spawned.Add(Holder);
-			AddLabel(Stage, At - Ahead * Reach * 1.25f, Detail == 0 ? TEXT("current") : TEXT("detailed"), LabelSize * 0.7f,
-				Detail == 0 ? FColor(200, 200, 200) : FColor(255, 220, 120));
 		}
-		AddLabel(Stage, Center - Ahead * (Reach * 1.25f + LabelSize * 2.2f), TD::ModelName(Id), LabelSize, FColor::White);
+		AddLabel(Stage, Center - Ahead * (Reach * 1.25f + LabelSize * 0.8f), TD::ModelName(Id), LabelSize, FColor::White);
 		PageNames += FString::Printf(TEXT("%s%d %s"), i ? TEXT(", ") : TEXT(""), (int32)Id, TD::ModelName(Id));
 	}
 

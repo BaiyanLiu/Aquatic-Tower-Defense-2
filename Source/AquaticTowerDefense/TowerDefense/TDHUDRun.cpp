@@ -490,9 +490,13 @@ void ATDHUD::DrawBoonMenu(ATDGameMode* GameMode)
 	DrawSeaBackdrop(0.6f);
 
 	const TArray<int32>& Offer = GameMode->GetBoonOffer();
-	const float BaseW = 880.0f;
-	const float CardH = 280.0f;	// room for a cursed boon's drawback line
-	const float ContentH = 28.0f + 92.0f + CardH + 20.0f + 26.0f + 24.0f;
+	if (!Offer.Contains(PendingBoon))
+	{
+		PendingBoon = -1;
+	}
+	const float BaseW = 720.0f;
+	const float CardH = 244.0f;	// room for a cursed boon's drawback line
+	const float ContentH = 22.0f + 72.0f + CardH + 16.0f + 26.0f + 20.0f;
 	const float SavedScale = UIScale;
 	UIScale = FMath::Min3(UIScale, H * 0.97f / ContentH, W * 0.97f / BaseW);
 	const float S = UIScale;
@@ -506,8 +510,8 @@ void ATDHUD::DrawBoonMenu(ATDGameMode* GameMode)
 	RoundFrame(Box, WithAlpha(VioletColor, 0.45f), RadiusPanel * S, 1.0f * S);
 	PanelDecor(Box, VioletColor);
 
-	float Y = Box.Min.Y + 28.0f * S;
-	Text(TEXT("Choose a boon"), CX, Y + 16.0f * S, VioletColor, 34.0f, true, true);
+	float Y = Box.Min.Y + 22.0f * S;
+	Text(TEXT("Choose a boon"), CX, Y + 13.0f * S, VioletColor, 28.0f, true, true);
 	const int32 Cleared = GameMode->GetWavesCleared();
 	FString Sub = TEXT("One of these stays for the rest of the run");
 	if (GameMode->GetWave() == 0)
@@ -518,8 +522,8 @@ void ATDHUD::DrawBoonMenu(ATDGameMode* GameMode)
 	{
 		Sub = FString::Printf(TEXT("Wave %d cleared: "), Cleared) + Sub.ToLower();
 	}
-	Text(Sub, CX, Y + 58.0f * S, DimText, FitSize(Sub, SizeField, BoxW - 60.0f * S), true, true);
-	Y += 92.0f * S;
+	Text(Sub, CX, Y + 46.0f * S, DimText, FitSize(Sub, SizeField, BoxW - 60.0f * S), true, true);
+	Y += 72.0f * S;
 
 	const float Left = Box.Min.X + 30.0f * S;
 	const float InnerW = BoxW - 60.0f * S;
@@ -531,7 +535,7 @@ void ATDHUD::DrawBoonMenu(ATDGameMode* GameMode)
 	}
 	else
 	{
-		const float Gap = 18.0f * S;
+		const float Gap = 14.0f * S;
 		const int32 Count = Offer.Num();
 		const float CardW = (InnerW - Gap * (TD::BoonOfferSize - 1)) / TD::BoonOfferSize;
 		const float RowW = Count * CardW + (Count - 1) * Gap;
@@ -542,12 +546,19 @@ void ATDHUD::DrawBoonMenu(ATDGameMode* GameMode)
 			const bool bCursed = TD::IsCursed((ETDBoon)Boon);
 			const FBox2D Card(FVector2D(X0 + i * (CardW + Gap), Y), FVector2D(X0 + i * (CardW + Gap) + CardW, Y + CardH * S));
 			const bool bHovered = Card.IsInside(MousePos);
+			const bool bPending = Boon == PendingBoon;
 			const FLinearColor CursedFill = SRGB(56, 16, 40, 0.94f);
 			if (bCursed)
 			{
 				Glow(Card, WithAlpha(CursedColor, bHovered ? 0.35f : 0.2f), RadiusButton * S, 12.0f * S);
 			}
-			Button(Card, TEXT(""), EButton::PickBoon, Boon, bCursed ? CursedFill : (bHovered ? SupportButton : ButtonColor), true, bHovered && !bCursed, SizeBody);
+			Button(Card, TEXT(""), EButton::PickBoon, Boon, bCursed ? CursedFill : (bHovered || bPending ? SupportButton : ButtonColor), true, (bHovered || bPending) && !bCursed, SizeBody);
+			if (bPending)
+			{
+				// the picked card: a bright frame until the second click takes it
+				Glow(Card, WithAlpha(AccentColor, 0.3f), RadiusButton * S, 12.0f * S);
+				RoundFrame(Card, AccentColor, RadiusButton * S, 2.5f * S);
+			}
 			if (bCursed)
 			{
 				// dark red rim, a CURSED tag on the left and the score bonus on the right
@@ -559,33 +570,37 @@ void ATDHUD::DrawBoonMenu(ATDGameMode* GameMode)
 				const float TagW = MeasureText(Tag, SizeSmall).X + TagPad * 2.0f;
 				const FBox2D TagRect(FVector2D(Card.Min.X + 10.0f * S, TagY), FVector2D(Card.Min.X + 10.0f * S + TagW, TagY + TagH));
 				RoundFill(TagRect, WithAlpha(CursedColor * 0.4f, 0.95f), TagH * 0.5f);
-				Text(Tag, TagRect.GetCenter().X, TagRect.GetCenter().Y, Lighten(CursedColor, 0.3f), SizeSmall, true, true);
-				const FString Bonus = FString::Printf(TEXT("+%d%% score"), FMath::RoundToInt(TD::BoonScore((ETDBoon)Boon) * 100));
-				const float BonusW = MeasureText(Bonus, SizeSmall).X + TagPad * 2.0f;
-				const FBox2D BonusRect(FVector2D(Card.Max.X - 10.0f * S - BonusW, TagY), FVector2D(Card.Max.X - 10.0f * S, TagY + TagH));
-				RoundFill(BonusRect, WithAlpha(PearlColor * 0.3f, 0.95f), TagH * 0.5f);
-				Text(Bonus, BonusRect.GetCenter().X, BonusRect.GetCenter().Y, Lighten(PearlColor, 0.2f), SizeSmall, true, true);
+				{
+					TGuardValue<bool> Plain(bPlainText, true);
+					Text(Tag, TagRect.GetCenter().X, TagRect.GetCenter().Y, Lighten(CursedColor, 0.3f), SizeSmall, true, true);
+					const FString Bonus = FString::Printf(TEXT("+%d%% score"), FMath::RoundToInt(TD::BoonScore((ETDBoon)Boon) * 100));
+					const float BonusW = MeasureText(Bonus, SizeSmall).X + TagPad * 2.0f;
+					const FBox2D BonusRect(FVector2D(Card.Max.X - 10.0f * S - BonusW, TagY), FVector2D(Card.Max.X - 10.0f * S, TagY + TagH));
+					RoundFill(BonusRect, WithAlpha(PearlColor * 0.3f, 0.95f), TagH * 0.5f);
+					Text(Bonus, BonusRect.GetCenter().X, BonusRect.GetCenter().Y, Lighten(PearlColor, 0.2f), SizeSmall, true, true);
+				}
 			}
 
-			const float IconSize = 76.0f * S;
-			const FVector2D IconMin(Card.GetCenter().X - IconSize * 0.5f, Card.Min.Y + 26.0f * S);
-			Glow(FBox2D(IconMin, IconMin + FVector2D(IconSize, IconSize)).ExpandBy(-10.0f * S), WithAlpha(VioletColor, bHovered ? 0.35f : 0.18f), IconSize * 0.5f, 14.0f * S);
+			const float IconSize = 56.0f * S;
+			const FVector2D IconMin(Card.GetCenter().X - IconSize * 0.5f, Card.Min.Y + (bCursed ? 30.0f : 20.0f) * S);
+			Glow(FBox2D(IconMin, IconMin + FVector2D(IconSize, IconSize)).ExpandBy(-10.0f * S), WithAlpha(VioletColor, bHovered || bPending ? 0.35f : 0.18f), IconSize * 0.5f, 12.0f * S);
 			Icon(BoonIcon(Boon), FBox2D(IconMin, IconMin + FVector2D(IconSize, IconSize)));
 
 			const FString Name = TD::BoonName((ETDBoon)Boon);
-			Text(Name, Card.GetCenter().X, Card.Min.Y + 128.0f * S, FLinearColor::White, FitSize(Name, SizeHeading, CardW - 20.0f * S), true, true);
-			const float TextW = CardW - 36.0f * S;
+			Text(Name, Card.GetCenter().X, Card.Min.Y + (bCursed ? 104.0f : 96.0f) * S, FLinearColor::White, FitSize(Name, SizeHeading, CardW - 20.0f * S), true, true);
+			const float TextW = CardW - 24.0f * S;
 			const FString Desc = TD::BoonDescription((ETDBoon)Boon);
-			const float DescY = Card.Min.Y + 152.0f * S;
-			const float DescH = WrappedTextCentered(Desc, Card.GetCenter().X, DescY, TextW, InfoText, SizeField, 21.0f * S);
+			const float DescY = Card.Min.Y + (bCursed ? 124.0f : 116.0f) * S;
+			const float DescH = WrappedTextCentered(Desc, Card.GetCenter().X, DescY, TextW, InfoText, SizeSmall, 18.0f * S);
 			if (bCursed)
 			{
-				WrappedTextCentered(TD::BoonDrawback((ETDBoon)Boon), Card.GetCenter().X, DescY + DescH + 6.0f * S, TextW, Lighten(LifeColor, 0.15f), SizeField, 21.0f * S);
+				WrappedTextCentered(TD::BoonDrawback((ETDBoon)Boon), Card.GetCenter().X, DescY + DescH + 4.0f * S, TextW, Lighten(LifeColor, 0.15f), SizeSmall, 18.0f * S);
 			}
-			Text(TEXT("Click to take"), Card.GetCenter().X, Card.Max.Y - 20.0f * S, bHovered ? AccentColor : DimText, SizeSmall, true, true);
+			Text(bPending ? TEXT("Click again to take") : TEXT("Click to choose"), Card.GetCenter().X, Card.Max.Y - 16.0f * S, bHovered || bPending ? AccentColor : DimText, SizeSmall, true, true);
 		}
 	}
-	Y += CardH * S + 20.0f * S;
+	Y += CardH * S + 16.0f * S;
+
 
 	// boons taken so far
 	TArray<FString> Taken;

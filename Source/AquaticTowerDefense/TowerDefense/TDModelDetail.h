@@ -1,5 +1,5 @@
 // Aquatic Tower Defense - isometric underwater tower defense with mazing.
-// The detail pass of the detailed models (atd.DetailedModels): extra parts added on top of the generated part tables.
+// The detail pass of the models: extra parts added on top of the generated part tables.
 
 #pragma once
 

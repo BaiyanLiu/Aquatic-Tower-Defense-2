@@ -236,11 +236,9 @@ protected:
 	TObjectPtr<UInstancedStaticMeshComponent> FishISM;
 	UPROPERTY()
 	TObjectPtr<UInstancedStaticMeshComponent> BubbleISM;
-	/** The detailed look: a bright catch light riding on each vent bubble */
+	/** A bright catch light riding on each vent bubble */
 	UPROPERTY()
 	TObjectPtr<UInstancedStaticMeshComponent> BubbleGlintISM;
-	/** Whether the range rings were made with the detailed (rounded) segments */
-	bool bRoundRings = false;
 	UPROPERTY()
 	TObjectPtr<USceneComponent> Manta;
 

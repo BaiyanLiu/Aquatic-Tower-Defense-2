@@ -346,16 +346,16 @@ namespace TDHUDStyle
 	constexpr float RadiusTile = 8.0f;
 
 	/** Top of the side panels, below the floating top clusters (before UI scale) */
-	constexpr float SideTop = 88.0f;
+	constexpr float SideTop = 76.0f;
 	/** Height of the floating top clusters (before UI scale) */
-	constexpr float TopClusterH = 62.0f;
+	constexpr float TopClusterH = 52.0f;
 
 	constexpr double ToastDuration = 2.6;
 	constexpr double FloaterDuration = 1.1;
 	constexpr int32 StorageColumns = 8;
 
 	/** Tower dock button height and panel header icon size (before UI scale) */
-	constexpr float DockSlotHeight = 104.0f;
+	constexpr float DockSlotHeight = 92.0f;
 	constexpr float HeaderIcon = 40.0f;
 
 	inline const TCHAR* const TabNames[] = { TEXT("Stats"), TEXT("Items"), TEXT("Skills") };

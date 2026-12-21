@@ -121,8 +121,6 @@ struct FTDModelOptions
 	TFunction<FLinearColor(const FLinearColor& Color, uint8 Flags)> Recolor;
 	/** Called for every created part */
 	TFunction<void(UStaticMeshComponent*)> OnPart;
-	/** -1 follows the atd.DetailedModels setting, 0 the original shapes, 1 the detailed ones */
-	int8 Detail = -1;
 };
 
 /** What a lit part is made of in the detailed models: picks its roughness, metalness and surface relief (M_ATD_Detail).
@@ -187,7 +185,7 @@ struct FTDMergedPart
 	FLinearColor Color = FLinearColor::White;
 	/** Sides of a round shape; 0 picks them from its size */
 	int32 Segments = 0;
-	/** Rounded edges and smoother curves (see TD::UseDetailedModels) */
+	/** Rounded edges and smoother curves (every model part; other merged parts such as rings stay plain) */
 	bool bDetailed = false;
 	/** What the part is made of in the detailed models */
 	ETDSurface Surface = ETDSurface::Auto;
@@ -262,16 +260,12 @@ namespace TD
 	/** Builds a model's pivots and parts under Parent: up to two shared merged meshes per pivot rather than a component per part */
 	FTDModelInstance BuildModel(AActor* Owner, USceneComponent* Parent, ETDModel Id, const FTDModelOptions& Options = FTDModelOptions());
 
-	/** Visits each merged mesh of a model with its pivot's index and whether it is the pivot's solid mesh. BuildModel makes a component of each.
-	 *  Detail: -1 follows atd.DetailedModels, 0 the original shapes, 1 the detailed ones. */
-	void ForEachModelMesh(ETDModel Id, float MinSize, const FVector& RootSpread, TFunctionRef<void(int32 PivotIndex, bool bSolid, const FTDMergedMesh& Merged)> Visit, int32 Detail = -1);
+	/** Visits each merged mesh of a model with its pivot's index and whether it is the pivot's solid mesh. BuildModel makes a component of each. */
+	void ForEachModelMesh(ETDModel Id, float MinSize, const FVector& RootSpread, TFunctionRef<void(int32 PivotIndex, bool bSolid, const FTDMergedMesh& Merged)> Visit);
 
 	/** Whether models load the sculpted meshes baked from the way-more-detail preview (atd.SculptedModels, Content/ATDModels) where one exists.
-	 *  They replace the detailed shapes, so they need atd.DetailedModels on as well. */
+	 *  They replace the detailed shapes. */
 	bool UseSculptedModels();
-
-	/** Whether models build with the detailed shapes: rounded box edges, smoother curves, rimmed cylinders and the extra detail parts (atd.DetailedModels) */
-	bool UseDetailedModels();
 
 	/** Name of a model for labels and logs */
 	const TCHAR* ModelName(ETDModel Id);
@@ -304,11 +298,11 @@ namespace TD
 	void PrewarmShadowMesh(const FTDMergedMesh& Merged);
 
 	/** GetMergedMesh(MakeMergedKey(Id), Parts) for meshes built outside the model tables (platforms, badges, seabed decor), but with the
-	 *  detailed shapes and detail parts while atd.DetailedModels is on (cached under its own key) */
+	 *  detailed shapes and detail parts (cached under its own key) */
 	const FTDMergedMesh& GetDetailedMergedMesh(uint64 Id, const TArray<FTDMergedPart>& Parts);
 
 	/** A seafloor prop sculpted as one connected surface and baked under Content/ATDModels (e.g. "DecorRocks0" for DecorRocks0.atdm),
-	 *  while atd.DetailedModels and atd.SculptedModels are on; null when they are off or the file is missing, so the caller builds its shapes */
+	 *  while atd.SculptedModels is on; null when it is off or the file is missing, so the caller builds its shapes */
 	const FTDMergedMesh* GetBakedPropMesh(const TCHAR* Name);
 
 	/** A static mesh of a vertex-coloured surface (TDSculpt's layout: colours already decoded for the mesh build) on the detail material

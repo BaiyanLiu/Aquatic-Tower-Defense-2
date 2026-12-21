@@ -983,7 +983,7 @@ bool ATDHUD::HandleClick(const FVector2D& ScreenPos)
 			continue;
 		}
 		// menu and dialog buttons (Lock, auto-salvage and the form buttons sit after them in the list but belong to the board UI)
-		const bool bBoardButton = Btn.Id == EButton::ItemLock || Btn.Id == EButton::ChooseForm || Btn.Id == EButton::CycleAutoSalvage || Btn.Id == EButton::TargetCycle;
+		const bool bBoardButton = Btn.Id == EButton::ItemLock || Btn.Id == EButton::ChooseForm || Btn.Id == EButton::CycleAutoSalvage || Btn.Id == EButton::TargetCycle || Btn.Id == EButton::MoreStats;
 		const bool bMenuButton = (Btn.Id >= EButton::MenuNewGame && !bBoardButton) || Btn.Id == EButton::Restart;
 		// an open question only takes its own Yes / No
 		if (GameMode && GameMode->GetPendingConfirm() != ETDConfirm::None && Btn.Id != EButton::ConfirmYes && Btn.Id != EButton::ConfirmNo)
@@ -1035,8 +1035,9 @@ bool ATDHUD::HandleClick(const FVector2D& ScreenPos)
 		case EButton::ConfirmNo:		GameMode->AnswerConfirm(false); break;
 		case EButton::Retry:			GameMode->RequestRetry(); break;
 		case EButton::TargetCycle:		PC->CycleTargeting(Btn.Param); break;
+		case EButton::MoreStats:		bMoreStats = !bMoreStats; break;
 		case EButton::SetupBack:		GameMode->CloseNewGameSetup(); break;
-		case EButton::PickBoon:			GameMode->PickBoon(Btn.Param); break;
+		case EButton::PickBoon:			if (Btn.Param == PendingBoon) { PendingBoon = -1; GameMode->PickBoon(Btn.Param); } else { PendingBoon = Btn.Param; } break;
 		case EButton::MenuMastery:		GameMode->OpenMenu(ETDMenu::Mastery); break;
 		case EButton::MasteryBack:		GameMode->OpenMenu(ETDMenu::Main); break;
 		// Param 0: the slot picker (Continue, Load); 1: the run's own slot at once (game over)
@@ -2187,7 +2188,7 @@ FVector2D ATDHUD::Text(const FString& InText, float X, float Y, const FLinearCol
 	}
 
 	// dark text (on the gold button) gets no outline or drop shadow, which would read as a doubled label
-	const bool bDarkText = Color.GetLuminance() < 0.08f;
+	const bool bDarkText = Color.GetLuminance() < 0.08f || bPlainText;
 	FSlateFontInfo FontInfo = MakeFont(Size, UIScale, bBoldText);
 	if (bDarkText)
 	{
@@ -2552,6 +2553,10 @@ void ATDHUD::DrawHUD()
 	DrawToasts();
 	DrawCursorHint(GameMode, PC);
 
+	if (GameMode->GetMenu() != ETDMenu::Boon)
+	{
+		PendingBoon = -1;	// a later boon offer starts with nothing picked
+	}
 	// (the setup screen opened from the game over card draws over it)
 	if (GameMode->IsGameOver() && GameMode->GetMenu() != ETDMenu::Setup)
 	{
@@ -2857,87 +2862,95 @@ float ATDHUD::DrawBrand(float X, float MidY, float Scale, bool bDraw)
 
 void ATDHUD::DrawTopBar(ATDGameMode* GameMode, ATDPlayerController* PC)
 {
-	// three floating glass clusters: brand and resources (left), next wave (centre, see DrawWavePreview), controls (right)
+	// floating glass at the top: pearls and lives (left), the wave pill (centre, see DrawWavePreview), storage, speed and menu (right)
 	const float S = UIScale;
 	const float W = Canvas->ClipX;
 	const float Margin = 14.0f * S;
 	const float Top = 12.0f * S;
 	const float ClusterH = TopClusterH * S;
 	const float MidY = Top + ClusterH * 0.5f;
-	const float Inner = 10.0f * S;
+	const FLinearColor Glyph(0.81f, 0.93f, 1.0f, 1.0f);	// line icons drawn on the buttons
+	const float Line = FMath::Max(2.0f, FMath::RoundToFloat(2.0f * S));
 
-	// a narrow screen drops the key caps from the buttons
-	const bool bCompact = W / S < 1300.0f;
+	// ---- right: storage (chest and slot count), speed and menu, each its own button; key names are in their tooltips ----
+	{
+		const float Gap = 8.0f * S;
+		const float Pad = 14.0f * S;
+		const float ChestW = 22.0f * S;
+		const int32 Used = GameMode->GetStorage().Num();
+		const int32 Capacity = GameMode->GetStorageCapacity();
+		const FString UsedText = FString::Printf(TEXT("%d"), Used);
+		const FString CapText = FString::Printf(TEXT("/%d"), Capacity);
+		const float UsedW = MeasureText(UsedText, SizeBody).X;
+		const float CapW = MeasureText(CapText, SizeSmall).X;
+		const float StorageW = Pad + ChestW + 9.0f * S + UsedW + CapW + Pad;
+		const FString SpeedText = FString::Printf(TEXT("%dx"), GameMode->GetGameSpeed());
+		const float SpeedW = FMath::Max(ClusterH, MeasureText(SpeedText, SizeBody).X + Pad * 2.0f);
+		const float MenuW = ClusterH;
 
-	// ---- right cluster: storage, speed, menu and the gold wave button ----
-	struct FBarButton
-	{
-		FString Label;
-		FString Key;
-		EButton Id;
-		FLinearColor Base;
-		bool bHighlighted;
-		float Width;
-	};
-	TArray<FBarButton> BarButtons;
-	{
-		const int32 Next = GameMode->GetWave() + 1;
-		const bool bFinalWaveOut = !GameMode->IsEndless() && GameMode->GetWave() >= TD::FinalWave;
-		const FString WaveLabel = bFinalWaveOut
-			? FString(TEXT("Final wave"))
-			: GameMode->IsWaveActive()
-			? FString::Printf(TEXT("Send wave %d early  +%d"), Next, GameMode->GetEarlyBonus())
-			: FString::Printf(TEXT("Release wave %d"), Next);
-		BarButtons.Add({ FString::Printf(TEXT("Storage  %d/%d"), GameMode->GetStorage().Num(), GameMode->GetStorageCapacity()), GameMode->GetKeyName(ETDBind::Storage), EButton::StorageToggle, ButtonColor, PC->IsStorageOpen(), 0.0f });
-		BarButtons.Add({ FString::Printf(TEXT("Speed %dx"), GameMode->GetGameSpeed()), GameMode->GetKeyName(ETDBind::Speed), EButton::Speed, ButtonColor, GameMode->GetGameSpeed() > 1, 0.0f });
-		BarButtons.Add({ TEXT("Menu"), FString::Printf(TEXT("Esc/%s"), *GameMode->GetKeyName(ETDBind::Pause)), EButton::Pause, ButtonColor, PC->IsPaused(), 0.0f });
-		BarButtons.Add({ WaveLabel, GameMode->GetKeyName(ETDBind::Wave), EButton::Wave, bFinalWaveOut ? ButtonColor : AmberButton, false, 0.0f });
-	}
-	const float BtnH = 42.0f * S;
-	const float BtnGap = 8.0f * S;
-	const float BtnPad = 14.0f * S;
-	float RightW = Inner * 2.0f - BtnGap;
-	for (FBarButton& Btn : BarButtons)
-	{
-		const float KeyW = bCompact ? 0.0f : FMath::Max(20.0f * S, MeasureText(Btn.Key, SizeCaption).X + 10.0f * S) + 8.0f * S;
-		// the wave call stands out by a slightly larger regular face (full bold read as too heavy)
-		Btn.Width = BtnPad * 2.0f + MeasureText(Btn.Label, Btn.Id == EButton::Wave ? SizeBody + 1.0f : SizeBody).X + KeyW;
-		RightW += Btn.Width + BtnGap;
-	}
-	TopRightRect = FBox2D(FVector2D(W - Margin - RightW, Top), FVector2D(W - Margin, Top + ClusterH));
-	FramedPanel(TopRightRect, PanelEdge);
-	{
-		float BX = TopRightRect.Min.X + Inner;
-		const float BY = MidY - BtnH * 0.5f;
-		for (const FBarButton& Btn : BarButtons)
+		float BX = W - Margin;
+		const FBox2D MenuRect(FVector2D(BX - MenuW, Top), FVector2D(BX, Top + ClusterH));
+		BX -= MenuW + Gap;
+		const FBox2D SpeedRect(FVector2D(BX - SpeedW, Top), FVector2D(BX, Top + ClusterH));
+		BX -= SpeedW + Gap;
+		const FBox2D StorageRect2(FVector2D(BX - StorageW, Top), FVector2D(BX, Top + ClusterH));
+		TopRightRect = FBox2D(StorageRect2.Min, MenuRect.Max);
+
+		// storage: a small chest, then used / capacity
+		Button(StorageRect2, FString(), EButton::StorageToggle, 0, ButtonColor, true, PC->IsStorageOpen(), SizeBody);
 		{
-			const FBox2D Rect(FVector2D(BX, BY), FVector2D(BX + Btn.Width, BY + BtnH));
-			Button(Rect, TEXT(""), Btn.Id, 0, Btn.Base, true, Btn.bHighlighted, SizeBody);
-			const bool bLight = IsLightFill(Btn.Base);
-			float LabelW = 0.0f;
+			const float GroupW = ChestW + 9.0f * S + UsedW + CapW;
+			const float GX = FMath::RoundToFloat(StorageRect2.GetCenter().X - GroupW * 0.5f);
+			const float ChestH = 17.0f * S;
+			const FBox2D Chest(FVector2D(GX, MidY - ChestH * 0.5f), FVector2D(GX + ChestW, MidY + ChestH * 0.5f));
+			RoundFrame(Chest, Glyph, 5.0f * S, Line);
+			// the lid's seam and the latch on it
+			const float SeamY = FMath::RoundToFloat(Chest.Min.Y + ChestH * 0.42f);
+			Fill(FBox2D(FVector2D(Chest.Min.X, SeamY), FVector2D(Chest.Max.X, SeamY + Line)), Glyph);
+			const float LatchW = 6.0f * S;
+			const FBox2D Latch(FVector2D(Chest.GetCenter().X - LatchW * 0.5f, SeamY - 2.0f * S), FVector2D(Chest.GetCenter().X + LatchW * 0.5f, SeamY + Line + 4.0f * S));
+			RoundFill(Latch, Glyph, 1.5f * S);
+			const float TX = Chest.Max.X + 9.0f * S;
+			Text(UsedText, TX, MidY, Used > Capacity ? LifeColor : FLinearColor::White, SizeBody, false, true);
+			// the smaller capacity sits on the count's baseline
+			const float Drop = (MeasureText(UsedText, SizeBody).Y - MeasureText(CapText, SizeSmall).Y) * 0.32f;
+			Text(CapText, TX + UsedW, MidY + Drop, DimText, SizeSmall, false, true);
+		}
+		if (StorageRect2.IsInside(MousePos))
+		{
+			SetTip({ { FString::Printf(TEXT("Storage  %d / %d"), Used, Capacity), AccentColor },
+				{ FString::Printf(TEXT("Items waiting to be equipped. Open or close it [%s]"), *GameMode->GetKeyName(ETDBind::Storage)), FLinearColor::White } });
+		}
+
+		Button(SpeedRect, SpeedText, EButton::Speed, 0, ButtonColor, true, GameMode->GetGameSpeed() > 1, SizeBody);
+		if (SpeedRect.IsInside(MousePos))
+		{
+			SetTip({ { FString::Printf(TEXT("Game speed %s"), *SpeedText), AccentColor },
+				{ FString::Printf(TEXT("Click or press %s to change it"), *GameMode->GetKeyName(ETDBind::Speed)), FLinearColor::White } });
+		}
+
+		// menu: three bars
+		Button(MenuRect, FString(), EButton::Pause, 0, ButtonColor, true, PC->IsPaused(), SizeBody);
+		{
+			const float BarW = 18.0f * S;
+			const float CX = MenuRect.GetCenter().X;
+			for (int32 i = -1; i <= 1; ++i)
 			{
-				const FLinearColor LabelColor = bLight ? DarkText : FLinearColor::White;
-				LabelW = Text(Btn.Label, BX + BtnPad, MidY, LabelColor, Btn.Id == EButton::Wave ? SizeBody + 1.0f : SizeBody, false, true).X;
+				const float Y = FMath::RoundToFloat(MidY + i * 6.0f * S - Line * 0.5f);
+				RoundFill(FBox2D(FVector2D(CX - BarW * 0.5f, Y), FVector2D(CX + BarW * 0.5f, Y + Line)), Glyph, Line * 0.5f);
 			}
-			if (!bCompact)
-			{
-				KeyCap(Btn.Key, BX + BtnPad + LabelW + 8.0f * S, MidY, bLight);
-			}
-			BX += Btn.Width + BtnGap;
+		}
+		if (MenuRect.IsInside(MousePos))
+		{
+			SetTip({ { TEXT("Menu"), AccentColor }, { FString::Printf(TEXT("Pause, save, settings and controls [Esc/%s]"), *GameMode->GetKeyName(ETDBind::Pause)), FLinearColor::White } });
 		}
 	}
 
-	// ---- left cluster: logo, then pearls, lives and wave ----
-	const float StatIcon = 30.0f * S;
+	// ---- left: pearls and lives ----
+	const float StatIcon = 28.0f * S;
 	const float ValueSize = SizeHeading;
 	const FString PearlText = FString::Printf(TEXT("%d"), GameMode->GetPearls());
 	const FString LivesText = FString::Printf(TEXT("%d"), GameMode->GetLives());
-	const bool bWaveActive = GameMode->IsWaveActive();
-	const int32 WaveNumber = bWaveActive ? GameMode->GetCurrentWaveNumber() : GameMode->GetWave();
-	const FString WaveText = FString::Printf(TEXT("%d"), WaveNumber);
-	// "/ 100" until the final wave is beaten, then "endless"
-	const FString WaveGoal = GameMode->IsEndless() ? FString(TEXT(" endless")) : FString::Printf(TEXT(" / %d"), TD::FinalWave);
-	const float WaveBarW = 120.0f * S;
 
 	if (GameMode->IsShowingFps())
 	{
@@ -2950,108 +2963,81 @@ void ATDHUD::DrawTopBar(ATDGameMode* GameMode, ATDPlayerController* PC)
 			FpsShownAt = Now();
 		}
 	}
-	const FString FpsText = FString::Printf(TEXT("%d"), FMath::RoundToInt(FpsShown));
+	const FString FpsText = FString::Printf(TEXT("%d FPS"), FMath::RoundToInt(FpsShown));
 
-	const float StatPad = 14.0f * S;
-	auto StatWidth = [this, StatIcon, ValueSize, S](const FString& Value, const FString& Caption, float MinValueW)
+	const float Pad = 16.0f * S;
+	const float StatGap = 16.0f * S;	// each side of a divider
+	const float IconGap = 8.0f * S;
+	float PearlW = 0.0f;
+	float LivesW = 0.0f;
 	{
-		const float ValueW = FMath::Max(MinValueW, FMath::Max(MeasureText(Value, ValueSize).X, MeasureText(Caption, SizeCaption).X));
-		return StatIcon + 8.0f * S + ValueW;
-	};
-	// the progress percent sits at the right end of the number's row, so room is kept for "100%" after the
-	// goal (always, so the panel doesn't change width when a wave starts; " endless" at wave 100+ needs it)
-	const float WavePercentRoom = 10.0f * S + MeasureText(TEXT("100%"), SizeCaption).X;
-	const float WaveValueW = FMath::Max(WaveBarW, MeasureText(WaveText, ValueSize).X + MeasureText(WaveGoal, SizeSmall).X + WavePercentRoom);
-	float StatsW = StatWidth(PearlText, TEXT("PEARLS"), 0.0f) + StatWidth(LivesText, TEXT("REEF LIVES"), 0.0f) + StatIcon + 8.0f * S + WaveValueW + StatPad * 2.0f;
+		TGuardValue<bool> Bold(bBoldText, true);
+		PearlW = MeasureText(PearlText, ValueSize).X;
+		LivesW = MeasureText(LivesText, ValueSize).X;
+	}
+	float LeftW = Pad + StatIcon + IconGap + PearlW + StatGap * 2.0f + StatIcon + IconGap + LivesW + Pad;
 	if (GameMode->IsShowingFps())
 	{
-		StatsW += StatPad + FMath::Max(MeasureText(FpsText, ValueSize).X, MeasureText(TEXT("FPS"), SizeCaption).X) + 4.0f * S;
+		LeftW += StatGap * 2.0f + MeasureText(FpsText, SizeSmall).X;
 	}
-
-	// the title goes first when the bar gets crowded (small window or large interface size)
-	const float BrandW = DrawBrand(0.0f, MidY, S, false) + 16.0f * S;	// + room for the divider
-	const bool bShowBrand = Margin + Inner * 2.0f + BrandW + StatsW + 24.0f * S < TopRightRect.Min.X;
-	// the same 4 px of extra padding on both ends, plus the gap after the brand divider
-	const float LeftW = Inner * 2.0f + 8.0f * S + (bShowBrand ? BrandW + 6.0f * S : 0.0f) + StatsW;
-
 	TopLeftRect = FBox2D(FVector2D(Margin, Top), FVector2D(Margin + LeftW, Top + ClusterH));
 	FramedPanel(TopLeftRect, PanelEdge);
-	float X = TopLeftRect.Min.X + Inner + 4.0f * S;
+	float X = TopLeftRect.Min.X + Pad;
 
-	if (bShowBrand)
+	auto Divider = [this, &X, MidY, StatGap, S]()
 	{
-		DrawBrand(X, MidY, S);
-		X += BrandW;
-		// divider
-		Fill(FBox2D(FVector2D(X - 8.0f * S, Top + 14.0f * S), FVector2D(X - 8.0f * S + FMath::Max(1.0f, FMath::RoundToFloat(S)), Top + ClusterH - 14.0f * S)), WithAlpha(PanelEdge, 0.25f));
-		X += 6.0f * S;
-	}
-
-	// icon, value and a small caption underneath; hovering shows what it means
-	auto Stat = [this, &X, MidY, StatIcon, ValueSize, S](ETDMiscIcon Which, const FString& Value, const FLinearColor& Color, const FString& Caption, float MinValueW, const TCHAR* Title, const FString& Help)
+		X += StatGap;
+		Fill(FBox2D(FVector2D(FMath::RoundToFloat(X), MidY - 12.0f * S), FVector2D(FMath::RoundToFloat(X) + FMath::Max(1.0f, FMath::RoundToFloat(S)), MidY + 12.0f * S)), WithAlpha(PanelEdge, 0.3f));
+		X += StatGap;
+	};
+	// icon and value, with what it means on hover
+	auto Stat = [this, &X, MidY, StatIcon, ValueSize, IconGap](ETDMiscIcon Which, const FString& Value, const FLinearColor& Color, float ValueW, const TCHAR* Title, const FString& Help)
 	{
 		const float X0 = X;
 		Icon(TDIcons::Misc(Which), FBox2D(FVector2D(X, MidY - StatIcon * 0.5f), FVector2D(X + StatIcon, MidY + StatIcon * 0.5f)));
-		X += StatIcon + 8.0f * S;
-		const float ValueW = Text(Value, X, MidY - 8.0f * S, Color, ValueSize, false, true).X;
-		Text(Caption, X, MidY + 13.0f * S, DimText, SizeCaption, false, true);
-		X += FMath::Max(MinValueW, FMath::Max(ValueW, MeasureText(Caption, SizeCaption).X));
+		X += StatIcon + IconGap;
+		{
+			TGuardValue<bool> Bold(bBoldText, true);
+			Text(Value, X, MidY, Color, ValueSize, false, true);
+		}
+		X += ValueW;
 		if (FBox2D(FVector2D(X0, MidY - StatIcon * 0.6f), FVector2D(X, MidY + StatIcon * 0.6f)).IsInside(MousePos))
 		{
 			SetTip({ { Title, Color }, { Help, FLinearColor::White } });
 		}
 	};
 
-	Stat(ETDMiscIcon::Pearl, PearlText, PearlColor, TEXT("PEARLS"), 0.0f, TEXT("Pearls"), TEXT("Spend them on towers and skills. Earned from kills and waves."));
-	X += StatPad;
+	Stat(ETDMiscIcon::Pearl, PearlText, PearlColor, PearlW, TEXT("Pearls"), TEXT("Spend them on towers and skills. Earned from kills and waves."));
+	Divider();
 	{
 		const float FlashAge = (float)(Now() - LivesFlashStart);
 		const bool bFlash = FlashAge < 1.5f;
 		const FLinearColor LivesColor = bFlash ? FMath::Lerp(FLinearColor(1.0f, 0.15f, 0.15f), LifeColor, FlashAge / 1.5f) : LifeColor;
-		const float LivesX = X + StatIcon + 8.0f * S + MeasureText(LivesText, ValueSize).X;
-		Stat(ETDMiscIcon::Life, LivesText, LivesColor, TEXT("REEF LIVES"), 0.0f, TEXT("Reef lives"), TEXT("Lost when creatures reach the reef. The game ends at zero."));
+		const float LivesX = X + StatIcon + IconGap + LivesW;
+		Stat(ETDMiscIcon::Life, LivesText, LivesColor, LivesW, TEXT("Reef lives"), TEXT("Lost when creatures reach the reef. The game ends at zero."));
 		if (bFlash)
 		{
 			Text(FString::Printf(TEXT("-%d"), LivesFlashAmount), LivesX + 6.0f * S, MidY - 8.0f * S - FlashAge * 8.0f * S, WithAlpha(FLinearColor(1.0f, 0.25f, 0.25f), 1.0f - FlashAge / 1.5f), SizeBody, false, true);
 		}
-		X += StatPad;
 	}
-
-	// wave: number, goal and a progress bar while creatures are out
-	{
-		const float X0 = X;
-		Icon(TDIcons::Misc(ETDMiscIcon::Wave), FBox2D(FVector2D(X, MidY - StatIcon * 0.5f), FVector2D(X + StatIcon, MidY + StatIcon * 0.5f)));
-		X += StatIcon + 8.0f * S;
-		const float NumW = Text(WaveText, X, MidY - 8.0f * S, FLinearColor::White, ValueSize, false, true).X;
-		Text(WaveGoal, X + NumW, MidY - 6.0f * S, DimText, SizeSmall, false, true);
-		if (bWaveActive)
-		{
-			const float Progress = FMath::Clamp(GameMode->GetCurrentWaveProgress(), 0.0f, 1.0f);
-			const FString Percent = FString::Printf(TEXT("%d%%"), FMath::RoundToInt(Progress * 100));
-			Text(Percent, X + WaveValueW - MeasureText(Percent, SizeCaption).X, MidY - 7.0f * S, AccentColor, SizeCaption, false, true);
-			const FBox2D Track(FVector2D(X, MidY + 11.0f * S), FVector2D(X + WaveValueW, MidY + 17.0f * S));
-			RoundFill(Track, TrackColor, 3.0f * S);
-			if (Progress > 0.0f)
-			{
-				RoundFill(FBox2D(Track.Min, FVector2D(Track.Min.X + FMath::Max(6.0f * S, Track.GetSize().X * Progress), Track.Max.Y)), AccentColor, 3.0f * S);
-			}
-		}
-		else
-		{
-			Text(TEXT("WAVE"), X, MidY + 13.0f * S, DimText, SizeCaption, false, true);
-		}
-		X += WaveValueW;
-		if (FBox2D(FVector2D(X0, MidY - StatIcon * 0.6f), FVector2D(X, MidY + StatIcon * 0.6f)).IsInside(MousePos))
-		{
-			SetTip({ { TEXT("Wave"), FLinearColor::White }, { TEXT("Waves released so far, with progress through the latest one. Every 10th wave brings a boss, and beating wave 100 wins the game. Endless mode follows, where creatures grow much stronger every wave."), FLinearColor::White } });
-		}
-	}
-
 	if (GameMode->IsShowingFps())
 	{
-		X += StatPad;
-		Text(FpsText, X, MidY - 8.0f * S, KelpColor, ValueSize, false, true);
-		Text(TEXT("FPS"), X, MidY + 13.0f * S, DimText, SizeCaption, false, true);
+		Divider();
+		Text(FpsText, X, MidY, KelpColor, SizeSmall, false, true);
+	}
+
+	// the coral sprig and bubbles that grew beside the title now sit at the pill's right end
+	{
+		const double T = Now();
+		CoralSprig(FVector2D(TopLeftRect.Max.X + 3.0f * S, TopLeftRect.Max.Y + 2.0f * S), 20.0f * S, FLinearColor(1.0f, 0.45f, 0.5f, 0.8f));
+		struct FBubbleSpot { float DX; float DY; float Diameter; };
+		static const FBubbleSpot Bubbles[] = { { 14.0f, -6.0f, 7.0f }, { 20.0f, -15.0f, 5.0f }, { 16.0f, -22.0f, 3.5f } };
+		for (int32 i = 0; i < UE_ARRAY_COUNT(Bubbles); ++i)
+		{
+			const FBubbleSpot& Spot = Bubbles[i];
+			const float Bob = (float)FMath::Sin(T * 0.5 + i * 1.3) * 1.0f * S;
+			Bubble(FVector2D(TopLeftRect.Max.X + Spot.DX * S, MidY + Spot.DY * S + Bob), Spot.Diameter * 0.5f * S, AccentColor);
+		}
 	}
 }
 
@@ -3065,7 +3051,7 @@ void ATDHUD::DrawDock(ATDGameMode* GameMode, ATDPlayerController* PC)
 {
 	const float S = UIScale;
 	const int32 Count = TD::TowerTypeCount;
-	const float Gap = 7.0f * S;
+	const float Gap = 5.0f * S;
 	// support towers get their own group, set apart by a divider
 	int32 FirstSupport = -1;
 	for (int32 i = 0; i < Count; ++i)
@@ -3076,8 +3062,9 @@ void ATDHUD::DrawDock(ATDGameMode* GameMode, ATDPlayerController* PC)
 			break;
 		}
 	}
-	const float GroupGap = FirstSupport > 0 ? 14.0f * S : 0.0f;
-	const float SlotW = FMath::Min(150.0f * S, (Canvas->ClipX - 60.0f * S - GroupGap) / Count - Gap);
+	const float GroupGap = FirstSupport > 0 ? 12.0f * S : 0.0f;
+	// cards only as wide as the longest names need, so the dock stays compact
+	const float SlotW = FMath::Min(120.0f * S, (Canvas->ClipX - 60.0f * S - GroupGap) / Count - Gap);
 	const float SlotH = DockSlotHeight * S;
 	const float TotalW = Count * SlotW + (Count - 1) * Gap + GroupGap;
 	const float X0 = (Canvas->ClipX - TotalW) * 0.5f;
@@ -3123,18 +3110,18 @@ void ATDHUD::DrawDock(ATDGameMode* GameMode, ATDPlayerController* PC)
 			RoundFill(Cap, bSelected ? WithAlpha(AccentColor, 0.25f) : FLinearColor(0.286f, 0.714f, 1.0f, 0.10f), 5.0f * S);
 			Text(Key, Cap.GetCenter().X, Cap.GetCenter().Y, bSelected ? AccentColor : (bAffordable ? DimText : DisabledText), SizeCaption, true, true);
 		}
-		const float IconSize = 44.0f * S;
-		const FVector2D IconMin(Rect.GetCenter().X - IconSize * 0.5f, Rect.Min.Y + 7.0f * S);
+		const float IconSize = 42.0f * S;
+		const FVector2D IconMin(FMath::RoundToFloat(Rect.GetCenter().X - IconSize * 0.5f), Rect.Min.Y + 6.0f * S);
 		Icon(TDIcons::Tower(Type), FBox2D(IconMin, IconMin + FVector2D(IconSize, IconSize)), bAffordable ? FLinearColor::White : FLinearColor(0.55f, 0.55f, 0.55f, 0.7f));
 		const FString Name = Def.Name;
-		Text(Name, Rect.GetCenter().X, Rect.Min.Y + 64.0f * S, NameColor, FitSize(Name, SizeField, SlotW - 10.0f * S), true, true);
+		Text(Name, Rect.GetCenter().X, Rect.Min.Y + 59.0f * S, NameColor, FitSize(Name, SizeField, SlotW - 12.0f * S), true, true);
 
 		// pearl icon + cost, centered as a group
 		const FString CostText = bBanned ? FString(TEXT("-")) : FString::Printf(TEXT("%d"), Cost);
 		const float CostIcon = 16.0f * S;
 		const float CostW = CostIcon + 4.0f * S + MeasureText(CostText, SizeSmall).X;
 		const float CostX = Rect.GetCenter().X - CostW * 0.5f;
-		const float CostY = Rect.Min.Y + 87.0f * S;
+		const float CostY = Rect.Min.Y + 77.0f * S;
 		Icon(TDIcons::Misc(ETDMiscIcon::Pearl), FBox2D(FVector2D(CostX, CostY - CostIcon * 0.5f), FVector2D(CostX + CostIcon, CostY + CostIcon * 0.5f)), bAffordable ? FLinearColor::White : FLinearColor(0.55f, 0.55f, 0.55f, 0.8f));
 		Text(CostText, CostX + CostIcon + 4.0f * S, CostY, bAffordable ? PearlColor : LifeColor, SizeSmall, false, true);
 

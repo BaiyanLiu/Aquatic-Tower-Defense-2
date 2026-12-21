@@ -1358,6 +1358,8 @@ namespace
 		case ETDModel::Jelly: case ETDModel::JellyBox: case ETDModel::JellyMoon:
 		case ETDModel::Sawfish: case ETDModel::SawfishRipper: case ETDModel::SawfishSweeper:
 		case ETDModel::Humpback: case ETDModel::HumpbackSonar: case ETDModel::HumpbackChorus:
+		// the Blue-ringed Octopus keeps a clean yellow-tan skin: the octopus mottling turned it muddy behind its blue rings
+		case ETDModel::OctopusBlueRinged:
 			return ETDSurface::TowerSpeckle;
 		case ETDModel::Puffer: case ETDModel::PufferCluster: case ETDModel::PufferLobber:
 			return ETDSurface::PufferSkin;
@@ -1365,7 +1367,7 @@ namespace
 			return ETDSurface::TowerNet;
 		case ETDModel::Mantis: case ETDModel::MantisSmasher: case ETDModel::MantisSpearer:
 			return ETDSurface::TowerChitin;
-		case ETDModel::Octopus: case ETDModel::OctopusJuggler: case ETDModel::OctopusBlueRinged:
+		case ETDModel::Octopus: case ETDModel::OctopusJuggler:
 			return ETDSurface::TowerMottle;
 		case ETDModel::Lionfish: case ETDModel::LionfishCloud: case ETDModel::LionfishParalytic:
 			return ETDSurface::TowerScales;
@@ -1593,10 +1595,10 @@ namespace
 	}
 
 	/** The merged mesh of one model pivot: its solid parts, or its see-through parts, which sort apart from the solid ones */
-	uint64 ModelPivotKey(ETDModel Id, int32 PivotIndex, bool bSolid, float MinSize, const FVector& RootSpread, bool bDetailed)
+	uint64 ModelPivotKey(ETDModel Id, int32 PivotIndex, bool bSolid, float MinSize, const FVector& RootSpread)
 	{
 		const uint64 Options = ((uint64)FMath::RoundToInt(MinSize * 10.0f) << 24) | (((uint64)GetTypeHash(RootSpread) << 32) & ~(3ull << 62));
-		return (uint64)Id | ((uint64)PivotIndex << 8) | ((uint64)(bSolid ? 1 : 0) << 16) | Options | ((uint64)(bDetailed ? 1 : 0) << 62);
+		return (uint64)Id | ((uint64)PivotIndex << 8) | ((uint64)(bSolid ? 1 : 0) << 16) | Options | (1ull << 62);
 	}
 
 	/** The cached mesh of a sculpted model pivot: one per pivot and kind whatever the minimum part size (bit 17 is never set in the other keys) */
@@ -1608,7 +1610,7 @@ namespace
 	}
 
 	/** The parts of one model pivot: its solid parts, or its see-through parts, which sort apart from the solid ones */
-	void ModelPivotParts(ETDModel Id, int32 PivotIndex, bool bSolid, float MinSize, const FVector& RootSpread, bool bDetailed, TArray<FTDMergedPart>& Parts)
+	void ModelPivotParts(ETDModel Id, int32 PivotIndex, bool bSolid, float MinSize, const FVector& RootSpread, TArray<FTDMergedPart>& Parts)
 	{
 		{
 			const FTDModel& Model = TD::GetModel(Id);
@@ -1616,8 +1618,8 @@ namespace
 			{
 				const FTDModelPart& P = Model.Parts[i];
 				const FVector Size(P.S[0], P.S[1], P.S[2]);
-				// the detail pass looks at every part of the pivot, so both kinds are gathered when it runs
-				if (P.Pivot != PivotIndex || Size.GetMax() < MinSize || (!bDetailed && (((ETDPartMaterial)P.Mat == ETDPartMaterial::Lit) != bSolid)))
+				// the detail pass looks at every part of the pivot, so both kinds are gathered and sorted out after it
+				if (P.Pivot != PivotIndex || Size.GetMax() < MinSize)
 				{
 					continue;
 				}
@@ -1631,14 +1633,11 @@ namespace
 				Part.Rotation = FQuat(P.Q[0], P.Q[1], P.Q[2], P.Q[3]);
 				Part.Color = FLinearColor(P.C[0], P.C[1], P.C[2], P.C[3]);
 			}
-			if (bDetailed)
+			TDModelDetail::AddDetail(Id, PivotIndex, MinSize, Parts);
+			Parts.RemoveAll([bSolid](const FTDMergedPart& Part) { return (Part.Mat == ETDPartMaterial::Lit) != bSolid; });
+			for (FTDMergedPart& Part : Parts)
 			{
-				TDModelDetail::AddDetail(Id, PivotIndex, MinSize, Parts);
-				Parts.RemoveAll([bSolid](const FTDMergedPart& Part) { return (Part.Mat == ETDPartMaterial::Lit) != bSolid; });
-				for (FTDMergedPart& Part : Parts)
-				{
-					Part.bDetailed = true;
-				}
+				Part.bDetailed = true;
 			}
 		}
 	}
@@ -1674,18 +1673,18 @@ namespace
 	};
 
 	/** The pivot meshes of models First to Last as BuildModel makes them (unscaled, at MinSize). Safe on a worker thread: the console
-	 *  variables come in as bDetailed and bSculptOn, and the baked model files load under their own lock. */
-	void GatherModelRequests(ETDModel First, ETDModel Last, float MinSize, bool bDetailed, bool bSculptOn, TArray<FPrewarmRequest>& Requests)
+	 *  variable comes in as bSculptOn, and the baked model files load under their own lock. */
+	void GatherModelRequests(ETDModel First, ETDModel Last, float MinSize, bool bSculptOn, TArray<FPrewarmRequest>& Requests)
 	{
 		for (int32 Id = (int32)First; Id <= (int32)Last; ++Id)
 		{
 			// as ShowSculpted at an unscaled spread
-			const bool bSculpted = bDetailed && bSculptOn && GetBakedModel((ETDModel)Id).Meshes.Num() > 0;
+			const bool bSculpted = bSculptOn && GetBakedModel((ETDModel)Id).Meshes.Num() > 0;
 			for (int32 Pivot = 0; Pivot < TD::GetModel((ETDModel)Id).NumPivots; ++Pivot)
 			{
 				for (const bool bSolid : { false, true })
 				{
-					const uint64 Key = bSculpted ? SculptedPivotKey((ETDModel)Id, Pivot, bSolid) : ModelPivotKey((ETDModel)Id, Pivot, bSolid, MinSize, FVector::OneVector, bDetailed);
+					const uint64 Key = bSculpted ? SculptedPivotKey((ETDModel)Id, Pivot, bSolid) : ModelPivotKey((ETDModel)Id, Pivot, bSolid, MinSize, FVector::OneVector);
 					if (Requests.ContainsByPredicate([Key](const FPrewarmRequest& R) { return R.Key == Key; }))
 					{
 						continue;
@@ -1700,7 +1699,7 @@ namespace
 					}
 					else
 					{
-						ModelPivotParts((ETDModel)Id, Pivot, bSolid, MinSize, FVector::OneVector, bDetailed, Request.Parts);
+						ModelPivotParts((ETDModel)Id, Pivot, bSolid, MinSize, FVector::OneVector, Request.Parts);
 					}
 				}
 			}
@@ -1798,12 +1797,12 @@ namespace
 		return true;
 	}
 
-	void StartModelPrewarm(bool bDetailed, bool bSculptOn, bool bVertexMaterial)
+	void StartModelPrewarm(bool bSculptOn, bool bVertexMaterial)
 	{
 		FModelPrewarm& Prewarm = ModelPrewarm();
 		// once per look (play-in-editor sessions keep the merged meshes)
 		static int32 PrewarmedLook = -1;
-		const int32 Look = (bDetailed ? 1 : 0) | (bSculptOn ? 2 : 0) | (bVertexMaterial ? 4 : 0);
+		const int32 Look = (bSculptOn ? 2 : 0) | (bVertexMaterial ? 4 : 0);
 		if (PrewarmedLook == Look)
 		{
 			return;
@@ -1822,16 +1821,16 @@ namespace
 		}
 		Prewarm.bActive = true;
 		Prewarm.Start = FPlatformTime::Seconds();
-		Prewarm.Task = UE::Tasks::Launch(UE_SOURCE_LOCATION, [bDetailed, bSculptOn, bVertexMaterial]()
+		Prewarm.Task = UE::Tasks::Launch(UE_SOURCE_LOCATION, [bSculptOn, bVertexMaterial]()
 		{
 			FModelPrewarm& Prewarm = ModelPrewarm();
 			// the towers first (the dock and the first builds), then the creatures, shots and drops, with the minimum part sizes they build with
 			TArray<FPrewarmRequest> Requests;
-			GatherModelRequests(ETDModel::Archerfish, ETDModel::AcidVent, 2.5f, bDetailed, bSculptOn, Requests);
-			GatherModelRequests(ETDModel::ArcherfishTwin, ETDModel::AcidVentBlack, 2.5f, bDetailed, bSculptOn, Requests);
-			GatherModelRequests(ETDModel::Crab, ETDModel::ShockEel, 3.0f, bDetailed, bSculptOn, Requests);
-			GatherModelRequests(ETDModel::ShotArcherfish, ETDModel::ShotBomb, 0.0f, bDetailed, bSculptOn, Requests);
-			GatherModelRequests(ETDModel::DropShell, ETDModel::DropCharm, 0.0f, bDetailed, bSculptOn, Requests);
+			GatherModelRequests(ETDModel::Archerfish, ETDModel::AcidVent, 2.5f, bSculptOn, Requests);
+			GatherModelRequests(ETDModel::ArcherfishTwin, ETDModel::AcidVentBlack, 2.5f, bSculptOn, Requests);
+			GatherModelRequests(ETDModel::Crab, ETDModel::ShockEel, 3.0f, bSculptOn, Requests);
+			GatherModelRequests(ETDModel::ShotArcherfish, ETDModel::ShotBomb, 0.0f, bSculptOn, Requests);
+			GatherModelRequests(ETDModel::DropShell, ETDModel::DropCharm, 0.0f, bSculptOn, Requests);
 			Prewarm.NumRequests = Requests.Num();
 			// a batch at a time: prepared meshes are large
 			constexpr int32 Batch = 48;
@@ -1857,10 +1856,10 @@ namespace
 
 namespace
 {
-	const FTDMergedMesh& ModelPivotMesh(ETDModel Id, int32 PivotIndex, bool bSolid, float MinSize, const FVector& RootSpread, bool bDetailed, bool bSculpted)
+	const FTDMergedMesh& ModelPivotMesh(ETDModel Id, int32 PivotIndex, bool bSolid, float MinSize, const FVector& RootSpread, bool bSculpted)
 	{
 		// a model the background prewarm hasn't finished yet: wait for it rather than merge it twice
-		if (ModelPrewarm().bActive && !MergedMeshes().Contains(bSculpted ? SculptedPivotKey(Id, PivotIndex, bSolid, RootSpread) : ModelPivotKey(Id, PivotIndex, bSolid, MinSize, RootSpread, bDetailed)))
+		if (ModelPrewarm().bActive && !MergedMeshes().Contains(bSculpted ? SculptedPivotKey(Id, PivotIndex, bSolid, RootSpread) : ModelPivotKey(Id, PivotIndex, bSolid, MinSize, RootSpread)))
 		{
 			TD::FinishModelPrewarm();
 		}
@@ -1878,11 +1877,11 @@ namespace
 			}
 			return MergedMeshes().Add(SculptedKey, FinishMergedMesh(Prepared));
 		}
-		const uint64 Key = ModelPivotKey(Id, PivotIndex, bSolid, MinSize, RootSpread, bDetailed);
+		const uint64 Key = ModelPivotKey(Id, PivotIndex, bSolid, MinSize, RootSpread);
 		TArray<FTDMergedPart> Parts;
 		if (!MergedMeshes().Contains(Key))
 		{
-			ModelPivotParts(Id, PivotIndex, bSolid, MinSize, RootSpread, bDetailed, Parts);
+			ModelPivotParts(Id, PivotIndex, bSolid, MinSize, RootSpread, Parts);
 		}
 		return TD::GetMergedMesh(Key, Parts);
 	}
@@ -1908,27 +1907,16 @@ namespace
 		1,
 		TEXT("1 loads the sculpted models baked from the way-more-detail preview (Content/ATDModels) in place of the detailed shapes, where a model has one; 0 always builds from the shapes. Takes effect for models built afterwards."));
 
-	/** Whether a model shows as its sculpted mesh: only with the detailed models on, at the normal spread (the spike field at any),
-	 *  and when its file loaded */
-	bool ShowSculpted(ETDModel Id, const FVector& RootSpread, bool bDetailed)
+	/** Whether a model shows as its sculpted mesh: at the normal spread (the spike field at any), and when its file loaded */
+	bool ShowSculpted(ETDModel Id, const FVector& RootSpread)
 	{
-		return bDetailed && TD::UseSculptedModels() && (RootSpread.Equals(FVector::OneVector) || Id == ETDModel::Spines) && GetBakedModel(Id).Meshes.Num() > 0;
+		return TD::UseSculptedModels() && (RootSpread.Equals(FVector::OneVector) || Id == ETDModel::Spines) && GetBakedModel(Id).Meshes.Num() > 0;
 	}
-
-	TAutoConsoleVariable<int32> CVarDetailedModels(
-		TEXT("atd.DetailedModels"),
-		1,
-		TEXT("1 builds towers, creatures and props with the detailed shapes (rounded edges, smoother curves, extra detail parts); 0 the original ones. Takes effect for models built afterwards."));
 }
 
 bool TD::UseSculptedModels()
 {
 	return CVarSculptedModels.GetValueOnGameThread() != 0;
-}
-
-bool TD::UseDetailedModels()
-{
-	return CVarDetailedModels.GetValueOnGameThread() != 0;
 }
 
 int32 TD::MergedLodForViewWidth(float OrthoWidth)
@@ -2124,10 +2112,6 @@ void TD::RequestMergedMeshAsync(uint64 Key, TArray<FTDMergedPart>&& Parts, TFunc
 
 const FTDMergedMesh& TD::GetDetailedMergedMesh(uint64 Id, const TArray<FTDMergedPart>& Parts)
 {
-	if (!UseDetailedModels())
-	{
-		return GetMergedMesh(MakeMergedKey(Id), Parts);
-	}
 	const uint64 Key = MakeMergedKey(Id | (1ull << 40));
 	if (const FTDMergedMesh* Found = MergedMeshes().Find(Key))
 	{
@@ -2140,7 +2124,7 @@ const FTDMergedMesh& TD::GetDetailedMergedMesh(uint64 Id, const TArray<FTDMerged
 
 const FTDMergedMesh* TD::GetBakedPropMesh(const TCHAR* Name)
 {
-	if (!UseDetailedModels() || !UseSculptedModels())
+	if (!UseSculptedModels())
 	{
 		return nullptr;
 	}
@@ -2299,7 +2283,6 @@ void TD::PrewarmModels(const FTDPrewarmExtras& Extras)
 {
 	SharedDetailMaterial(FLinearColor::White, ETDSurface::Plain);	// settles HasDetailMaterial before the worker threads prepare meshes
 	MakeSlotTemplates();
-	const bool bDetailed = UseDetailedModels();
 	const bool bSculptOn = UseSculptedModels();
 	const bool bVertexMaterial = HasDetailMaterial();
 	FinishModelPrewarm();	// (a second prewarm after a first one)
@@ -2307,8 +2290,8 @@ void TD::PrewarmModels(const FTDPrewarmExtras& Extras)
 	// what the first board shows, now: its rocks, trench, clam and kelp (with ATDGrid's PropOptions minimum part size), the baked
 	// seafloor props and the painted surfaces
 	TArray<FPrewarmRequest> Board;
-	GatherModelRequests(ETDModel::Boulders, ETDModel::KelpTall, 2.5f, bDetailed, bSculptOn, Board);
-	if (bDetailed && bSculptOn)
+	GatherModelRequests(ETDModel::Boulders, ETDModel::KelpTall, 2.5f, bSculptOn, Board);
+	if (bSculptOn)
 	{
 		for (const FString& Name : Extras.BakedProps)
 		{
@@ -2333,7 +2316,7 @@ void TD::PrewarmModels(const FTDPrewarmExtras& Extras)
 	FinishSurfaces(Extras.Surfaces, PreparedSurfaces);
 
 	// the towers, creatures, shots and drops aren't needed behind the main menu: they're merged in the background
-	StartModelPrewarm(bDetailed, bSculptOn, bVertexMaterial);
+	StartModelPrewarm(bSculptOn, bVertexMaterial);
 }
 
 void TD::FinishModelPrewarm()
@@ -2608,21 +2591,20 @@ FTDModelInstance TD::BuildModel(AActor* Owner, USceneComponent* Parent, ETDModel
 		{
 			Options.OnPart(Comp);
 		}
-	}, Options.Detail);
+	});
 	return Out;
 }
 
-void TD::ForEachModelMesh(ETDModel Id, float MinSize, const FVector& RootSpread, TFunctionRef<void(int32 PivotIndex, bool bSolid, const FTDMergedMesh& Merged)> Visit, int32 Detail)
+void TD::ForEachModelMesh(ETDModel Id, float MinSize, const FVector& RootSpread, TFunctionRef<void(int32 PivotIndex, bool bSolid, const FTDMergedMesh& Merged)> Visit)
 {
 	SharedDetailMaterial(FLinearColor::White, ETDSurface::Plain);	// settles HasDetailMaterial before any sculpted mesh is made
-	const bool bDetailed = Detail < 0 ? UseDetailedModels() : Detail > 0;
-	const bool bSculpted = ShowSculpted(Id, RootSpread, bDetailed);
+	const bool bSculpted = ShowSculpted(Id, RootSpread);
 	const int32 NumPivots = GetModel(Id).NumPivots;
 	for (int32 PivotIndex = 0; PivotIndex < NumPivots; ++PivotIndex)
 	{
 		for (const bool bSolid : { false, true })
 		{
-			const FTDMergedMesh& Merged = ModelPivotMesh(Id, PivotIndex, bSolid, MinSize, RootSpread, bDetailed, bSculpted);
+			const FTDMergedMesh& Merged = ModelPivotMesh(Id, PivotIndex, bSolid, MinSize, RootSpread, bSculpted);
 			if (Merged.Mesh)
 			{
 				Visit(PivotIndex, bSolid, Merged);

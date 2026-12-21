@@ -158,11 +158,11 @@ private:
 	double Frames = 0.0, FrameMs = 0.0, GameMs = 0.0, RenderMs = 0.0, GpuMs = 0.0, DrawCalls = 0.0, Primitives = 0.0, WorstMs = 0.0;
 };
 
-/** Model gallery: pairs of models (original and detailed shapes) laid out away from the board, one screenshot per page */
+/** Model gallery: models as the game builds them, laid out away from the board, one screenshot per page */
 class FTDGallery : public FTDDevTask
 {
 public:
-	FTDGallery(ATDPlayerController* InPC, int32 InPairsPerPage, int32 InFirst, int32 InLast);
+	FTDGallery(ATDPlayerController* InPC, int32 InModelsPerPage, int32 InFirst, int32 InLast);
 	virtual bool Tick(float RealDeltaTime) override;
 
 private:
@@ -170,7 +170,7 @@ private:
 	void ClearPage();
 
 	TWeakObjectPtr<ATDPlayerController> PC;
-	int32 PairsPerPage = 8;
+	int32 ModelsPerPage = 8;
 	int32 First = 0;
 	int32 Last = 0;
 	TArray<int32> Ids;
