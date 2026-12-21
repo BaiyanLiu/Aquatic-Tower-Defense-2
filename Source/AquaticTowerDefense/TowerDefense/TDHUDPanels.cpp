@@ -391,7 +391,7 @@ void ATDHUD::DrawWavePreview(ATDGameMode* GameMode)
 			TGuardValue<bool> Bold(bBoldText, true);
 			WaveTextW = MeasureText(WaveText, SizeHeading).X;
 		}
-		const float WaveW = WaveTextW + MeasureText(WaveGoal, SizeSmall).X;
+		const float WaveLabelW = WaveTextW + MeasureText(WaveGoal, SizeSmall).X;
 
 		// the call button: release the next wave, or send it early for a bonus
 		const bool bFinalWaveOut = !GameMode->IsEndless() && GameMode->GetWave() >= TD::FinalWave;
@@ -416,7 +416,7 @@ void ATDHUD::DrawWavePreview(ATDGameMode* GameMode)
 		{
 			NextW = MeasureText(HiddenText, SizeSmall).X;
 		}
-		const float CompactW = Inner + WaveW + SectionGap + CallW + 7.0f * S;
+		const float CompactW = Inner + WaveLabelW + SectionGap + CallW + 7.0f * S;
 		const float FullW = CompactW + (NextW > 0.0f ? NextW + SectionGap : 0.0f);
 
 		const float Left = TopLeftRect.bIsValid ? TopLeftRect.Max.X + 12.0f * S : 14.0f * S;
@@ -437,7 +437,7 @@ void ATDHUD::DrawWavePreview(ATDGameMode* GameMode)
 			Text(WaveText, EX, MidY - 1.0f * S, FLinearColor::White, SizeHeading, false, true);
 		}
 		Text(WaveGoal, EX + WaveTextW, MidY, DimText, SizeSmall, false, true);
-		if (FBox2D(FVector2D(EX, Top), FVector2D(EX + WaveW, Top + H)).IsInside(MousePos))
+		if (FBox2D(FVector2D(EX, Top), FVector2D(EX + WaveLabelW, Top + H)).IsInside(MousePos))
 		{
 			TArray<TPair<FString, FLinearColor>> Tip = { { TEXT("Wave"), FLinearColor::White },
 				{ TEXT("Waves released so far, with progress through the latest one along the bottom. Every 10th wave brings a boss, and beating wave 100 wins the game. Endless mode follows, where creatures grow much stronger every wave."), FLinearColor::White } };
@@ -447,7 +447,7 @@ void ATDHUD::DrawWavePreview(ATDGameMode* GameMode)
 			}
 			SetTip(Tip);
 		}
-		EX += WaveW + SectionGap;
+		EX += WaveLabelW + SectionGap;
 
 		if (bFull && Groups.Num() > 0)
 		{
