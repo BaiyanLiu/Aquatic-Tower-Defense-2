@@ -12,4 +12,3 @@ The Archerfish tower (`ETDTowerType::Archerfish`, value 1, so old saves still lo
   It prints each fish's mouth: those are the Muzzle pivots (and the Twin Archers' Muzzle2) in TDModelDataTowers1.cpp and TDModelDataForms1.cpp.
 - pack.mjs needs the new names in its ORDER list and a budget of 140000 for "Archerfish", "ArcherfishTwin" and "ArcherfishDeadeye"
   in its NOW table, so they get the 110k-triangle budget of the other towers.
-- `build_hd.py` is the earlier mangrove-stump version (not used in game). `swap_base.py` is no longer needed: build.mjs builds the forms with the base.

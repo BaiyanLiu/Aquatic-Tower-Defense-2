@@ -379,79 +379,46 @@
 		}
 	}
 
-	void HDItemRazorClamBody(FPainter& P);
 	void HDItemRazorClam(FPainter& P)
 	{
-		// a long razor clam gaping open, its foot pushing out one end and siphons out the other, its lip honed and bloodied
-		HDItemRazorClamBody(P);
-		const FV Edge = FV(0.5f, 0.5f) + Spin(FV(0.16f, 0.108f - 0.16f * 0.16f * 0.18f), -38.0f);
-		HDDrip(P, Edge + FV(-0.005f, -0.012f), 0.11f, 0.032f, Hex(0xC01820), 0.004f, 0.012f);
-	}
-
-	void HDItemRazorClamBody(FPainter& P)
-	{
+		// a single long razor clam valve, closed and seen side on: a slim, gently curved blade of shell with olive skin
+		// over cream growth bands, and its lower lip honed to a bright cutting edge
 		FNest Place(P, FV(0.5f, 0.5f), 1.0f, -38.0f);
-		const auto Bend = [](FV Q) { return FV(Q.X, Q.Y + Q.X * Q.X * 0.18f); };
-		const auto Valve = [Bend](FV Q, float Y0, float H) { const FV L = Bend(Q); return SdBox(L, FV(-0.38f, Y0 - H), FV(0.38f, Y0 + H), H * 0.95f); };
-		// the far valve behind, showing pearly nacre inside the gape
+		const auto Bend = [](FV Q) { return FV(Q.X, Q.Y + Q.X * Q.X * 0.16f); };
+		const auto Valve = [Bend](FV Q) { const FV L = Bend(Q); return SdBox(L, FV(-0.42f, -0.065f), FV(0.42f, 0.065f), 0.06f); };
 		{
 			FWith With(P);
-			P.Look.Dome = 0.03f;
-			P.Fill([&Valve](FV Q) { return Valve(Q, -0.045f, 0.07f); }, Hex(0x8A7A5A));
-		}
-		P.Mark([&Valve](FV Q) { return Valve(Q, -0.03f, 0.05f); }, Hex(0xE8E2DA));
-		P.Mark([&Valve](FV Q) { return Valve(Q, -0.02f, 0.035f); }, Hex(0xC8D0E0, 0.5f), 0.02f);
-		// the pink foot bulging out of the right end, the paired siphons out of the left
-		{
-			FWith With(P);
-			P.Look.Dome = 0.05f;
-			P.Look.Spec = 0.5f;
-			P.Fill([Bend](FV Q) { const FV L = Bend(Q); return SMin(SdEllipse(L, FV(0.4f, 0.0f), 0.07f, 0.05f), SdCircle(L, FV(0.45f, -0.01f), 0.045f), 0.02f); }, Hex(0xF4A8B0));
-			P.Fill([Bend](FV Q) { const FV L = Bend(Q); return SMin(SdCapsule(L, FV(-0.36f, -0.03f), FV(-0.44f, -0.05f), 0.026f), SdCapsule(L, FV(-0.36f, 0.02f), FV(-0.43f, 0.03f), 0.024f), 0.012f); }, Hex(0xD8A890));
-		}
-		for (const FV Tip : { FV(-0.44f, -0.05f), FV(-0.43f, 0.03f) })
-		{
-			P.Mark([Bend, Tip](FV Q) { return SdCircle(Bend(Q), Tip + FV(-0.012f, 0.0f), 0.013f); }, Hex(0x5A3A2A));
-			for (int32 k = 0; k < 7; ++k)
-			{
-				const FV Dir = Spin(FV(-1.0f, 0.0f), -70.0f + k * 23.0f);
-				P.Mark([Bend, Tip, Dir](FV Q) { return SdCapsule(Bend(Q), Tip + Dir * 0.022f, Tip + Dir * 0.034f, 0.003f); }, Hex(0xC89A70));
-			}
-		}
-		P.Mark([Bend](FV Q) { return FMath::Abs(SdEllipse(Bend(Q), FV(0.43f, 0.0f), 0.04f, 0.025f)) - 0.003f; }, Hex(0xC86A7A, 0.6f));
-		// the near valve: olive-brown skin over banded shell, growth lines sweeping from the beak
-		const auto Near = [&Valve](FV Q) { return Valve(Q, 0.04f, 0.075f); };
-		{
-			FWith With(P);
-			P.Look.Dome = 0.08f;
+			P.Look.Dome = 0.1f;
 			P.Look.Spec = 0.85f;
-			P.Fill(Near, Hex(0xC8A878));
+			P.Fill(Valve, Hex(0xD8C49A));
 		}
 		{
-			FClip Clip(P, Near);
-			for (int32 k = 0; k < 12; ++k)
+			FClip Clip(P, Valve);
+			// the olive periostracum covers the upper back half, split from the banded front by a long diagonal line
+			P.Mark([Bend](FV Q) { const FV L = Bend(Q); return (L.Y + 0.065f) - (L.X + 0.42f) * 0.16f; }, Hex(0x6A6A2E, 0.85f), 0.008f);
+			P.Mark([Bend](FV Q) { const FV L = Bend(Q); return FMath::Abs((L.Y + 0.065f) - (L.X + 0.42f) * 0.16f) - 0.003f; }, Hex(0x3A3A16, 0.7f));
+			// fine growth lines running across the valve, curving towards the hinge
+			for (int32 k = 0; k < 16; ++k)
 			{
-				const float X0 = -0.36f + k * 0.065f;
-				P.Mark([Bend, X0](FV Q) { const FV L = Bend(Q); return FMath::Abs(L.X - X0 - (L.Y - 0.04f) * (L.Y - 0.04f) * 3.0f) - 0.0025f; }, Hex(0x6A4A2A, 0.45f));
+				const float X0 = -0.39f + k * 0.052f;
+				P.Mark([Bend, X0](FV Q) { const FV L = Bend(Q); return FMath::Abs(L.X - X0 - (L.Y + 0.065f) * (L.Y + 0.065f) * 1.6f) - 0.0022f; }, Hex(0x6A4A2A, 0.4f));
 			}
 			for (int32 k = 0; k < 4; ++k)
 			{
-				const float X0 = -0.3f + k * 0.17f;
-				P.Mark([Bend, X0](FV Q) { const FV L = Bend(Q); return FMath::Abs(L.X - X0 - (L.Y - 0.04f) * (L.Y - 0.04f) * 3.0f) - 0.022f; }, Hex(0xA87A50, 0.35f), 0.01f);
+				const float X0 = -0.33f + k * 0.19f;
+				P.Mark([Bend, X0](FV Q) { const FV L = Bend(Q); return FMath::Abs(L.X - X0 - (L.Y + 0.065f) * (L.Y + 0.065f) * 1.6f) - 0.02f; }, Hex(0xA87A50, 0.3f), 0.01f);
 			}
-			// glossy olive periostracum along the hinge side
-			P.Mark([Bend](FV Q) { const FV L = Bend(Q); return L.Y - 0.005f + FMath::Sin(L.X * 30.0f) * 0.004f; }, Hex(0x5A5A26, 0.85f), 0.015f);
-			P.Mark([Bend](FV Q) { const FV L = Bend(Q); return FMath::Abs(L.Y + 0.02f) - 0.004f; }, Hex(0xE8E8A0, 0.4f), 0.004f);
-			Speckle(P, FV(-0.4f, -0.05f), FV(0.4f, 0.14f), 60, 0.0015f, 0.0035f, Hex(0x3A2A10, 0.5f), 1631);
-			// the honed lip: a band of bright steel along the gaping edge
-			P.Mark([Bend](FV Q) { const FV L = Bend(Q); return FMath::Abs(L.Y - 0.1f) - 0.012f; }, Hex(0xD8E4EC));
-			P.Mark([Bend](FV Q) { const FV L = Bend(Q); return FMath::Abs(L.Y - 0.094f) - 0.003f; }, Hex(0xFFFFFF, 0.9f));
-			P.Mark([Bend](FV Q) { const FV L = Bend(Q); return FMath::Abs(L.Y - 0.108f) - 0.003f; }, Hex(0x5A6A78, 0.7f));
-			// blood smeared along the edge
-			P.Mark([Bend](FV Q) { const FV L = Bend(Q); return FMath::Max(FMath::Abs(L.Y - 0.104f) - 0.012f, FMath::Abs(L.X - 0.12f) - 0.12f + Noise2(Q * 60.0f) * 0.04f); }, Hex(0xB0101A, 0.85f));
+			Speckle(P, FV(-0.42f, -0.07f), FV(0.42f, 0.07f), 50, 0.0015f, 0.0035f, Hex(0x3A2A10, 0.4f), 1631);
+			// a glossy band along the top and the honed lip: bright steel along the lower edge
+			P.MEllipse(FV(-0.05f, -0.035f), 0.32f, 0.012f, Hex(0xFFFFFF, 0.3f), 0.01f);
+			P.Mark([Bend](FV Q) { const FV L = Bend(Q); return FMath::Abs(L.Y - 0.052f) - 0.011f; }, Hex(0xD8E4EC));
+			P.Mark([Bend](FV Q) { const FV L = Bend(Q); return FMath::Abs(L.Y - 0.046f) - 0.0028f; }, Hex(0xFFFFFF, 0.95f));
+			P.Mark([Bend](FV Q) { const FV L = Bend(Q); return FMath::Abs(L.Y - 0.061f) - 0.0028f; }, Hex(0x4A5A68, 0.7f));
 		}
-		// a drip running off the edge, in screen space so it falls straight down
-		Glint(P, FV(-0.18f, 0.105f), 0.07f);
+		// the hinge ligament near one end, and the glint running along the edge
+		P.Mark([Bend](FV Q) { const FV L = Bend(Q); return SdCapsule(L, FV(-0.3f, -0.066f), FV(-0.2f, -0.066f), 0.007f); }, Hex(0x3A2A16));
+		Glint(P, FV(0.12f, 0.06f), 0.09f);
+		Glint(P, FV(-0.22f, 0.055f), 0.05f);
 	}
 
 	/** A heart outline from the classic parametric curve, Width wide, centred on C, rotated by RotDeg */
@@ -1251,7 +1218,8 @@
 		P.Mark([](FV Q) { return SdEllipse(Q, FV(0.5f, 0.74f), 0.13f, 0.04f) + FMath::Abs(FMath::Sin(Q.Y * 200.0f)) * 0.01f; }, Hex(0xE84040, 0.5f));
 		{
 			FClip Clip(P, [](FV Q) { return Q.Y - 0.69f - FMath::Sin(Q.X * 40.0f) * 0.004f; });
-			HDPearl(P, FV(0.5f, 0.54f), 0.17f, Hex(0xD02828), Hex(0x5A0A10));
+			P.Glow([](FV Q) { return SdCircle(Q, FV(0.5f, 0.5f), 0.18f); }, Hex(0xFF5040), 0.08f, 0.5f);
+			HDPearl(P, FV(0.5f, 0.5f), 0.21f, Hex(0xD82830), Hex(0x5A0A10));
 		}
 		P.Mark([](FV Q) { return FMath::Max(FMath::Abs(Q.Y - 0.69f - FMath::Sin(Q.X * 40.0f) * 0.004f) - 0.004f, FMath::Abs(Q.X - 0.5f) - 0.16f); }, Hex(0xFFC0A0, 0.7f));
 		// a single drop running off its crown
@@ -2150,7 +2118,8 @@
 	/** The gold-orange halo behind a unique legendary, kept inside the tile */
 	void HDHalo(FPainter& P)
 	{
-		P.Glow([](FV Q) { return SdCircle(Q, FV(0.5f, 0.5f), 0.3f); }, Hex(0xFFB040), 0.08f, 0.6f);
+		// a soft warm light fading out from the middle, not a disc: the tile's gold frame already marks a unique
+		P.Glow([](FV Q) { return SdCircle(Q, FV(0.5f, 0.5f), 0.04f); }, Hex(0xFFC860), 0.4f, 0.32f);
 	}
 
 	void HDItemTridentOfTheDeepKing(FPainter& P)
@@ -2792,6 +2761,17 @@
 			}
 		}
 		P.MEllipse(FV(0.38f, 0.56f), 0.08f, 0.02f, Hex(0xFFFFFF, 0.4f), 0.02f);
+		// its song: soft rings and notes humming out either side of the fluke
+		for (int32 K = 0; K < 3; ++K)
+		{
+			for (const float F : { -1.0f, 1.0f })
+			{
+				const float A0 = F < 0.0f ? 160.0f : -20.0f;
+				P.Mark([K, A0](FV Q) { return SdArc(Q, FV(0.5f, 0.62f), 0.43f + K * 0.05f, 0.008f, A0, A0 + 40.0f); }, Hex(0x8AE0FF, 0.8f - K * 0.2f));
+			}
+		}
+		HDNote(P, FV(0.14f, 0.3f), 0.13f, Hex(0x8AE0FF));
+		HDNote(P, FV(0.8f, 0.3f), 0.13f, Hex(0x8AE0FF), true);
 	}
 
 	/** A scallop valve seen from above: radiating ribs, growth bands and ears at the hinge */
@@ -2980,6 +2960,75 @@
 		}
 	}
 
+	/** A barnacle seen side on: a squat cone of chalky wall plates with a dark mouth and its feathery cirri combing the water */
+	void HDBarnacleCone(FPainter& P, FV Base, float W, float H, bool bFeeding)
+	{
+		const FV Top = Base + FV(0.0f, -H);
+		const auto Cone = [Base, Top, W](FV Q) { return SdPoly(Q, { Base + FV(-W, 0.0f), Top + FV(-W * 0.38f, 0.0f), Top + FV(W * 0.38f, 0.0f), Base + FV(W, 0.0f) }) - W * 0.08f; };
+		{
+			FWith With(P);
+			P.Look.Dome = 0.04f;
+			P.Look.Spec = 0.4f;
+			P.Look.Grain = 0.15f;
+			P.Fill(Cone, Hex(0xE4DCC8));
+		}
+		{
+			FClip Clip(P, Cone);
+			// the ribbed wall plates, darker in the grooves, and a cool shade on the right
+			for (int32 k = 0; k < 5; ++k)
+			{
+				const float U = -0.8f + k * 0.4f;
+				P.MLine({ Base + FV(W * U, 0.0f), Top + FV(W * U * 0.38f, 0.0f) }, W * 0.05f, Hex(0x8A8270, 0.7f));
+			}
+			P.MEllipse(Base + FV(W * 0.6f, -H * 0.4f), W * 0.45f, H * 0.7f, Hex(0x2A3A44, 0.25f), W * 0.3f);
+			P.MEllipse(Base + FV(-W * 0.45f, -H * 0.55f), W * 0.2f, H * 0.4f, Hex(0xFFFFFF, 0.3f), W * 0.15f);
+		}
+		// the mouth at the top of the cone
+		P.MEllipse(Top + FV(0.0f, W * 0.02f), W * 0.34f, W * 0.1f, Hex(0x2A2016));
+		if (bFeeding)
+		{
+			for (int32 k = 0; k < 5; ++k)
+			{
+				const FV Dir = Spin(FV(0.0f, -1.0f), -50.0f + k * 25.0f);
+				P.MLine(Smooth({ Top, Top + Dir * H * 0.45f + FV(0.0f, -H * 0.05f), Top + Dir * H * 0.75f + FV(Dir.X * H * 0.2f, 0.0f) }), W * 0.035f, Hex(0xF4E4C0, 0.95f));
+			}
+		}
+	}
+
+	void HDItemBarnaclePlate(FPainter& P)
+	{
+		// a heavy, rough shell plate, thick at the rim, crusted all over with barnacles that are still feeding
+		const FV C(0.5f, 0.56f);
+		const auto Plate = [C](FV Q) { return SdEllipse(Q, C, 0.38f, 0.24f) + Noise2(Q * 9.0f) * 0.015f + Noise2(Q * 30.0f) * 0.004f; };
+		{
+			FWith With(P);
+			P.Look.Dome = 0.12f;
+			P.Look.Spec = 0.35f;
+			P.Look.Grain = 0.2f;
+			P.Fill(Plate, Hex(0x8A8478));
+		}
+		{
+			FClip Clip(P, Plate);
+			// concentric growth ridges and a pearly lit crown
+			for (int32 k = 1; k < 7; ++k)
+			{
+				P.Mark([C, k](FV Q) { return FMath::Abs(SdEllipse(Q, C + FV(0.0f, 0.02f * k), 0.38f - k * 0.05f, 0.24f - k * 0.032f) + Noise2(Q * 14.0f) * 0.006f) - 0.003f; }, Hex(0x4A463E, 0.5f));
+			}
+			P.MEllipse(C + FV(-0.08f, -0.1f), 0.2f, 0.07f, Hex(0xE8F0F0, 0.25f), 0.06f);
+			Speckle(P, C - FV(0.38f, 0.24f), C + FV(0.38f, 0.24f), 90, 0.002f, 0.005f, Hex(0x3A3630, 0.6f), 1701);
+			P.MEllipse(C + FV(0.05f, 0.18f), 0.4f, 0.08f, Hex(0x1A1A18, 0.3f), 0.06f);
+		}
+		// a crust of barnacles, big ones feeding, small ones shut
+		HDBarnacleCone(P, FV(0.34f, 0.5f), 0.075f, 0.1f, true);
+		HDBarnacleCone(P, FV(0.55f, 0.46f), 0.09f, 0.13f, true);
+		HDBarnacleCone(P, FV(0.72f, 0.56f), 0.06f, 0.08f, false);
+		HDBarnacleCone(P, FV(0.45f, 0.66f), 0.065f, 0.085f, false);
+		HDBarnacleCone(P, FV(0.62f, 0.7f), 0.05f, 0.065f, false);
+		HDBarnacleCone(P, FV(0.24f, 0.64f), 0.045f, 0.06f, false);
+		// a strand of weed caught on the plate
+		P.MLine(Smooth({ FV(0.82f, 0.66f), FV(0.88f, 0.56f), FV(0.85f, 0.46f), FV(0.9f, 0.38f) }), 0.012f, Hex(0x3E8A3A, 0.95f));
+	}
+
 	bool PaintItemKindHD(FPainter& P, int32 Kind)
 	{
 		switch (Kind)
@@ -2989,6 +3038,7 @@
 		case 18:	HDItemConeSnailPearlV3(P); return true;
 		case 19:	HDItemTorpedoRayPearlV3(P); return true;
 		case 33:	HDItemWhalesongCharmV3(P); return true;
+		case 3:	HDItemBarnaclePlate(P); return true;
 		case 1:	HDItemSharpenedCowrie(P); return true;
 		case 2:	HDItemSpiralWhelk(P); return true;
 		case 4:	HDItemScallopFan(P); return true;

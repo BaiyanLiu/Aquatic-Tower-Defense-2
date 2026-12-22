@@ -147,8 +147,9 @@
 
 	void HDBoonCoralMasons(FPainter& P)
 	{
-		// a little wall of cut coral blocks, mortar oozing, and a trowel laying the next course
-		const FLinearColor Block = Hex(0xF08070);
+		// a little wall of rounded living-coral blocks in reef colours, mortar oozing, a sprig still growing from the top,
+		// and a trowel laying the next course
+		const FLinearColor Blocks[] = { Hex(0xE8806E), Hex(0xF09A80), Hex(0xD8707A), Hex(0xF0A870), Hex(0xE88A8A) };
 		for (int32 Row = 0; Row < 3; ++Row)
 		{
 			for (int32 i = 0; i < 3 - (Row == 0 ? 1 : 0); ++i)
@@ -156,21 +157,25 @@
 				const float X0 = 0.12f + i * 0.17f + (Row % 2) * 0.085f, Y0 = 0.82f - Row * 0.13f;
 				const FV Mn(X0, Y0 - 0.12f), Mx(X0 + 0.16f, Y0);
 				const int32 Id = Row * 3 + i;
-				const auto Brick = [Mn, Mx, Id](FV Q) { return SdBox(Q, Mn, Mx, 0.018f) + Noise2(Q * 40.0f + FV(Id * 3.0f, 0.0f)) * 0.006f; };
+				const auto Brick = [Mn, Mx, Id](FV Q) { return SdBox(Q, Mn, Mx, 0.04f) + Noise2(Q * 22.0f + FV(Id * 3.0f, 0.0f)) * 0.01f; };
+				const FLinearColor Block = Blocks[(Id * 2) % 5];
 				{
 					FWith With(P);
-					P.Look.Dome = 0.08f;
+					P.Look.Dome = 0.2f;
 					P.Look.Grain = 0.1f;
-					P.Fill(Brick, Tone(Block, 0.92f + 0.05f * (Id % 3)));
+					P.Fill(Brick, Block);
 				}
 				FClip Clip(P, Brick);
-				Pits(P, Mn, Mx, 10, 0.006f, Hex(0x9A3A30, 0.6f), 1521 + Id);
-				Speckle(P, Mn, Mx, 10, 0.002f, 0.004f, Hex(0xFFE0D8, 0.6f), 1531 + Id);
+				// coral texture: open polyp cups with pale rims all over each block
+				Pits(P, Mn, Mx, 14, 0.007f, Alpha(Tone(Block, 0.5f), 0.7f), 1521 + Id);
+				Speckle(P, Mn, Mx, 24, 0.002f, 0.005f, Hex(0xFFF0F0, 0.7f), 1531 + Id);
 				P.MLine({ Mn + FV(0.01f, 0.008f), FV(Mx.X - 0.01f, Mn.Y + 0.008f) }, 0.004f, Hex(0xFFFFFF, 0.35f));
 			}
 		}
 		// mortar squeezing out between the top course
 		P.Fill([](FV Q) { return SdRibbon(Q, Smooth({ FV(0.2f, 0.565f), FV(0.32f, 0.56f), FV(0.46f, 0.57f), FV(0.56f, 0.56f) }), 0.012f, 0.01f) + Noise2(Q * 50.0f) * 0.004f; }, Hex(0xE8E0CC));
+		// a coral sprig still growing out of the top course
+		HDCoralBranches(P, FV(0.27f, 0.575f), 0.17f, 0.024f, -8.0f, 1, Hex(0xF07090), 1541);
 		// the trowel: a worn steel blade on a wooden handle
 		{
 			FNest Place(P, FV(0.66f, 0.4f), 1.0f, -38.0f);

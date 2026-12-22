@@ -1,7 +1,7 @@
 """python Tools/sawfish_replace/jelly_base.py <src dir> <dst dir>
 The jellyfish towers stand on a bare raised pedestal (radius 28) with nothing round its foot, so their bases looked plainer
 than the other towers'. This sets a ring of seabed dressing round the foot (rocks, coral, a sea fan, kelp), tinted per form,
-as an extra pivot-0 mesh, using the thresher base's prop builders. Run it on the originals (Saved/ATDModels_before_jelly_base)."""
+as an extra pivot-0 mesh, using the thresher base's prop builders. It has already been applied; running it again on the current files adds a second ring."""
 import os, sys, numpy as np
 HERE = os.path.dirname(os.path.abspath(__file__)); sys.path.insert(0, HERE)
 from build import rock, coral, sea_fan, kelp, make_mesh

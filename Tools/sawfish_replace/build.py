@@ -536,11 +536,11 @@ def build(name, fn, base_mesh, outdir, res=LOD_RES, detail_pass=True):
 
 if __name__ == '__main__':
 	outdir = sys.argv[1]; os.makedirs(outdir, exist_ok=True)
-	src = sys.argv[2] if len(sys.argv) > 2 else os.path.join(ROOT, 'Saved', 'ATDModels_before_sawfish_tail', 'Sawfish.atdm')
+	src = sys.argv[2] if len(sys.argv) > 2 else os.path.join(HERE, 'bases', 'Sawfish.atdm')
 	if sys.argv[2:3] == ['--game']:
 		# the thresher in the game's slots, each on its own form's base: python build.py <outDir> --game
 		for n, f in FORMS.items():
-			base = [strip_spike(m) for m in atdm.read(os.path.join(ROOT, 'Saved', 'ATDModels_before_sawfish_tail', n + '.atdm')) if m.pivot == 0]
+			base = [strip_spike(m) for m in atdm.read(os.path.join(HERE, 'bases', n + '.atdm')) if m.pivot == 0]
 			base.append(dress_base(base[0], f))
 			# no pebbly detail pass (a shark's skin is smooth): the budget goes into a finer body instead
 			build(n, lambda q, f=f: thresher(q, f), base, outdir, res=(2.0, 0.55, 0.3), detail_pass=False)

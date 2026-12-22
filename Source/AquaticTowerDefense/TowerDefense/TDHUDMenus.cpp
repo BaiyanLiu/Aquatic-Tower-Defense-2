@@ -273,7 +273,7 @@ void ATDHUD::DrawMenu(ATDGameMode* GameMode)
 	float ContentH = 0.0f;
 	switch (Menu)
 	{
-	case ETDMenu::Main:		ContentH = 76.0f + 406.0f + 62.0f + 40.0f + 26.0f * TD::MapCount; break;	// 76: the logo above the title; 62: the Mastery button
+	case ETDMenu::Main:		ContentH = 112.0f + 446.0f + 62.0f + 40.0f + 26.0f * TD::MapCount; break;	// 112: the logo above the title; +40: the two-line title; 62: the Mastery button
 	case ETDMenu::Pause:	ContentH = 520.0f + 44.0f - 26.0f + 30.0f; break;	// +44: the brand above "PAUSED"; -26: no resume hint under it; +30: the score line
 	case ETDMenu::Settings:	ContentH = 818.0f; break;	// +54: the HD art switches (auto-salvage moved to the storage panel, the all-ranges switch and the Alt note are gone)
 	case ETDMenu::Controls:	ContentH = 30.0f + 64.0f + 30.0f + 50.0f * FMath::Max(TDBind::ActionCount + 3, (int32)ETDTowerType::Count) + 20.0f + 50.0f + 30.0f; break;	// two columns: actions, Info and the fixed mouse rows; tower keys
@@ -318,8 +318,8 @@ void ATDHUD::DrawMenu(ATDGameMode* GameMode)
 
 		// the logo on a round plate, with a breathing halo, a faint outer ring, a slow glint and a few bubbles
 		{
-			const float LogoSize = 64.0f * S;
-			const FVector2D LC(CX, Y + 32.0f * S);
+			const float LogoSize = 100.0f * S;
+			const FVector2D LC(CX, Y + 50.0f * S);
 			const FBox2D LogoRect(LC - FVector2D(LogoSize, LogoSize) * 0.5f, LC + FVector2D(LogoSize, LogoSize) * 0.5f);
 			Glow(LogoRect.ExpandBy(-8.0f * S), WithAlpha(AccentColor, 0.12f + 0.1f * Breath), LogoSize * 0.5f, 18.0f * S);
 			const FBox2D Plate = LogoRect.ExpandBy(2.0f * S);
@@ -337,23 +337,38 @@ void ATDHUD::DrawMenu(ATDGameMode* GameMode)
 			}
 			Icon(TDIcons::Misc(ETDMiscIcon::Logo), LogoRect);
 			struct FSpot { float DX; float DY; float R; };
-			static const FSpot Spots[] = { { 44.0f, -10.0f, 3.5f }, { 50.0f, -20.0f, 2.5f }, { 46.0f, -28.0f, 1.8f }, { -46.0f, 4.0f, 2.5f }, { -51.0f, -6.0f, 1.8f } };
+			static const FSpot Spots[] = { { 64.0f, -14.0f, 4.0f }, { 72.0f, -28.0f, 3.0f }, { 66.0f, -40.0f, 2.0f }, { -66.0f, 6.0f, 3.0f }, { -73.0f, -8.0f, 2.0f } };
 			for (int32 i = 0; i < UE_ARRAY_COUNT(Spots); ++i)
 			{
 				const float Bob = (float)FMath::Sin(T * 0.4 + i * 1.7) * 1.5f * S;
 				Bubble(LC + FVector2D(Spots[i].DX, Spots[i].DY) * S + FVector2D(0.0f, Bob), Spots[i].R * S, AccentColor);
 			}
 		}
-		Y += 76.0f * S;
+		Y += 112.0f * S;
 
-		// the name over a soft glow with a lighter sheen pass, a drifting wave flourish with bubbles at its ends, then the subtitle
-		const FString Title = TEXT("AQUATIC TOWER DEFENSE");
-		const float TitleW = MeasureText(Title, 38.0f).X;
-		Blob(FVector2D(CX, Y + 16.0f * S), FVector2D(TitleW + 70.0f * S, 64.0f * S), 0.0f, WithAlpha(AccentColor, 0.05f + 0.03f * Breath), true);
-		Text(Title, CX, Y + 16.0f * S, AccentColor, 38.0f, true, true);
-		Text(Title, CX, Y + 16.0f * S - FMath::Max(1.0f, FMath::RoundToFloat(S)), FLinearColor(0.829f, 0.955f, 1.0f, 0.1f + 0.1f * Breath), 38.0f, true, true);
+		// a two-line wordmark: "AQUATIC" large and bold, cut in deep water blue under a bright face with a lit top edge,
+		// "TOWER DEFENSE" spaced out beneath it; then a drifting wave flourish with bubbles at its ends, then the subtitle
+		const FString Title = TEXT("AQUATIC");
+		const FString Sub = TEXT("T O W E R   D E F E N S E");
+		float TitleW = 0.0f;
 		{
-			const float Half = FMath::Min(TitleW * 0.36f, 170.0f * S);
+			TGuardValue<bool> Bold(bBoldText, true);
+			TitleW = MeasureText(Title, 56.0f).X;
+			const float TY = Y + 24.0f * S;
+			const float Px = FMath::Max(1.0f, FMath::RoundToFloat(S));
+			Blob(FVector2D(CX, TY), FVector2D(TitleW + 90.0f * S, 80.0f * S), 0.0f, WithAlpha(AccentColor, 0.06f + 0.03f * Breath), true);
+			// a deep extruded shadow, the face, then a thin pale sheen nudged upward
+			for (int32 k = 3; k >= 1; --k)
+			{
+				Text(Title, CX, TY + k * Px, FLinearColor(0.0f, 0.06f, 0.14f, 0.9f), 56.0f, true, true);
+			}
+			Text(Title, CX, TY, AccentColor, 56.0f, true, true);
+			Text(Title, CX, TY - Px, FLinearColor(0.85f, 0.97f, 1.0f, 0.22f + 0.1f * Breath), 56.0f, true, true);
+		}
+		Text(Sub, CX, Y + 62.0f * S, FLinearColor(0.85f, 0.95f, 1.0f, 0.92f), 19.0f, true, true);
+		Y += 40.0f * S;
+		{
+			const float Half = FMath::Min(TitleW * 0.6f, 170.0f * S);
 			const float WY = Y + 41.0f * S;
 			WaveStrip(CX - Half, CX + Half, WY, 8.0f * S, false, WithAlpha(AccentColor, 0.42f), (float)FMath::Fmod(T * 0.035, 1.0));
 			for (int32 Side = -1; Side <= 1; Side += 2)

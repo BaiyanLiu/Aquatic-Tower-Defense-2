@@ -1884,13 +1884,17 @@ void ATDHUD::DrawSeaBackdropDetailed(float Strength)
 		Blob(FVector2D(W * Ridge.X, H * 1.02f), FVector2D(W * Ridge.Width * 1.3f, H * Ridge.Height * 2.0f), 0.0f, FLinearColor(0.001f, 0.037f, 0.081f, 0.7f * Strength), true);
 	}
 
-	// kelp swaying in the bottom corners: a dark stalk with a lit edge, leaves with a pale midrib
+	// giant kelp swaying in the bottom corners: a dark olive stipe, broad translucent golden-brown blades that hang
+	// off it on little gas floats, each blade lit along one edge, kept low and murky so it reads as distance, not clip art.
+	// The innermost stalks stay clear of the dock.
 	struct FKelp { float X; float Height; float Phase; };
-	static const FKelp Kelp[] = { { 0.02f, 0.4f, 0.0f }, { 0.055f, 0.27f, 1.7f }, { 0.09f, 0.34f, 3.1f }, { 0.125f, 0.22f, 5.2f },
-		{ 0.88f, 0.25f, 0.9f }, { 0.915f, 0.31f, 4.6f }, { 0.945f, 0.42f, 2.4f }, { 0.98f, 0.26f, 4.0f } };
-	const FLinearColor StalkC(0.04f, 0.27f, 0.13f, 0.85f * Strength);
-	const FLinearColor LeafC(0.06f, 0.36f, 0.16f, 0.8f * Strength);
-	const FLinearColor LitC(0.35f, 0.75f, 0.45f, 0.35f * Strength);
+	static const FKelp Kelp[] = { { 0.018f, 0.42f, 0.0f }, { 0.05f, 0.28f, 1.7f }, { 0.082f, 0.36f, 3.1f }, { 0.11f, 0.22f, 5.2f },
+		{ 0.895f, 0.24f, 0.9f }, { 0.925f, 0.32f, 4.6f }, { 0.952f, 0.44f, 2.4f }, { 0.982f, 0.27f, 4.0f } };
+	const FLinearColor StalkC(0.05f, 0.07f, 0.02f, 0.85f * Strength);
+	const FLinearColor LeafC(0.16f, 0.17f, 0.03f, 0.62f * Strength);
+	const FLinearColor LeafDeepC(0.07f, 0.09f, 0.02f, 0.55f * Strength);
+	const FLinearColor LitC(0.55f, 0.5f, 0.18f, 0.22f * Strength);
+	const FLinearColor FloatC(0.22f, 0.2f, 0.05f, 0.7f * Strength);
 	for (const FKelp& Stalk : Kelp)
 	{
 		constexpr int32 Segments = 18;
@@ -1908,18 +1912,24 @@ void ATDHUD::DrawSeaBackdropDetailed(float Strength)
 			const FVector2D B = PointAt(F0 + 1.0f / Segments);
 			const FVector2D Mid = (A + B) * 0.5f;
 			const float Angle = FMath::RadiansToDegrees(FMath::Atan2((float)(B.X - A.X), (float)(A.Y - B.Y)));
-			const float Thick = FMath::Lerp(8.0f, 3.5f, F0) * S;
+			const float Thick = FMath::Lerp(5.0f, 2.5f, F0) * S;
 			Blob(Mid, FVector2D(Thick, SegLen * 1.5f), Angle, StalkC);
-			Blob(Mid - FVector2D(Thick * 0.22f, 0.0f), FVector2D(Thick * 0.3f, SegLen * 1.3f), Angle, LitC);
-			// a leaf every few segments, alternating sides, each with a pale midrib
-			if (Seg % 3 == 1)
+			// a blade every few segments, alternating sides: it droops from a round float, broad and wavy, darker at its root
+			if (Seg % 4 == 1)
 			{
-				const float Side = (Seg / 3) % 2 == 0 ? 1.0f : -1.0f;
-				const float LeafLen = FMath::Lerp(36.0f, 18.0f, F0) * S;
-				const float LeafAngle = Angle + Side * (36.0f + 6.0f * (float)FMath::Sin(T * 0.5 + Stalk.Phase + Seg));
+				const float Side = (Seg / 4) % 2 == 0 ? 1.0f : -1.0f;
+				const float LeafLen = FMath::Lerp(80.0f, 42.0f, F0) * S;
+				const float LeafAngle = Angle + Side * (28.0f + 8.0f * (float)FMath::Sin(T * 0.5 + Stalk.Phase + Seg));
 				const FVector2D Out(FMath::Sin(FMath::DegreesToRadians(LeafAngle)), -FMath::Cos(FMath::DegreesToRadians(LeafAngle)));
-				Blob(Mid + Out * LeafLen * 0.5f, FVector2D(LeafLen * 0.34f, LeafLen), LeafAngle, LeafC);
-				Blob(Mid + Out * LeafLen * 0.48f, FVector2D(FMath::Max(1.0f, LeafLen * 0.05f), LeafLen * 0.8f), LeafAngle, LitC);
+				const FVector2D Across(-Out.Y, Out.X);
+				const FVector2D Float = Mid + Out * 4.0f * S;
+				// one long blade, a second slightly offset pass for a wavy edge, a darker root, and a lit edge along one side
+				const float Wob = (float)FMath::Sin(T * 0.7 + Stalk.Phase + Seg) * 2.0f * S;
+				Blob(Float + Out * LeafLen * 0.5f, FVector2D(LeafLen * 0.22f, LeafLen), LeafAngle, LeafC);
+				Blob(Float + Out * LeafLen * 0.56f + Across * Wob, FVector2D(LeafLen * 0.16f, LeafLen * 0.8f), LeafAngle + Side * 5.0f, LeafC);
+				Blob(Float + Out * LeafLen * 0.2f, FVector2D(LeafLen * 0.14f, LeafLen * 0.36f), LeafAngle, LeafDeepC);
+				Blob(Float + Out * LeafLen * 0.5f - Across * Side * LeafLen * 0.08f, FVector2D(FMath::Max(1.0f, LeafLen * 0.03f), LeafLen * 0.8f), LeafAngle, LitC);
+				Blob(Float, FVector2D(4.0f, 4.4f) * S, LeafAngle, FloatC);
 			}
 		}
 	}
@@ -2797,8 +2807,8 @@ float ATDHUD::DrawBrand(float X, float MidY, float Scale, bool bDraw)
 		Title1W = MeasureText(Title1, 19.0f * K).X;
 	}
 	const float TitleColW = FMath::Max(Title1W, (float)MeasureText(Title2, SizeCaption * K).X);
-	// logo plate rings (4 each side), bubbles past its shoulder, and a coral sprig after the wave line
-	const float Width = 4.0f * S + LogoSize + 16.0f * S + TitleColW + 19.0f * S;
+	// logo plate rings (4 each side), bubbles past its shoulder, and a bubble after the wave line
+	const float Width = 4.0f * S + LogoSize + 16.0f * S + TitleColW + 10.0f * S;
 	if (!bDraw)
 	{
 		return Width;
@@ -2853,9 +2863,7 @@ float ATDHUD::DrawBrand(float X, float MidY, float Scale, bool bDraw)
 	}
 	Text(Title2, TX, MidY + 11.0f * S, DimText, SizeCaption * K, false, true);
 	WaveStrip(TX, TX + TitleColW, MidY + 19.0f * S, 6.0f * S, false, WithAlpha(AccentColor, 0.4f), (float)FMath::Fmod(T * 0.04, 1.0));
-	// a little coral sprig where the wave ends
-	// (far enough right that its branches clear the subtitle's last letter at small interface sizes)
-	CoralSprig(FVector2D(TX + TitleColW + 15.0f * S, MidY + 26.0f * S), 22.0f * S, FLinearColor(1.0f, 0.45f, 0.5f, 0.8f));
+	// (no coral sprig here: floating beside the title on its own it read as a stray mark)
 	Bubble(FVector2D(TX + TitleColW + 21.0f * S, MidY - 2.0f * S), 3.0f * S, AccentColor, 1.6f);
 	return Width;
 }
@@ -3034,10 +3042,9 @@ void ATDHUD::DrawTopBar(ATDGameMode* GameMode, ATDPlayerController* PC)
 		}
 	}
 
-	// the coral sprig and bubbles that grew beside the title now sit at the pill's right end
+	// a few bubbles at the pill's right end (the coral sprig that hung off its corner read as a stray mark)
 	{
 		const double T = Now();
-		CoralSprig(FVector2D(TopLeftRect.Max.X + 3.0f * S, TopLeftRect.Max.Y + 2.0f * S), 20.0f * S, FLinearColor(1.0f, 0.45f, 0.5f, 0.8f));
 		struct FBubbleSpot { float DX; float DY; float Diameter; };
 		static const FBubbleSpot Bubbles[] = { { 14.0f, -6.0f, 7.0f }, { 20.0f, -15.0f, 5.0f }, { 16.0f, -22.0f, 3.5f } };
 		for (int32 i = 0; i < UE_ARRAY_COUNT(Bubbles); ++i)

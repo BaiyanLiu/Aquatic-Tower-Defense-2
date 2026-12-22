@@ -213,6 +213,12 @@ void ATDHUD::DrawMapThumbnail(int32 Map, const FBox2D& Rect, float Alpha)
 		if (UTexture2D* Painted = MapThumbnailTexture(Map))
 		{
 			DrawTexture(Painted, Origin.X, Origin.Y, Cell * TD::Cols, Cell * TD::Rows, 0.0f, 0.0f, 1.0f, 1.0f, FLinearColor(1.0f, 1.0f, 1.0f, Alpha), BLEND_Translucent);
+			// painted markers over the two glows, so the ends of the route read at a glance: a crab where creatures
+			// come from, a little reef where they are headed
+			const float Mark = FMath::Max(Cell * 3.2f, 14.0f * UIScale);
+			const auto MarkAt = [&](const FIntPoint& C) { const FVector2D P = Origin + FVector2D((C.X + 0.5f) * Cell, (C.Y + 0.5f) * Cell); return FBox2D(P - FVector2D(Mark, Mark) * 0.5f, P + FVector2D(Mark, Mark) * 0.5f); };
+			Icon(TDIcons::Enemy(ETDEnemyType::Crab), MarkAt(TD::MapSpawn(Map)), FLinearColor(1.0f, 1.0f, 1.0f, Alpha));
+			Icon(TDIcons::Tower(ETDTowerType::Wall), MarkAt(TD::MapGoal(Map)), FLinearColor(1.0f, 1.0f, 1.0f, Alpha));
 			return;
 		}
 	}
@@ -303,7 +309,19 @@ void ATDHUD::DrawSetupMenu(ATDGameMode* GameMode)
 			}
 			else
 			{
-				Text(TEXT("?"), Thumb.GetCenter().X, Thumb.GetCenter().Y, WithAlpha(AccentColor, 0.8f), 46.0f, true, true);
+				// Random: the four boards dealt out small and dimmed, with a glass "?" token on top
+				const FVector2D Half = Thumb.GetSize() * 0.5f;
+				for (int32 m = 0; m < FMath::Min(TD::MapCount, 4); ++m)
+				{
+					const FVector2D Min = Thumb.Min + FVector2D((m % 2) * Half.X, (m / 2) * Half.Y);
+					DrawMapThumbnail(m, FBox2D(Min, Min + Half).ExpandBy(-2.0f * S), 0.45f);
+				}
+				const float TokenR = FMath::Min(Half.X, Half.Y) * 0.62f;
+				const FBox2D Token(Thumb.GetCenter() - FVector2D(TokenR, TokenR), Thumb.GetCenter() + FVector2D(TokenR, TokenR));
+				Glow(Token, WithAlpha(AccentColor, 0.25f), TokenR, 8.0f * S);
+				RoundFill(Token, FLinearColor(0.02f, 0.08f, 0.16f, 0.85f), TokenR);
+				RoundFrame(Token, WithAlpha(AccentColor, 0.8f), TokenR, 1.5f * S);
+				Text(TEXT("?"), Token.GetCenter().X, Token.GetCenter().Y, AccentColor, 30.0f, true, true);
 			}
 
 
@@ -501,7 +519,7 @@ void ATDHUD::DrawBoonMenu(ATDGameMode* GameMode)
 		PendingBoon = -1;
 	}
 	const float BaseW = 720.0f;
-	const float CardH = 244.0f;	// room for a cursed boon's drawback line
+	const float CardH = 276.0f;	// room for the large boon art and a cursed boon's drawback line
 	const float ContentH = 22.0f + 72.0f + CardH + 16.0f + 26.0f + 20.0f;
 	const float SavedScale = UIScale;
 	UIScale = FMath::Min3(UIScale, H * 0.97f / ContentH, W * 0.97f / BaseW);
@@ -587,16 +605,17 @@ void ATDHUD::DrawBoonMenu(ATDGameMode* GameMode)
 				}
 			}
 
-			const float IconSize = 56.0f * S;
-			const FVector2D IconMin(Card.GetCenter().X - IconSize * 0.5f, Card.Min.Y + (bCursed ? 30.0f : 20.0f) * S);
+			// the boon's painted art, large enough to show its detail (it was a small badge in a mostly empty card)
+			const float IconSize = 88.0f * S;
+			const FVector2D IconMin(Card.GetCenter().X - IconSize * 0.5f, Card.Min.Y + (bCursed ? 36.0f : 18.0f) * S);
 			Glow(FBox2D(IconMin, IconMin + FVector2D(IconSize, IconSize)).ExpandBy(-10.0f * S), WithAlpha(VioletColor, bHovered || bPending ? 0.35f : 0.18f), IconSize * 0.5f, 12.0f * S);
 			Icon(BoonIcon(Boon), FBox2D(IconMin, IconMin + FVector2D(IconSize, IconSize)));
 
 			const FString Name = TD::BoonName((ETDBoon)Boon);
-			Text(Name, Card.GetCenter().X, Card.Min.Y + (bCursed ? 104.0f : 96.0f) * S, FLinearColor::White, FitSize(Name, SizeHeading, CardW - 20.0f * S), true, true);
+			Text(Name, Card.GetCenter().X, Card.Min.Y + (bCursed ? 146.0f : 126.0f) * S, FLinearColor::White, FitSize(Name, SizeHeading, CardW - 20.0f * S), true, true);
 			const float TextW = CardW - 24.0f * S;
 			const FString Desc = TD::BoonDescription((ETDBoon)Boon);
-			const float DescY = Card.Min.Y + (bCursed ? 124.0f : 116.0f) * S;
+			const float DescY = Card.Min.Y + (bCursed ? 166.0f : 146.0f) * S;
 			const float DescH = WrappedTextCentered(Desc, Card.GetCenter().X, DescY, TextW, InfoText, SizeSmall, 18.0f * S);
 			if (bCursed)
 			{

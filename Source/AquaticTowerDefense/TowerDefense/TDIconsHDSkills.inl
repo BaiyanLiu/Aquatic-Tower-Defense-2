@@ -196,7 +196,7 @@
 			}
 			P.MLine({ FV(-0.035f, 0.4f), FV(-0.02f, 0.05f) }, 0.012f, Hex(0xFFFFFF, 0.3f));
 		}
-		const auto Eye = [](FV Q) { return SdEllipse(Q, FV(0.0f, -0.1f), 0.15f, 0.2f); };
+		const auto Eye = [](FV Q) { return SdEllipse(Q, FV(0.0f, -0.1f), 0.2f, 0.16f); };
 		{
 			FWith With(P);
 			P.Look.Dome = 10.0f;
@@ -205,21 +205,21 @@
 		}
 		FClip Clip(P, Eye);
 		// two hemispheres split by the six-row midband, every facet a tiny lens
-		P.MEllipse(FV(0.0f, -0.2f), 0.15f, 0.1f, Hex(0x8AE8F0, 0.5f), 0.04f);
-		P.MEllipse(FV(0.0f, 0.02f), 0.15f, 0.08f, Hex(0x2A8AB0, 0.45f), 0.04f);
+		P.MEllipse(FV(0.0f, -0.18f), 0.2f, 0.08f, Hex(0x8AE8F0, 0.5f), 0.04f);
+		P.MEllipse(FV(0.0f, 0.0f), 0.2f, 0.07f, Hex(0x2A8AB0, 0.45f), 0.04f);
 		P.Mark([](FV Q) { const FV L = Q * 90.0f; return (FMath::Abs(FMath::Sin(L.X + FMath::Sin(L.Y * 0.5f))) + FMath::Abs(FMath::Sin(L.Y)) - 0.35f) * 0.005f; }, Hex(0x1A5A7A, 0.3f));
 		for (int32 k = 0; k < 6; ++k)
 		{
-			const float Y = -0.13f + k * 0.012f;
+			const float Y = -0.13f + k * 0.011f;
 			const FLinearColor Band[] = { Hex(0xE84A6A), Hex(0xF0B030), Hex(0x6AD84A), Hex(0x3A8AE8), Hex(0xA05AE8), Hex(0xE84AA8) };
-			P.MCapsule(FV(-0.16f, Y), FV(0.16f, Y), 0.0055f, Alpha(Band[k], 0.85f));
+			P.MCapsule(FV(-0.21f, Y), FV(0.21f, Y), 0.005f, Alpha(Band[k], 0.85f));
 		}
-		// three pseudopupils, one in each part of the eye
-		for (const float Y : { -0.22f, -0.1f, 0.02f })
+		// the dark pseudopupil looking straight out through the midband
+		for (const float Y : { -0.1f })
 		{
-			P.MEllipse(FV(0.03f, Y), 0.028f, 0.022f, Hex(0x06101A, 0.92f), 0.006f);
+			P.MEllipse(FV(0.03f, Y), 0.05f, 0.045f, Hex(0x06101A, 0.92f), 0.006f);
 		}
-		P.MCircle(FV(-0.06f, -0.2f), 0.028f, Hex(0xFFFFFF, 0.9f));
+		P.MCircle(FV(-0.09f, -0.18f), 0.03f, Hex(0xFFFFFF, 0.9f));
 		P.MCircle(FV(0.08f, -0.0f), 0.012f, Hex(0xFFFFFF, 0.5f));
 	}
 
@@ -323,7 +323,7 @@
 		{
 			FNest Place(P, FV(0.32f, 0.66f), 0.8f, -24.0f);
 			HDArcherfishBody(P);
-			HDWaterJet(P, FV(0.3f, -0.03f), FV(0.52f, -0.12f), 0.02f);
+			HDWaterJet(P, FV(0.272f, -0.014f), FV(0.52f, -0.12f), 0.018f);
 		}
 		HDWaterJet(P, FV(0.6f, 0.42f), FV(0.76f, 0.28f), 0.022f);
 		HDWaterJet(P, FV(0.78f, 0.22f), FV(0.92f, 0.08f), 0.02f);
@@ -343,7 +343,7 @@
 		{
 			FNest Place(P, FV(0.34f, 0.68f), 0.8f, -28.0f);
 			HDArcherfishBody(P);
-			HDWaterJet(P, FV(0.3f, -0.03f), FV(0.62f, -0.17f), 0.024f, Venom);
+			HDWaterJet(P, FV(0.272f, -0.014f), FV(0.62f, -0.17f), 0.02f, Venom);
 		}
 		HDDrip(P, FV(0.68f, 0.36f), 0.1f, 0.022f, Venom, 0.0f, 0.007f);
 		HDDrip(P, FV(0.78f, 0.3f), 0.07f, 0.016f, Venom, 0.0f, 0.005f);
@@ -643,9 +643,9 @@
 			P.MEllipse(FV(0.44f, 0.76f), 0.08f, 0.03f, Hex(0xFFFFFF, 0.3f), 0.03f);
 		}
 		// the eyes on their stalks, angled in towards what they have spotted
-		HDMantisEye(P, FV(0.37f, 0.48f), 0.75f, -14.0f);
-		HDMantisEye(P, FV(0.63f, 0.48f), 0.75f, 14.0f);
-		Glint(P, FV(0.32f, 0.24f), 0.1f);
+		// one great banded eye up close, swivelled towards what it has spotted
+		HDMantisEye(P, FV(0.5f, 0.42f), 1.25f, -8.0f);
+		Glint(P, FV(0.22f, 0.18f), 0.1f);
 	}
 
 	void HDSkStrongThrow(FPainter& P)
@@ -851,9 +851,7 @@
 
 	void HDSkSerratedTeeth(FPainter& P)
 	{
-		// the thresher shark's jaw up close: a row of serrated triangular teeth along a pink gum, wet with blood that clouds the water
-		HDWisp(P, { FV(0.5f, 0.3f), FV(0.62f, 0.2f), FV(0.82f, 0.24f), FV(0.92f, 0.12f) }, 0.05f, Hex(0xC81820, 0.8f), 5);
-		HDWisp(P, { FV(0.3f, 0.34f), FV(0.24f, 0.2f), FV(0.34f, 0.08f) }, 0.04f, Hex(0xC81820, 0.7f), 6);
+		// the thresher shark's jaw up close: a row of serrated triangular teeth along a pink gum, a few tips wet with blood
 		const FLinearColor Skin = Hex(0x5C6090), Gum = Hex(0xC8687A);
 		const TArray<FV> GumLine = Smooth({ FV(0.02f, 0.78f), FV(0.3f, 0.7f), FV(0.6f, 0.68f), FV(0.98f, 0.74f) });
 		// the jaw: a curved band of dark skin under a pink gum
@@ -908,7 +906,8 @@
 		FV At, Tan;
 		Along(GumLine, 2.5f / 6.0f, At, Tan);
 		HDDrip(P, At + FV(Tan.Y, -Tan.X) * 0.12f, 0.1f, 0.025f, Hex(0xC01820), 0.0f, 0.01f);
-		Speckle(P, FV(0.1f, 0.1f), FV(0.95f, 0.5f), 16, 0.003f, 0.006f, Hex(0xC81820, 0.6f), 3906);
+		Along(GumLine, 4.5f / 6.0f, At, Tan);
+		HDDrip(P, At + FV(Tan.Y, -Tan.X) * 0.13f, 0.07f, 0.02f, Hex(0xC01820), 0.0f, 0.008f);
 	}
 
 	void HDSkToothSpray(FPainter& P)
@@ -1028,11 +1027,14 @@
 		HDVentChimney(P, FV(0.44f, 0.92f), FV(0.42f, 0.64f), 0.09f, 0.045f, 4402);
 		const TArray<FVector> Puffs = { FVector(0.42f, 0.58f, 0.06f), FVector(0.38f, 0.48f, 0.08f), FVector(0.48f, 0.42f, 0.09f), FVector(0.3f, 0.36f, 0.1f),
 			FVector(0.52f, 0.28f, 0.12f), FVector(0.7f, 0.34f, 0.1f), FVector(0.36f, 0.2f, 0.11f), FVector(0.66f, 0.16f, 0.12f), FVector(0.2f, 0.24f, 0.08f), FVector(0.82f, 0.24f, 0.08f) };
-		HDSiltCloud(P, Puffs, Hex(0xA89478), 4403);
-		// the fish half swallowed by the cloud, its eye squinting
-		HDFish(P, FV(0.78f, 0.5f), 0.42f, Hex(0x6A9AB8), Hex(0xE4F0F4), -1.0f);
-		P.Mark([](FV Q) { return SdCircle(Q, FV(0.85f, 0.42f), 0.1f) + Noise2(Q * 20.0f) * 0.02f; }, Hex(0xA89478, 0.85f), 0.03f);
-		P.MLine({ FV(0.69f, 0.485f), FV(0.72f, 0.49f) }, 0.003f, Hex(0x1A2A30));
+		HDSiltCloud(P, Puffs, Hex(0xD8C49A), 4403);
+		// a fish struggling out of the edge of the cloud, slowed to a crawl: silt still streaming off its tail
+		P.Mark([](FV Q) { return SdRibbon(Q, Smooth({ FV(0.98f, 0.62f), FV(0.9f, 0.6f), FV(0.82f, 0.62f) }), 0.05f, 0.02f) + Noise2(Q * 22.0f) * 0.015f; }, Hex(0xD8C49A, 0.6f), 0.02f);
+		HDFish(P, FV(0.74f, 0.62f), 0.42f, Hex(0x4A8AC8), Hex(0xE4F0F4), -1.0f);
+		for (int32 k = 0; k < 3; ++k)
+		{
+			P.MLine({ FV(0.9f, 0.57f + k * 0.035f), FV(0.97f, 0.57f + k * 0.035f) }, 0.004f, Hex(0xFFFFFF, 0.6f - k * 0.12f));
+		}
 		// grit raining out of the plume
 		Speckle(P, FV(0.1f, 0.5f), FV(0.9f, 0.86f), 40, 0.002f, 0.005f, Hex(0xC8B898, 0.7f), 4404);
 	}
@@ -1071,131 +1073,8 @@
 
 	void HDMantisShrimp(FPainter& P)
 	{
-		// the mantis shrimp crouches on the plinth: abdomen low at the back, thorax and head reared up at the front
-		const FLinearColor Teal = Hex(0x26B89C), TealDeep = Hex(0x0E5A4C), Green = Hex(0x7ADA5A), Red = Hex(0xE8463A), Orange = Hex(0xF4962A), Blue = Hex(0x2A5AD8);
-		FNest Place(P, FV(0.0f, 0.06f), 1.0f);
-		const TArray<FV> Spine = Smooth({ FV(0.2f, 0.75f), FV(0.31f, 0.73f), FV(0.43f, 0.7f), FV(0.55f, 0.64f), FV(0.63f, 0.54f), FV(0.66f, 0.42f) });
-		const float R0 = 0.045f, R1 = 0.07f;
-		const auto Normal = [&Spine](float T, FV& Pos, FV& Tan) { Along(Spine, T, Pos, Tan); return FV(Tan.Y, -Tan.X); };
-		// walking legs, jointed, planted on the plinth
-		for (int32 i = 0; i < 3; ++i)
-		{
-			FV Pos, Tan;
-			Along(Spine, 0.55f + i * 0.09f, Pos, Tan);
-			const FV Knee = Pos + FV(0.03f - i * 0.01f, 0.07f), Foot = Pos + FV(-0.01f - i * 0.02f, 0.13f);
-			P.Fill([Pos, Knee, Foot](FV Q) { return SMin(SdCapsule(Q, Pos, Knee, 0.009f), SdCapsule(Q, Knee, Foot, 0.006f), 0.006f); }, Red);
-		}
-		// the tail fan: a spiny telson flanked by uropods with blue-ringed eyespots
-		{
-			const FV Root = Spine[0] + FV(0.01f, 0.0f);
-			for (int32 k = 0; k < 5; ++k)
-			{
-				const float T = -0.7f + k * 0.35f;
-				const FV D(-FMath::Cos(T), FMath::Sin(T));
-				const FV Tip = Root + D * (k == 2 ? 0.09f : 0.1f);
-				P.Fill([Root, Tip](FV Q) { return SdRibbon(Q, Smooth({ Root, (Root + Tip) * 0.5f, Tip }), 0.012f, 0.022f) + FMath::Abs(FMath::Sin(Q.X * 400.0f)) * 0.0015f; }, k == 2 ? Teal : Orange);
-				if (k != 2)
-				{
-					P.MCircle(Tip - D * 0.016f, 0.01f, Blue);
-					P.MCircle(Tip - D * 0.016f, 0.0045f, Hex(0xFFE08A));
-				}
-				else
-				{
-					P.MLine({ Root, Tip }, 0.003f, Alpha(TealDeep, 0.7f));
-				}
-			}
-		}
-		// swimmerets fringing the belly
-		for (int32 k = 1; k < 6; ++k)
-		{
-			FV Pos, Tan;
-			const FV N = Normal(k / 10.0f, Pos, Tan);
-			for (int32 j = 0; j < 3; ++j)
-			{
-				P.Fill([Pos, N, Tan, j](FV Q) { return SdRibbon(Q, { Pos - N * 0.035f + Tan * (j * 0.01f - 0.01f), Pos - N * 0.075f + Tan * (j * 0.01f - 0.02f) }, 0.004f, 0.002f); }, Hex(0xF07A4A));
-			}
-		}
-		// the armoured body, segment by segment
-		const auto Body = [&Spine, R0, R1](FV Q) { return SdRibbon(Q, Spine, R0, R1); };
-		{
-			FWith With(P);
-			P.Look.Dome = 0.3f;
-			P.Look.Spec = 0.85f;
-			P.Fill(Body, Teal);
-		}
-		{
-			FClip Clip(P, Body);
-			for (int32 k = 1; k < 11; ++k)
-			{
-				FV Pos, Tan;
-				const FV N = Normal(k / 11.0f, Pos, Tan);
-				// each plate: a dark seam, a lit leading lip, a lime band and a pair of yellow spots
-				P.MCapsule(Pos - N * 0.08f, Pos + N * 0.08f, 0.005f, Alpha(TealDeep, 0.9f));
-				P.MCapsule(Pos - N * 0.08f + Tan * 0.009f, Pos + N * 0.08f + Tan * 0.009f, 0.003f, Hex(0xC8FFF0, 0.55f));
-				P.MCapsule(Pos - N * 0.08f + Tan * 0.022f, Pos + N * 0.08f + Tan * 0.022f, 0.007f, Alpha(Green, 0.25f));
-				P.MCircle(Pos + N * 0.03f + Tan * 0.02f, 0.006f, Hex(0xFFE04A, 0.85f));
-			}
-			// a pale underside and a lit dorsal ridge
-			TArray<FV> Under, Ridge;
-			for (int32 k = 0; k <= 24; ++k)
-			{
-				FV Pos, Tan;
-				const FV N = Normal(k / 24.0f, Pos, Tan);
-				const float R = FMath::Lerp(R0, R1, k / 24.0f);
-				Under.Add(Pos - N * R * 0.8f);
-				Ridge.Add(Pos + N * R * 0.55f);
-			}
-			P.MLine(Under, 0.012f, Hex(0xE8F8C8, 0.35f));
-			P.MLine(Ridge, 0.006f, Hex(0xFFFFFF, 0.4f));
-			Speckle(P, FV(0.15f, 0.35f), FV(0.72f, 0.8f), 70, 0.0015f, 0.004f, Alpha(TealDeep, 0.6f), 951);
-		}
-		const FV Head = Spine.Last();
-		// the head shield
-		P.Fill([Head](FV Q) { return SdEllipse(Q, Head + FV(0.01f, -0.005f), 0.05f, 0.04f); }, Tone(Teal, 1.1f));
-		P.MEllipse(Head + FV(-0.005f, -0.02f), 0.03f, 0.012f, Hex(0xFFFFFF, 0.35f), 0.008f);
-		// antennae sweeping back, and orange antennal scales
-		for (int32 k = 0; k < 2; ++k)
-		{
-			const FV Root = Head + FV(0.03f, -0.03f);
-			P.MLine(Smooth({ Root, Root + FV(0.06f, -0.08f - k * 0.03f), Root + FV(0.16f - k * 0.04f, -0.12f - k * 0.05f) }), 0.003f, Hex(0xF0A030));
-		}
-		P.Fill([Head](FV Q) { return SdEllipse(Q, Head + FV(0.07f, -0.03f), 0.035f, 0.014f) ; }, Orange);
-		P.MLine({ Head + FV(0.04f, -0.03f), Head + FV(0.1f, -0.03f) }, 0.002f, Hex(0x9A4A10, 0.7f));
-		// the raptorial club folded under the head, cocked to strike
-		{
-			const FV Sh = Head + FV(0.02f, 0.03f), Elbow = Head + FV(0.1f, 0.11f), Club = Head + FV(0.15f, 0.02f);
-			P.Fill([Sh, Elbow](FV Q) { return SdRibbon(Q, { Sh, Elbow }, 0.022f, 0.016f); }, Red);
-			const auto Fist = [Elbow, Club](FV Q) { return SMin(SdCapsule(Q, Elbow, Club, 0.017f), SdEllipse(Q, Club, 0.036f, 0.03f), 0.02f); };
-			{
-				FWith With(P);
-				P.Look.Spec = 0.9f;
-				P.Look.Dome = 0.4f;
-				P.Fill(Fist, Orange);
-			}
-			FClip Clip(P, Fist);
-			P.MEllipse(Club + FV(-0.008f, -0.01f), 0.02f, 0.012f, Hex(0xFFF0B0, 0.6f), 0.006f);
-			P.MArc(Club, 0.03f, 0.005f, -70.0f, 70.0f, Hex(0x8A2A10, 0.8f));
-			Speckle(P, Club - FV(0.04f, 0.04f), Club + FV(0.04f, 0.04f), 20, 0.0015f, 0.003f, Hex(0xC04A10, 0.7f), 952);
-		}
-		// stalked trinocular eyes on top of the head
-		for (int32 k = 0; k < 2; ++k)
-		{
-			const FV Base = Head + FV(-0.005f + k * 0.03f, -0.03f), E = Head + FV(-0.025f + k * 0.055f, -0.095f + k * 0.005f);
-			P.Fill([Base, E](FV Q) { return SdRibbon(Q, { Base, E }, 0.012f, 0.009f); }, Teal);
-			const auto Eye = [E](FV Q) { return SdEllipse(Q, E, 0.026f, 0.02f); };
-			{
-				FWith With(P);
-				P.Look.Spec = 0.95f;
-				P.Look.Dome = 10.0f;
-				P.Fill(Eye, Hex(0x6AD8E0));
-			}
-			FClip Clip(P, Eye);
-			P.Mark([E](FV Q) { const FV L = (Q - E) * 260.0f; return (FMath::Abs(FMath::Sin(L.X)) + FMath::Abs(FMath::Sin(L.Y)) - 0.4f) * 0.002f; }, Hex(0x1A6A8A, 0.3f));
-			// the mid-band of the compound eye and its pseudopupil
-			P.MCapsule(E - FV(0.026f, -0.002f), E + FV(0.026f, 0.002f), 0.0045f, Hex(0x1A3A6A));
-			P.MCircle(E + FV(0.004f, 0.0f), 0.006f, Hex(0x06101A));
-			P.MCircle(E + FV(-0.008f, -0.008f), 0.0045f, Hex(0xFFFFFF, 0.9f));
-		}
+		// the same mantis shrimp as the tower portrait
+		HDMantisV2(P);
 	}
 
 	void HDLionfishBody(FPainter& P, bool bVenom)
@@ -1400,32 +1279,70 @@
 
 	void HDSkHeavyClubs2(FPainter& P)
 	{
-		// the mantis shrimp lashes out its club and shatters a snail shell, the water flashing where it strikes
+		// a close-up of the strike: the mantis shrimp's huge club, swung in from below, shattering a snail shell
+		const FLinearColor Red = Hex(0xD8443A), Orange = Hex(0xF08A2A), Cream = Hex(0xFFE8C0);
+		const FV Sh(0.04f, 0.98f), Elbow(0.34f, 0.7f), Club(0.56f, 0.5f);
+		// speed streaks trailing the swing, behind the club
+		for (int32 k = 0; k < 4; ++k)
 		{
-			FNest Place(P, FV(0.0f, 0.0f), 1.0f);
-			HDMantisShrimp(P);
+			const FV A = Club + FV(-0.3f + k * 0.03f, -0.04f - k * 0.07f), B = A + FV(0.17f - k * 0.02f, -0.07f);
+			P.MCapsule(A, B, 0.008f - k * 0.001f, Hex(0xE8FCFF, 0.65f - k * 0.1f));
 		}
-		const FV Shell(0.91f, 0.5f), Hit(0.85f, 0.49f);
-		HDSnailShell(P, Shell + FV(0.025f, 0.0f), 0.09f, Hex(0xC8A070), 3311);
+		{
+			const auto Merus = [Sh, Elbow](FV Q) { return SdRibbon(Q, { Sh, (Sh + Elbow) * 0.5f + FV(0.02f, 0.02f), Elbow }, 0.055f, 0.045f); };
+			{
+				FWith With(P);
+				P.Look.Dome = 0.3f;
+				P.Look.Spec = 0.7f;
+				P.Fill(Merus, Red);
+			}
+			FClip Clip(P, Merus);
+			P.MLine({ Sh + FV(-0.03f, -0.04f), Elbow + FV(-0.02f, -0.035f) }, 0.014f, Hex(0xFFD0B0, 0.45f));
+			Speckle(P, FV(0.0f, 0.62f), FV(0.42f, 1.0f), 50, 0.005f, 0.01f, Hex(0x7A1A10, 0.6f), 3301);
+		}
+		{
+			const auto Fist = [Elbow, Club](FV Q) { return SMin(SdCapsule(Q, Elbow, Club, 0.045f), SdCircle(Q, Club, 0.14f), 0.035f); };
+			{
+				FWith With(P);
+				P.Look.Spec = 0.95f;
+				P.Look.Dome = 0.6f;
+				P.Fill(Fist, Orange);
+			}
+			FClip Clip(P, Fist);
+			// leopard spots, a cream heel and a hard lit rim on the striking face
+			Speckle(P, Club - FV(0.14f, 0.14f), Elbow + FV(0.06f, 0.06f), 40, 0.007f, 0.016f, Hex(0xB8401A, 0.75f), 3302);
+			P.MEllipse(Club + FV(0.035f, 0.035f), 0.06f, 0.055f, Alpha(Cream, 0.55f), 0.02f);
+			P.MArc(Club, 0.1f, 0.014f, -75.0f, 45.0f, Hex(0xFFF4D0, 0.9f));
+			P.MEllipse(Club + FV(-0.04f, -0.05f), 0.04f, 0.022f, Hex(0xFFFFFF, 0.6f), 0.012f);
+		}
+		// the joint between the arm segments
+		P.MArc(Elbow, 0.05f, 0.008f, 100.0f, 260.0f, Hex(0x6A1A10, 0.7f));
+		const FV Shell(0.8f, 0.36f), Hit(0.68f, 0.42f);
+		HDSnailShell(P, Shell, 0.15f, Hex(0xC8A070), 3311);
 		// cracks running out from the point of impact and chips flying off
 		for (int32 k = 0; k < 6; ++k)
 		{
 			const float A = -60.0f + k * 24.0f;
-			P.MLine({ Hit + FV(0.01f, 0.0f), Hit + FV(0.01f, 0.0f) + Spin(FV(0.025f, 0.0f), A + 10.0f), Hit + FV(0.01f, 0.0f) + Spin(FV(0.04f + Rand01(3312, k) * 0.03f, 0.0f), A) }, 0.0025f, Hex(0x2A1A10, 0.9f));
+			P.MLine({ Hit + FV(0.01f, 0.0f), Hit + FV(0.01f, 0.0f) + Spin(FV(0.05f, 0.0f), A + 10.0f), Hit + FV(0.01f, 0.0f) + Spin(FV(0.08f + Rand01(3312, k) * 0.05f, 0.0f), A) }, 0.004f, Hex(0x2A1A10, 0.9f));
 		}
 		for (int32 k = 0; k < 6; ++k)
 		{
 			const FV At = Hit + FV(0.02f + Rand01(3313, k) * 0.12f, -0.03f - Rand01(3314, k) * 0.1f);
-			const float S = 0.008f + Rand01(3315, k) * 0.008f;
+			const float S = 0.016f + Rand01(3315, k) * 0.014f;
 			P.Fill([At, S, k](FV Q) { return SdPoly(Q, { At + Spin(FV(S, 0.0f), k * 40.0f), At + Spin(FV(S, 0.0f), k * 40.0f + 130.0f), At + Spin(FV(S * 0.7f, 0.0f), k * 40.0f + 230.0f) }); }, Hex(0xD8B080));
 		}
 		// the cavitation flash: a collapsing bubble of light between club and shell
-		P.Glow([Hit](FV Q) { return SdCircle(Q, Hit, 0.01f); }, Hex(0xBFF4FF), 0.06f, 0.9f);
-		P.Mark([Hit](FV Q) { return FMath::Abs(SdCircle(Q, Hit, 0.03f) + Noise2(Q * 60.0f) * 0.004f) - 0.0025f; }, Hex(0xE8FCFF, 0.85f));
-		P.MCircle(Hit, 0.012f, Hex(0xFFFFFF, 0.95f));
+		P.Glow([Hit](FV Q) { return SdCircle(Q, Hit, 0.02f); }, Hex(0xBFF4FF), 0.14f, 0.95f);
+		for (int32 k = 0; k < 8; ++k)
+		{
+			const FV Dir = Spin(FV(1.0f, 0.0f), k * 45.0f + 20.0f);
+			P.MCapsule(Hit + Dir * 0.05f, Hit + Dir * (0.1f + (k % 2) * 0.04f), 0.006f, Hex(0xFFFFFF, 0.85f));
+		}
+		P.Mark([Hit](FV Q) { return FMath::Abs(SdCircle(Q, Hit, 0.06f) + Noise2(Q * 40.0f) * 0.006f) - 0.004f; }, Hex(0xE8FCFF, 0.85f));
+		P.MCircle(Hit, 0.025f, Hex(0xFFFFFF, 0.95f));
 		for (int32 k = 0; k < 7; ++k)
 		{
-			Bubble(P, Hit + Spin(FV(0.05f + Rand01(3320, k) * 0.04f, 0.0f), -150.0f + k * 40.0f), 0.004f + Rand01(3321, k) * 0.005f);
+			Bubble(P, Hit + Spin(FV(0.12f + Rand01(3320, k) * 0.06f, 0.0f), -150.0f + k * 40.0f), 0.008f + Rand01(3321, k) * 0.008f);
 		}
 	}
 
@@ -1549,6 +1466,38 @@
 		HDLionfishBody(P, true);
 	}
 
+	/** A glowing musical note (a tilted oval head, a stem and a curling flag) at C, S tall */
+	void HDNote(FPainter& P, FV C, float S, const FLinearColor& Color, bool bPair = false)
+	{
+		const FV Head = C + FV(0.0f, S * 0.38f), Top = Head + FV(S * 0.17f, -S * 0.85f);
+		const FV Head2 = Head + FV(S * 0.45f, -S * 0.12f), Top2 = Head2 + FV(S * 0.17f, -S * 0.85f);
+		const auto Shape = [=](FV Q)
+		{
+			float D = SdEllipse(Spin(Q - Head, 25.0f), FV(0.0f, 0.0f), S * 0.2f, S * 0.14f);
+			D = FMath::Min(D, SdCapsule(Q, Head + FV(S * 0.17f, -S * 0.02f), Top, S * 0.035f));
+			if (bPair)
+			{
+				D = FMath::Min(D, SdEllipse(Spin(Q - Head2, 25.0f), FV(0.0f, 0.0f), S * 0.2f, S * 0.14f));
+				D = FMath::Min(D, SdCapsule(Q, Head2 + FV(S * 0.17f, -S * 0.02f), Top2, S * 0.035f));
+				D = FMath::Min(D, SdCapsule(Q, Top, Top2, S * 0.07f));
+			}
+			else
+			{
+				D = FMath::Min(D, SdRibbon(Q, Smooth({ Top, Top + FV(S * 0.2f, S * 0.15f), Top + FV(S * 0.22f, S * 0.38f) }), S * 0.06f, S * 0.025f));
+			}
+			return D;
+		};
+		P.Glow(Shape, Color, S * 0.25f, 0.5f);
+		{
+			FWith With(P);
+			P.Look.Dome = 0.3f;
+			P.Look.Spec = 0.8f;
+			P.Look.Ink = FMath::Min(P.Look.Ink, S * 0.06f);
+			P.Fill(Shape, Color);
+		}
+		P.MEllipse(Head + FV(-S * 0.06f, -S * 0.05f), S * 0.07f, S * 0.035f, Hex(0xFFFFFF, 0.7f), S * 0.02f);
+	}
+
 	void HDSkMelody2(FPainter& P)
 	{
 		// the humpback singing, its song rippling out ahead of it through the water
@@ -1561,20 +1510,26 @@
 			P.Mark([From, R](FV Q) { return SdArc(Q, From, R + FMath::Sin(FMath::Atan2(Q.Y - From.Y, Q.X - From.X) * 16.0f) * 0.005f, 0.004f, 150.0f, 230.0f); }, Hex(0xBFF4FF, 0.85f - k * 0.17f));
 		}
 		BubbleTrail(P, FV(0.3f, 0.44f), 4, 0.012f, 973);
+		// the song itself: notes drifting up out of the ripples
+		HDNote(P, FV(0.1f, 0.28f), 0.12f, Hex(0xBFF4FF));
+		HDNote(P, FV(0.26f, 0.15f), 0.13f, Hex(0xFFE08A), true);
+		HDNote(P, FV(0.46f, 0.08f), 0.1f, Hex(0xBFF4FF));
 	}
 
 	void HDSkDeepChannel2(FPainter& P)
 	{
 		// far down in the deep sound channel a whale calls, and its song carries out and out through the dark water
-		P.Mark([](FV Q) { return SdEllipse(Q, FV(0.5f, 0.52f), 0.5f, 0.22f); }, Hex(0x0A2A4A, 0.6f), 0.15f);
+		P.Mark([](FV Q) { return SdEllipse(Q, FV(0.5f, 0.52f), 0.5f, 0.22f); }, Hex(0x0E3A64, 0.55f), 0.15f);
 		for (int32 k = 0; k < 5; ++k)
 		{
 			const float Rx = 0.2f + k * 0.075f, Ry = 0.08f + k * 0.028f;
 			P.Glow([Rx, Ry](FV Q) { return FMath::Abs(SdEllipse(Q, FV(0.5f, 0.52f), Rx, Ry)) - 0.002f; }, Hex(0x6AD0F0), 0.025f, 0.4f - k * 0.06f);
 			P.Mark([Rx, Ry, k](FV Q) { return FMath::Abs(SdEllipse(Q, FV(0.5f, 0.52f), Rx, Ry) + Noise2(Q * 18.0f + FV(k, 0.0f)) * 0.006f) - 0.004f + k * 0.0004f; }, Hex(0xBFF4FF, 0.75f - k * 0.13f));
 		}
+		// the whale, large enough to read, lit from above by a soft shaft of light
+		P.Glow([](FV Q) { return SdEllipse(Q, FV(0.5f, 0.5f), 0.22f, 0.08f); }, Hex(0x8AD8FF), 0.14f, 0.3f);
 		{
-			FNest Place(P, FV(0.29f, 0.28f), 0.44f);
+			FNest Place(P, FV(0.2f, 0.22f), 0.6f);
 			HDHumpbackBody(P);
 		}
 		Speckle(P, FV(0.05f, 0.25f), FV(0.95f, 0.85f), 30, 0.002f, 0.004f, Hex(0xE0F4FF, 0.55f), 4212);
@@ -1622,38 +1577,61 @@
 			}
 			Speckle(P, FV(0.14f, 0.6f), FV(0.86f, 0.8f), 40, 0.003f, 0.008f, Hex(0xE8FFB0, 0.7f), 4311);
 		}
-		// the crab claw sinking into it, pitted and eaten away below the surface line
+		// a crab's armoured back shell sinking into it, pitted and eaten away, the acid creeping up its plates
 		{
-		FNest Big(P, FV(-0.406f, -0.462f), 1.7f);
-		const auto Claw = [](FV Q)
-		{
-			const float Palm = SdEllipse(Q, FV(0.6f, 0.56f), 0.1f, 0.07f);
-			const float Fixed = SdRibbon(Q, Smooth({ FV(0.55f, 0.52f), FV(0.5f, 0.4f), FV(0.52f, 0.3f), FV(0.57f, 0.26f) }), 0.035f, 0.007f);
-			const float Moving = SdRibbon(Q, Smooth({ FV(0.67f, 0.5f), FV(0.7f, 0.4f), FV(0.66f, 0.31f), FV(0.6f, 0.28f) }), 0.03f, 0.007f);
-			return FMath::Max(SMin(SMin(Palm, Fixed, 0.02f), Moving, 0.02f), Q.Y - 0.66f);
-		};
-		{
-			FWith With(P);
-			P.Look.Dome = 0.08f;
-			P.Look.Spec = 0.7f;
-			P.Fill(Claw, Hex(0xEE5E24));
-		}
-		{
-			FClip Clip(P, Claw);
-			// acid creeping up the shell, and the pits it has burned
-			P.Mark([](FV Q) { return 0.58f - Q.Y + Noise2(Q * 30.0f) * 0.03f; }, Alpha(Acid, 0.7f), 0.01f);
-			for (int32 k = 0; k < 10; ++k)
+			// its legs splayed out into the acid and its stalked eyes still up at the front edge
+			for (const float F : { -1.0f, 1.0f })
 			{
-				const FV At(0.48f + Rand01(4301, k) * 0.22f, 0.4f + Rand01(4302, k) * 0.24f);
-				const float R = 0.007f + Rand01(4303, k) * 0.012f;
+				for (int32 k = 0; k < 3; ++k)
+				{
+					const FV Hip(0.5f + F * (0.17f + k * 0.02f), 0.6f + k * 0.025f), Knee = Hip + FV(F * 0.1f, -0.05f + k * 0.01f), Tip = Knee + FV(F * 0.04f, 0.08f);
+					P.Fill([Hip, Knee, Tip](FV Q) { return FMath::Max(SMin(SdCapsule(Q, Hip, Knee, 0.016f), SdCapsule(Q, Knee, Tip, 0.011f), 0.008f), Q.Y - 0.69f); }, Hex(0xD84E1E));
+				}
+				const FV Eye(0.5f + F * 0.05f, 0.41f);
+				P.Fill([Eye, F](FV Q) { return SdCapsule(Q, Eye + FV(-F * 0.01f, 0.04f), Eye, 0.008f); }, Hex(0xD84E1E));
+				P.Ball(Eye, 0.018f, Hex(0x1A1010), 1.0f);
+			}
+			const FV C(0.5f, 0.6f);
+			const auto Carapace = [C](FV Q)
+			{
+				const FV L = Q - C;
+				// a broad dome with a spiny front edge, cut off where it meets the acid
+				float D = SdEllipse(Q, C, 0.24f, 0.17f);
+				const float Ang = FMath::Atan2(L.Y, L.X);
+				if (L.Y < 0.0f)
+				{
+					D -= FMath::Max(0.0f, FMath::Sin(Ang * 9.0f)) * 0.022f * FMath::Clamp(-L.Y * 8.0f, 0.0f, 1.0f);
+				}
+				return FMath::Max(D, Q.Y - 0.67f);
+			};
+			{
+				FWith With(P);
+				P.Look.Dome = 0.18f;
+				P.Look.Spec = 0.75f;
+				P.Fill(Carapace, Hex(0xEE5E24));
+			}
+			FClip Clip(P, Carapace);
+			// the plates of the back: a central ridge and the grooves of the regions either side
+			P.MLine(Smooth({ C + FV(0.0f, -0.16f), C + FV(0.0f, -0.06f), C + FV(0.0f, 0.06f) }), 0.004f, Hex(0x8A2A0A, 0.6f));
+			for (const float F : { -1.0f, 1.0f })
+			{
+				P.MLine(Smooth({ C + FV(F * 0.03f, -0.12f), C + FV(F * 0.09f, -0.06f), C + FV(F * 0.1f, 0.04f) }), 0.0035f, Hex(0x8A2A0A, 0.55f));
+			}
+			P.MEllipse(C + FV(-0.07f, -0.09f), 0.09f, 0.035f, Hex(0xFFE0C0, 0.4f), 0.03f);
+			Speckle(P, C - FV(0.24f, 0.17f), C + FV(0.24f, 0.07f), 50, 0.002f, 0.005f, Hex(0xFFB080, 0.6f), 4307);
+			// acid creeping up from the waterline, and the pits it has burned right through
+			P.Mark([](FV Q) { return 0.6f - Q.Y + Noise2(Q * 30.0f) * 0.035f; }, Alpha(Acid, 0.75f), 0.012f);
+			for (int32 k = 0; k < 12; ++k)
+			{
+				const FV At(0.32f + Rand01(4301, k) * 0.36f, 0.47f + Rand01(4302, k) * 0.18f);
+				const float R = 0.008f + Rand01(4303, k) * 0.014f;
 				P.Mark([At, R](FV Q) { return SdCircle(Q, At, R) + Noise2(Q * 90.0f) * 0.003f; }, Hex(0x2A1408, 0.9f));
 				P.Mark([At, R](FV Q) { return FMath::Abs(SdCircle(Q, At, R + 0.003f)) - 0.0025f; }, Alpha(Acid, 0.85f));
 			}
-			P.MEllipse(FV(0.54f, 0.44f), 0.03f, 0.06f, Hex(0xFFFFFF, 0.3f), 0.02f);
 		}
-		// acid running off the claw tips back into the pool
-		HDDrip(P, FV(0.505f, 0.36f), 0.06f, 0.014f, Acid, 0.0f, 0.005f);
-		}
+		// acid dripping off the shell's front spines back into the pool
+		HDDrip(P, FV(0.3f, 0.52f), 0.08f, 0.016f, Acid, 0.0f, 0.005f);
+		HDDrip(P, FV(0.69f, 0.5f), 0.1f, 0.014f, Acid, 0.0f, 0.005f);
 		// boiling bubbles and choking fumes
 		for (int32 k = 0; k < 14; ++k)
 		{
