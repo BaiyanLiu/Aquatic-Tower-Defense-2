@@ -111,7 +111,8 @@ public:
 	void CancelSell() { PendingSell = nullptr; }
 	void LearnSkill(int32 SkillIndex);
 
-	/** Specialisation buttons: the first click arms a form, a second click on it within a few seconds picks it (it's permanent) */
+	/** Specialisation buttons: the first click arms a form, a second click on it within a few seconds picks it (it's permanent).
+	 *  Forms are 1 and 2, advanced forms TD::AdvancedFormParam + 1 and + 2. */
 	void ClickForm(int32 Form);
 	/** Form armed on the selected tower and waiting for the second click, or 0 */
 	int32 GetArmedForm() const;

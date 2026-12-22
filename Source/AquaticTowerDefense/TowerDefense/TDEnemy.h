@@ -115,8 +115,17 @@ public:
 	/** Base armor at this wave (without auras) */
 	float GetBaseArmor() const;
 
-	/** Armor including auras, in percent */
-	float GetArmor() const { return GetBaseArmor() + ArmorAura.Total(); }
+	/** Armor including auras and Shell Breaker punches, in percent */
+	float GetArmor() const { return GetBaseArmor() + ArmorAura.Total() - ArmorShred; }
+
+	bool IsBleeding() const { return Dots.Has(ETDDot::Bleed); }
+	bool IsBossOrElite() const { return GetDef().bBoss || IsElite(); }
+
+	/** Tail Whip: pushes a crawler back towards the middle of the tile it is leaving (flyers aren't pushed) */
+	void Knockback(float Tiles);
+
+	/** Extra damage taken from tower hits: Crossfire Pair, Static Field, Fingernail Jelly poison and the Methane Seep */
+	float GetDamageTakenBonus() const;
 
 	/** Current movement speed in tiles per second */
 	float GetCurrentSpeed() const;
@@ -163,9 +172,30 @@ public:
 
 	// ---- Auras (set every frame by the game mode) ----
 
-	void ResetAuras() { ArmorAura.Reset(); AuraSlow = 1.0f; }
+	void ResetAuras()
+	{
+		ArmorAura.Reset();
+		AuraSlow = 1.0f;
+		bMethane = false;
+		BurnShare = 0.0f;
+		// Sulfur Plume: armor it cut stays off for a while after the creature leaves the aura
+		if (SulfurTime > 0.0f)
+		{
+			ArmorAura.Add(SulfurArmor);
+		}
+	}
 	void ApplyArmorAura(float Amount) { ArmorAura.Add(Amount); }
 	void ApplySlowAura(float Factor) { AuraSlow = FMath::Min(AuraSlow, Factor); }
+
+	// advanced vent auras
+	/** Methane Seep: a slowed creature in the aura takes more damage */
+	void ApplyMethaneAura() { bMethane = true; }
+	/** Sulfur Plume: remembers the armor cut, which stays off for TD::SulfurLinger after the creature leaves */
+	void ApplySulfurAura(float Armor) { SulfurArmor = FMath::Min(SulfurArmor, Armor); SulfurTime = TD::SulfurLinger; }
+	/** Hydrothermal Chimney: burns a share of max health per second while in the aura (the strongest counts) */
+	void ApplyBurnAura(float Share, ATDTower* Source);
+	/** Brine Pool: a stun the first time the creature enters one */
+	void ApplyBrineAura() { if (!bBrineStunned) { bBrineStunned = true; ApplyStun(TD::BrineStun); } }
 
 protected:
 
@@ -206,7 +236,8 @@ protected:
 	FTDDotSet Dots;
 	TMap<uint64, TWeakObjectPtr<ATDTower>> DotSources;
 
-	void AddDot(ETDDot Kind, float Amount, float Duration, ATDTower* Source);
+	/** Stacks > 1 lets one tower keep that many separate stacks running (Sea Wasp, Devil Firefish) */
+	void AddDot(ETDDot Kind, float Amount, float Duration, ATDTower* Source, int32 Stacks = 1);
 
 	UPROPERTY()
 	TObjectPtr<ATDGrid> Grid;
@@ -290,4 +321,23 @@ protected:
 
 	/** Black Tide Pearl (unique): its tower's poison and bleed jump to the nearest creature when this one dies */
 	void SpreadBlackTide();
+
+	/** Contagion and Hemorrhage: poison and bleed pass on to creatures nearby when this one dies */
+	void SpreadOnDeath();
+
+	// advanced form effects on this creature
+	float CritMarkTime = 0.0f;		// Crystal Jelly
+	float VulnerableBonus = 0.0f;	// Crossfire Pair
+	float VulnerableTime = 0.0f;
+	float StaticTime = 0.0f;		// Static Field
+	float ArmorShred = 0.0f;		// Shell Breaker
+	float SulfurArmor = 0.0f;		// Sulfur Plume
+	float SulfurTime = 0.0f;
+	bool bBrineStunned = false;		// Brine Pool
+	bool bMethane = false;			// Methane Seep
+	float BurnShare = 0.0f;			// Hydrothermal Chimney
+	TWeakObjectPtr<ATDTower> BurnSource;
+	double PinReadyAt = -100.0;		// Harpoon Spearer
+	/** Towers that have hit this creature (Sniper Spout: the first hit triples) */
+	TArray<uint32, TInlineAllocator<4>> FirstHitBy;
 };

@@ -988,6 +988,27 @@ bool ATDGameMode::TryChooseForm(ATDTower* Tower, int32 Form)
 	return true;
 }
 
+bool ATDGameMode::TryChooseAdvancedForm(ATDTower* Tower, int32 Advanced)
+{
+	if (bGameOver || !Tower)
+	{
+		return false;
+	}
+	FString Reason;
+	const FTDFormDef* Def = TD::AdvancedForm(Tower->GetTowerType(), Tower->GetForm(), Advanced);
+	if (!Def || !Tower->CanChooseAdvancedForm(&Reason))
+	{
+		Toast(Def || !Reason.IsEmpty() ? Reason : FString(TEXT("No such advanced form")), FLinearColor(1.0f, 0.4f, 0.35f), ETDToast::Refusal);
+		return false;
+	}
+	Tower->ChooseAdvancedForm(Advanced);
+	FloatingText(Tower->GetActorLocation() + FVector(0, 0, 170), FString(Def->Name).ToUpper(), FLinearColor(0.6f, 1.0f, 0.95f));
+	ATDFx::SpawnRing(GetWorld(), Tower->GetActorLocation() + FVector(0, 0, 36), 110.0f, FLinearColor(0.6f, 1.0f, 0.95f));
+	TDAudio::Play(this, ETDSound::Upgrade);
+	UE_LOG(LogAquaticTowerDefense, Log, TEXT("Advanced form chosen: %s -> %s"), Def->Name, *Tower->DescribeStats());
+	return true;
+}
+
 int32 ATDGameMode::GetBuildOnWallCost(const FIntPoint& Cell, ETDTowerType Type) const
 {
 	if (!Grid || !Grid->CanBuildOnWall(Cell, Type))
@@ -1379,12 +1400,23 @@ void ATDGameMode::UpdateAuras()
 				if (Other && Other != Source && Other->CanProgress() && FVector::Dist2D(Other->GetActorLocation(), At) <= RangeUU)
 				{
 					// Sonar Whale range only reaches attack towers (auras don't grow each other)
-					Other->ApplyTowerAura(S.AuraRate, S.AuraDamage, S.AuraXpTrickle, Other->IsAttackTower() ? S.AuraRange : 0.0f);
+					const float Range = Other->IsAttackTower() ? S.AuraRange : 0.0f;
+					if (S.bAuraStacks)
+					{
+						Other->AddChoirAura(S.AuraRate, S.AuraDamage, S.AuraXpTrickle, Range);	// Grand Choir adds to the strongest song
+					}
+					else
+					{
+						Other->ApplyTowerAura(S.AuraRate, S.AuraDamage, S.AuraXpTrickle, Range);
+					}
+					// Echolocator crit, Song of Tides XP, Spotter Whale's eye for swimmers
+					Other->ApplyAdvancedAura(Other->IsAttackTower() ? S.AuraCrit : 0.0f, S.AuraXpMult, Other->IsAttackTower() && S.bAuraHitsFlying);
 				}
 			}
 		}
 		else if (Source->GetTowerType() == ETDTowerType::AcidVent)
 		{
+			const ETDAdvForm Adv = Source->GetAdv();
 			for (ATDEnemy* Enemy : Enemies)
 			{
 				if (Enemy && Enemy->IsAlive() && FVector::Dist2D(Enemy->GetActorLocation(), At) <= RangeUU)
@@ -1394,8 +1426,23 @@ void ATDGameMode::UpdateAuras()
 					{
 						Enemy->ApplySlowAura(S.AuraSlow);
 					}
+					switch (Adv)
+					{
+					case ETDAdvForm::BrinePool:				Enemy->ApplyBrineAura(); break;
+					case ETDAdvForm::MethaneSeep:			Enemy->ApplyMethaneAura(); break;
+					case ETDAdvForm::HydrothermalChimney:	Enemy->ApplyBurnAura(TD::ChimneyBurn, Source); break;
+					case ETDAdvForm::SulfurPlume:			Enemy->ApplySulfurAura(S.AuraArmor); break;
+					default:								break;
+					}
 				}
 			}
+		}
+	}
+	for (ATDTower* Tower : Towers)
+	{
+		if (Tower)
+		{
+			Tower->FinishAuras();
 		}
 	}
 
@@ -2548,6 +2595,7 @@ bool ATDGameMode::SaveGame(bool bQuiet)
 		}
 		T.TotalSpent = Tower->GetTotalSpent();
 		T.Form = Tower->GetForm();
+		T.AdvancedForm = Tower->GetAdvancedForm();
 		T.Targeting = (uint8)Tower->GetTargeting();
 		T.HeartWaves = Tower->GetHeartWaves();
 		T.SkillSpent = Tower->GetSkillSpent();
@@ -2652,7 +2700,7 @@ bool ATDGameMode::LoadGame(int32 Slot)
 			Items.Add(Item.ToItem());
 		}
 		Tower->SetPurchaseInfo(T.TotalSpent, -1, false);
-		Tower->RestoreState(T.Level, T.Xp, T.SkillPoints, T.SkillRanks, Items, T.TotalSpent, T.SkillSpent, T.DamageDone, T.Kills, T.Form);
+		Tower->RestoreState(T.Level, T.Xp, T.SkillPoints, T.SkillRanks, Items, T.TotalSpent, T.SkillSpent, T.DamageDone, T.Kills, T.Form, T.AdvancedForm);
 		Tower->SetTargeting((ETDTargeting)T.Targeting);
 		if (T.HeartWaves > 0)
 		{

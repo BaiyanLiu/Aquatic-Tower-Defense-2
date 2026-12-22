@@ -349,6 +349,10 @@ namespace TDHUDStyle
 	constexpr float SideTop = 76.0f;
 	/** Height of the floating top clusters (before UI scale) */
 	constexpr float TopClusterH = 52.0f;
+	/** One gap round the top-left cluster (before UI scale): storage button to the pearls/lives pill, cluster to the score strip, and strip to the storage panel */
+	constexpr float TopLeftGap = 8.0f;
+	/** Height of the score and boons strip under the top-left cluster (before UI scale) */
+	constexpr float RunStripH = 36.0f;
 
 	constexpr double ToastDuration = 2.6;
 	constexpr double FloaterDuration = 1.1;

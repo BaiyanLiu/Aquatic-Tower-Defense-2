@@ -29,7 +29,7 @@ namespace
 	{
 		if (Tier <= 0)
 		{
-			return TEXT("Normal rules. Win wave 100 on a map to unlock Abyss 1 there.");
+			return TEXT("Normal rules");
 		}
 		TArray<FString> Rules;
 		for (int32 t = 1; t <= Tier; ++t)
@@ -52,20 +52,20 @@ UTexture2D* ATDHUD::BoonIcon(int32 Boon)
 
 void ATDHUD::DrawRunStrip(ATDGameMode* GameMode)
 {
-	// under the top-left cluster; the storage panel takes that corner while it's open
+	// under the top-left cluster, always during play (the storage panel opens below it)
 	const ETDMenu Menu = GameMode->GetMenu();
-	if (!TopLeftRect.bIsValid || StorageRect.bIsValid || Menu == ETDMenu::Main || Menu == ETDMenu::Setup)
+	if (!TopLeftRect.bIsValid || Menu == ETDMenu::Main || Menu == ETDMenu::Setup)
 	{
 		return;
 	}
 	const FTDRunRules& Rules = GameMode->GetRunRules();
 	const float S = UIScale;
-	const float H = 36.0f * S;
+	const float H = RunStripH * S;
 	const float Pad = 14.0f * S;
 	const float IconW = 26.0f * S;
 	const float ChipPad = 9.0f * S;	// inside a chip, each side
 	const float Gap = 10.0f * S;		// between the score, the chips and the boon icons
-	const float Y0 = TopLeftRect.Max.Y + 6.0f * S;
+	const float Y0 = TopLeftRect.Max.Y + TopLeftGap * S;
 	const float MidY = Y0 + H * 0.5f;
 
 	const FString ScoreText = FormatScore(GameMode->GetScore());
@@ -134,7 +134,10 @@ void ATDHUD::DrawRunStrip(ATDGameMode* GameMode)
 		const FBox2D ChipRect(FVector2D(X, MidY - ChipH * 0.5f), FVector2D(X + LabelSize.X + ChipPad * 2.0f, MidY + ChipH * 0.5f));
 		RoundFill(ChipRect, WithAlpha(Color * 0.3f, 0.9f), ChipH * 0.5f);
 		RoundFrame(ChipRect, WithAlpha(Color, 0.45f), ChipH * 0.5f, 1.0f * S);
-		Text(Label, ChipRect.GetCenter().X, MidY, Lighten(Color, 0.25f), ChipSize, true, true);
+		{
+			TGuardValue<bool> Plain(bPlainText, true);
+			Text(Label, ChipRect.GetCenter().X, MidY, Lighten(Color, 0.25f), ChipSize, true, true);
+		}
 		if (ChipRect.IsInside(MousePos))
 		{
 			SetTip(Tip);
@@ -248,8 +251,10 @@ void ATDHUD::DrawSetupMenu(ATDGameMode* GameMode)
 	DrawSeaBackdrop(0.75f);
 
 	const float BaseW = 1000.0f;
-	const float CardH = 272.0f;	// room for three lines of map description above the records
-	const float ContentH = 28.0f + 52.0f + 28.0f + CardH + 20.0f + 28.0f + 42.0f + 46.0f + 28.0f + 3.0f * 46.0f + 10.0f + 18.0f + 72.0f + 16.0f + 52.0f + 50.0f + 26.0f;	// 52: the save slot row
+	// name, map outline and the records (the description is in the card's tooltip)
+	const float CardThumbH = ((BaseW - 60.0f - 12.0f * TD::MapCount) / (TD::MapCount + 1) - 20.0f) * TD::Rows / TD::Cols;
+	const float CardH = 34.0f + CardThumbH + 12.0f + 56.0f;
+	const float ContentH = 28.0f + 52.0f + 28.0f + CardH + 20.0f + 28.0f + 42.0f + 46.0f + 28.0f + 3.0f * 46.0f + 10.0f + 18.0f + 28.0f + 16.0f + 52.0f + 50.0f + 26.0f;	// 52: the save slot row
 	const float SavedScale = UIScale;
 	UIScale = FMath::Min3(UIScale, H * 0.97f / ContentH, W * 0.97f / BaseW);
 	const float S = UIScale;
@@ -301,9 +306,6 @@ void ATDHUD::DrawSetupMenu(ATDGameMode* GameMode)
 				Text(TEXT("?"), Thumb.GetCenter().X, Thumb.GetCenter().Y, WithAlpha(AccentColor, 0.8f), 46.0f, true, true);
 			}
 
-			const float DescY = Thumb.Max.Y + 9.0f * S;
-			const FString Desc = Map >= 0 ? FString(TD::MapDescription(Map)) : FString(TEXT("A different map from the last one, at normal rules."));
-			WrappedTextCentered(Desc, Card.GetCenter().X, DescY, CW, InfoText, 13.5f, 17.0f * S);
 
 			// records: best wave or win, then the highest Abyss tier won and the best score
 			if (Map >= 0)
@@ -316,7 +318,7 @@ void ATDHUD::DrawSetupMenu(ATDGameMode* GameMode)
 				FString Line2 = Abyss >= 1 ? FString::Printf(TEXT("Abyss %d"), Abyss) : FString();
 				if (BestScore > 0)
 				{
-					Line2 += (Line2.IsEmpty() ? TEXT("") : TEXT("  |  ")) + FString::Printf(TEXT("%s pts"), *FormatScore(BestScore));
+					Line2 += (Line2.IsEmpty() ? TEXT("") : TEXT("  \u00B7  ")) + FString::Printf(TEXT("%s pts"), *FormatScore(BestScore));
 				}
 				// a hairline above the records, then one or two centred lines
 				const float RecordsY = Card.Max.Y - (Line2.IsEmpty() ? 30.0f : 48.0f) * S;
@@ -334,22 +336,25 @@ void ATDHUD::DrawSetupMenu(ATDGameMode* GameMode)
 				Fill(FBox2D(FVector2D(Card.Min.X + Pad * 2.0f, RecordsY - 8.0f * S), FVector2D(Card.Max.X - Pad * 2.0f, RecordsY - 7.0f * S)), WithAlpha(PanelEdge, 0.35f));
 				Text(Note, Card.GetCenter().X, RecordsY + 8.0f * S, DimText, FitSize(Note, SizeSmall, CW), true, true);
 			}
-			if (Card.IsInside(MousePos) && Map >= 0)
+			if (Card.IsInside(MousePos))
 			{
-				SetTip({ { TD::MapName(Map), AccentColor }, { TD::MapDescription(Map), FLinearColor::White },
-					{ FString::Printf(TEXT("Abyss unlocked up to %d"), GameMode->GetUnlockedTier(Map)), VioletColor } });
+				if (Map >= 0)
+				{
+					SetTip({ { TD::MapName(Map), AccentColor }, { TD::MapDescription(Map), FLinearColor::White },
+						{ FString::Printf(TEXT("Abyss unlocked up to %d"), GameMode->GetUnlockedTier(Map)), VioletColor } });
+				}
+				else
+				{
+					SetTip({ { TEXT("Random"), AccentColor }, { TEXT("A different map from the last one, at normal rules"), FLinearColor::White } });
+				}
 			}
 		}
 		Y += CardH * S + 20.0f * S;
 	}
 
 	// ---- Abyss tier ----
+	// (how tiers unlock is in each locked tier's tooltip)
 	Text(TEXT("Abyss tier"), Left, Y + 10.0f * S, AccentColor, SizeHeading, false, true);
-	{
-		const FString Hint = Setup.Map >= 0 ? FString::Printf(TEXT("Win wave %d at a tier to unlock the next one on that map"), TD::FinalWave) : FString(TEXT("Choose a map to play an Abyss tier"));
-		const float HintSize = FitSize(Hint, SizeSmall, InnerW * 0.65f);
-		Text(Hint, Right - MeasureText(Hint, HintSize).X, Y + 10.0f * S, DimText, HintSize, false, true);
-	}
 	Y += 28.0f * S;
 	{
 		const int32 Tiers = TD::MaxAbyssTier + 1;
@@ -437,12 +442,13 @@ void ATDHUD::DrawSetupMenu(ATDGameMode* GameMode)
 	// ---- the resulting score multiplier ----
 	{
 		const FString Mult = FString::Printf(TEXT("Score multiplier  %s"), *TD::MultiplierText(GameMode->GetSetupMultiplier()));
-		Text(Mult, CX, Y + 14.0f * S, PearlColor, 26.0f, true, true);
-		const FString Formula = TEXT("Score = (waves cleared x 100 + lives left x 25 on a win) x multiplier");
-		const FString BoonNote = TEXT("A boon is offered before wave 1 and after waves 25, 50 and 75; cursed boons raise the multiplier.");
-		Text(Formula, CX, Y + 42.0f * S, InfoText, FitSize(Formula, SizeSmall, InnerW), true, true);
-		Text(BoonNote, CX, Y + 62.0f * S, DimText, FitSize(BoonNote, SizeSmall, InnerW), true, true);
-		Y += 72.0f * S + 16.0f * S;
+		const FVector2D MultSize = Text(Mult, CX, Y + 14.0f * S, PearlColor, 26.0f, true, true);
+		if (FBox2D(FVector2D(CX - MultSize.X * 0.5f, Y), FVector2D(CX + MultSize.X * 0.5f, Y + 28.0f * S)).IsInside(MousePos))
+		{
+			SetTip({ { TEXT("Score multiplier"), PearlColor }, { TEXT("Score = (waves cleared x 100 + lives left x 25 on a win) x multiplier"), FLinearColor::White },
+				{ TEXT("A boon is offered before wave 1 and after waves 25, 50 and 75; cursed boons raise the multiplier."), DimText } });
+		}
+		Y += 28.0f * S + 16.0f * S;
 	}
 
 	// ---- save slot for the new run ----
@@ -456,7 +462,7 @@ void ATDHUD::DrawSetupMenu(ATDGameMode* GameMode)
 			const FTDSlotInfo& Info = GameMode->GetSlotInfo(Slot);
 			const bool bSelected = Setup.Slot == Slot;
 			const FBox2D Rect(FVector2D(Left + LabelW + Slot * (SlotW + Gap), Y), FVector2D(Left + LabelW + Slot * (SlotW + Gap) + SlotW, Y + 40.0f * S));
-			const FString Label = Info.bUsed ? FString::Printf(TEXT("%d: %s, wave %d"), Slot + 1, TD::MapName(Info.Map), Info.Wave) : FString::Printf(TEXT("%d: empty"), Slot + 1);
+			const FString Label = Info.bUsed ? FString::Printf(TEXT("%d: %s  \u00B7  wave %d"), Slot + 1, TD::MapName(Info.Map), Info.Wave) : FString::Printf(TEXT("%d: empty"), Slot + 1);
 			Button(Rect, Label, EButton::SetupSlot, Slot, bSelected ? ActiveButton : ButtonColor, true, bSelected, SizeSmall);
 			if (Rect.IsInside(MousePos))
 			{
@@ -652,9 +658,9 @@ void ATDHUD::DrawMasteryMenu(ATDGameMode* GameMode)
 			Types.Add((ETDTowerType)t);
 		}
 	}
-	const float RowH = 58.0f;
+	const float RowH = 52.0f;
 	const float BaseW = 780.0f;
-	const float ContentH = 28.0f + 104.0f + Types.Num() * (RowH + 6.0f) + 14.0f + 50.0f + 28.0f;
+	const float ContentH = 28.0f + 84.0f + Types.Num() * (RowH + 6.0f) + 14.0f + 50.0f + 28.0f;
 	const float SavedScale = UIScale;
 	UIScale = FMath::Min3(UIScale, H * 0.97f / ContentH, W * 0.97f / BaseW);
 	const float S = UIScale;
@@ -670,12 +676,16 @@ void ATDHUD::DrawMasteryMenu(ATDGameMode* GameMode)
 
 	float Y = Box.Min.Y + 28.0f * S;
 	Text(TEXT("Tower mastery"), CX, Y + 16.0f * S, AccentColor, 34.0f, true, true);
-	const FString Sub = FString::Printf(TEXT("Lifetime kills from games that count for records. Ranks at %s, %s, %s and %s kills add a trim to every tower of that type."),
-		*FText::AsNumber(TD::MasteryThreshold(1)).ToString(), *FText::AsNumber(TD::MasteryThreshold(2)).ToString(), *FText::AsNumber(TD::MasteryThreshold(3)).ToString(), *FText::AsNumber(TD::MasteryThreshold(4)).ToString());
 	const float Left = Box.Min.X + 30.0f * S;
 	const float InnerW = BoxW - 60.0f * S;
-	WrappedTextCentered(Sub, CX, Y + 44.0f * S, InnerW, InfoText, SizeSmall, 20.0f * S);
-	Y += 104.0f * S;
+	Text(TEXT("Lifetime kills  \u00B7  each rank adds a trim to that tower"), CX, Y + 56.0f * S, InfoText, SizeSmall, true, true);
+	Y += 84.0f * S;
+	TArray<TPair<FString, FLinearColor>> RankTip = { { TEXT("Mastery ranks"), AccentColor } };
+	for (int32 r = 1; r <= TD::MasteryRankCount; ++r)
+	{
+		RankTip.Add({ FString::Printf(TEXT("%s: %s kills"), TD::MasteryName(r), *FText::AsNumber(TD::MasteryThreshold(r)).ToString()), Lighten(TD::MasteryColor(r), 0.2f) });
+	}
+	RankTip.Add({ TEXT("Only games that count for records add kills"), DimText });
 
 	float ChipColumnW = 0.0f;
 	for (int32 r = 0; r <= TD::MasteryRankCount; ++r)
@@ -698,8 +708,7 @@ void ATDHUD::DrawMasteryMenu(ATDGameMode* GameMode)
 		const FVector2D IconMin(Row.Min.X + 12.0f * S, Row.GetCenter().Y - IconSize * 0.5f);
 		Icon(TDIcons::Tower(Type), FBox2D(IconMin, IconMin + FVector2D(IconSize, IconSize)));
 		const float NameX = IconMin.X + IconSize + 12.0f * S;
-		Text(TD::Tower(Type).Name, NameX, Row.Min.Y + 18.0f * S, FLinearColor::White, SizeBody, false, true);
-		Text(FString::Printf(TEXT("%s kills"), *FText::AsNumber(Kills).ToString()), NameX, Row.Min.Y + 40.0f * S, DimText, SizeSmall, false, true);
+		Text(TD::Tower(Type).Name, NameX, Row.GetCenter().Y, FLinearColor::White, SizeBody, false, true);
 
 		// rank chip: one width for every rank, so the chips line up in a column
 		const FString RankText = TD::MasteryName(Rank);
@@ -713,7 +722,14 @@ void ATDHUD::DrawMasteryMenu(ATDGameMode* GameMode)
 		{
 			Glow(Chip, WithAlpha(RankColor, 0.4f), Chip.GetSize().Y * 0.5f, 6.0f * S);
 		}
-		Text(RankText, Chip.GetCenter().X, Chip.GetCenter().Y, Rank > 0 ? Lighten(RankColor, 0.2f) : DimText, SizeSmall, true, true);
+		{
+			TGuardValue<bool> Plain(bPlainText, true);
+			Text(RankText, Chip.GetCenter().X, Chip.GetCenter().Y, Rank > 0 ? Lighten(RankColor, 0.2f) : DimText, SizeSmall, true, true);
+		}
+		if (Chip.IsInside(MousePos))
+		{
+			SetTip(RankTip);
+		}
 
 		// progress to the next rank
 		// fills are darkened so the white label stays readable on the bright silver and abyssal colors
@@ -726,7 +742,7 @@ void ATDHUD::DrawMasteryMenu(ATDGameMode* GameMode)
 		};
 		if (Rank >= TD::MasteryRankCount)
 		{
-			Meter(Bar, 1.0f, BarColor(RankColor), TEXT("Highest rank"));
+			Meter(Bar, 1.0f, BarColor(RankColor), FString::Printf(TEXT("%s kills  \u00B7  highest rank"), *FText::AsNumber(Kills).ToString()));
 		}
 		else
 		{
@@ -776,7 +792,7 @@ void ATDHUD::DrawSlotMenu(ATDGameMode* GameMode)
 
 	const float CardH = 372.0f;	// map outline, five facts and the Load / Delete row
 	const float BaseW = 960.0f;
-	const float ContentH = 28.0f + 92.0f + CardH + 24.0f + 50.0f + 28.0f;
+	const float ContentH = 28.0f + 64.0f + CardH + 24.0f + 50.0f + 28.0f;
 	const float SavedScale = UIScale;
 	UIScale = FMath::Min3(UIScale, H * 0.97f / ContentH, W * 0.97f / BaseW);
 	const float S = UIScale;
@@ -792,8 +808,7 @@ void ATDHUD::DrawSlotMenu(ATDGameMode* GameMode)
 
 	float Y = Box.Min.Y + 28.0f * S;
 	Text(TEXT("Saved games"), CX, Y + 16.0f * S, AccentColor, 34.0f, true, true);
-	Text(TEXT("Each slot holds one run; autosaves go to the run's own slot"), CX, Y + 58.0f * S, DimText, SizeField, true, true);
-	Y += 92.0f * S;
+	Y += 64.0f * S;
 
 	const float Left = Box.Min.X + 30.0f * S;
 	const float InnerW = BoxW - 60.0f * S;
@@ -834,7 +849,7 @@ void ATDHUD::DrawSlotMenu(ATDGameMode* GameMode)
 			FString Rules = Info.Tier > 0 ? FString::Printf(TEXT("Abyss %d"), Info.Tier) : FString(TEXT("Normal"));
 			if (Info.MutatorCount > 0)
 			{
-				Rules += FString::Printf(TEXT(", %d %s"), Info.MutatorCount, Info.MutatorCount == 1 ? TEXT("mutator") : TEXT("mutators"));
+				Rules += FString::Printf(TEXT("  \u00B7  %d %s"), Info.MutatorCount, Info.MutatorCount == 1 ? TEXT("mutator") : TEXT("mutators"));
 			}
 			Text(Rules, Card.Min.X + Pad, TY, Info.Tier > 0 ? VioletColor : DimText, FitSize(Rules, SizeSmall, CW), false, true);
 			TY += 22.0f * S;

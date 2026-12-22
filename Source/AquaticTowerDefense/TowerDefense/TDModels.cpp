@@ -996,7 +996,8 @@ namespace
 		TEXT("ArcherfishTwin"), TEXT("ArcherfishDeadeye"), TEXT("JellyBox"), TEXT("JellyMoon"), TEXT("PufferCluster"), TEXT("PufferLobber"),
 		TEXT("EelStorm"), TEXT("EelOverload"), TEXT("MantisSmasher"), TEXT("MantisSpearer"), TEXT("OctopusJuggler"), TEXT("OctopusBlueRinged"),
 		TEXT("LionfishCloud"), TEXT("LionfishParalytic"), TEXT("SawfishRipper"), TEXT("SawfishSweeper"), TEXT("HumpbackSonar"), TEXT("HumpbackChorus"),
-		TEXT("AcidVentCold"), TEXT("AcidVentBlack") };
+		TEXT("AcidVentCold"), TEXT("AcidVentBlack"),
+		TEXT("ArcherfishSchool"), TEXT("ArcherfishCrossfire"), TEXT("ArcherfishSniper"), TEXT("ArcherfishLance"), TEXT("JellySeaWasp"), TEXT("JellyFingernail"), TEXT("JellyCrystal"), TEXT("JellyLionsMane"), TEXT("PufferUrchin"), TEXT("PufferChainBurst"), TEXT("PufferDepthCharge"), TEXT("PufferBarrage"), TEXT("EelThunderhead"), TEXT("EelStatic"), TEXT("EelCapacitor"), TEXT("EelArcWelder"), TEXT("MantisCavitation"), TEXT("MantisShellBreaker"), TEXT("MantisHarpoon"), TEXT("MantisTwinSpear"), TEXT("OctopusManyArmed"), TEXT("OctopusInk"), TEXT("OctopusTetrodotoxin"), TEXT("OctopusMimic"), TEXT("LionfishMiasma"), TEXT("LionfishContagion"), TEXT("LionfishStonefish"), TEXT("LionfishFirefish"), TEXT("SawfishFrenzy"), TEXT("SawfishHemorrhage"), TEXT("SawfishTailWhip"), TEXT("SawfishCyclone"), TEXT("HumpbackEcholocator"), TEXT("HumpbackSpotter"), TEXT("HumpbackGrandChoir"), TEXT("HumpbackSongOfTides"), TEXT("AcidVentBrine"), TEXT("AcidVentMethane"), TEXT("AcidVentChimney"), TEXT("AcidVentSulfur") };
 	static_assert(UE_ARRAY_COUNT(BakedModelFiles) == (int32)ETDModel::Count, "one file name per model");
 
 	struct FBakedLook
@@ -1351,6 +1352,7 @@ namespace
 	 *  plain for the shots, drops, trench and goal, skin for the kelp */
 	ETDSurface BakedSurface(ETDModel Id)
 	{
+		Id = TD::FormModelOfAdvanced(Id);	// an advanced form looks like its form
 		switch (Id)
 		{
 		// the Archerfish towers (ETDModel::Archerfish*): a stone and mangrove-root base like the other creature towers
@@ -1551,6 +1553,11 @@ namespace
 					continue;
 				}
 				int32 Slot = 0;
+				if (bShadow && !Baked.bSolid && !(Baked.Looks.IsValidIndex(Lod.Colors[A].A) && (Baked.Looks[Lod.Colors[A].A].Flags & TDPartFlag::Shadow)))
+				{
+					// a see-through mesh's shadow keeps only the parts marked to cast one
+					continue;
+				}
 				if (!bShadow)
 				{
 					const int32 LookIndex = Lod.Colors[A].A;
@@ -1574,7 +1581,8 @@ namespace
 		{
 			Build(Baked.Lods[Lod], Out.Descriptions[Lod], false);
 		}
-		if (Baked.bSolid)
+		const bool bShadowLooks = !Baked.bSolid && Baked.Looks.ContainsByPredicate([](const FBakedLook& Look) { return (Look.Flags & TDPartFlag::Shadow) != 0; });
+		if (Baked.bSolid || bShadowLooks)
 		{
 			Out.bHasShadowDescription = true;
 			Build(Baked.Lods.Last(), Out.ShadowDescription, true);
@@ -1940,7 +1948,8 @@ const TCHAR* TD::ModelName(ETDModel Id)
 		TEXT("Archerfish: Twin Archers"), TEXT("Archerfish: Deadeye"), TEXT("Jelly: Box"), TEXT("Jelly: Moon"), TEXT("Puffer: Cluster"), TEXT("Puffer: Lobber"),
 		TEXT("Eel: Storm"), TEXT("Eel: Overload"), TEXT("Mantis: Smasher"), TEXT("Mantis: Spearer"), TEXT("Octopus: Juggler"), TEXT("Octopus: Blue-ringed"),
 		TEXT("Lionfish: Cloud"), TEXT("Lionfish: Paralytic"), TEXT("Thresher: Ripper"), TEXT("Thresher: Sweeper"), TEXT("Humpback: Sonar"), TEXT("Humpback: Chorus"),
-		TEXT("Acid Vent: Cold"), TEXT("Acid Vent: Black") };
+		TEXT("Acid Vent: Cold"), TEXT("Acid Vent: Black"),
+		TEXT("Archerfish: Archer School"), TEXT("Archerfish: Crossfire Pair"), TEXT("Archerfish: Sniper Spout"), TEXT("Archerfish: Pressure Lance"), TEXT("Jelly: Sea Wasp"), TEXT("Jelly: Fingernail Jelly"), TEXT("Jelly: Crystal Jelly"), TEXT("Jelly: Lion's Mane"), TEXT("Puffer: Urchin Swarm"), TEXT("Puffer: Chain Burst"), TEXT("Puffer: Depth Charge"), TEXT("Puffer: Barrage Lobber"), TEXT("Eel: Thunderhead"), TEXT("Eel: Static Field"), TEXT("Eel: Capacitor Eel"), TEXT("Eel: Arc Welder"), TEXT("Mantis: Cavitation Smasher"), TEXT("Mantis: Shell Breaker"), TEXT("Mantis: Harpoon Spearer"), TEXT("Mantis: Twin Spear"), TEXT("Octopus: Many-Armed"), TEXT("Octopus: Ink Juggler"), TEXT("Octopus: Tetrodotoxin"), TEXT("Octopus: Mimic Octopus"), TEXT("Lionfish: Miasma"), TEXT("Lionfish: Contagion"), TEXT("Lionfish: Stonefish"), TEXT("Lionfish: Devil Firefish"), TEXT("Thresher: Frenzy"), TEXT("Thresher: Hemorrhage"), TEXT("Thresher: Tail Whip"), TEXT("Thresher: Cyclone"), TEXT("Humpback: Echolocator"), TEXT("Humpback: Spotter Whale"), TEXT("Humpback: Grand Choir"), TEXT("Humpback: Song of Tides"), TEXT("Acid Vent: Brine Pool"), TEXT("Acid Vent: Methane Seep"), TEXT("Acid Vent: Hydrothermal Chimney"), TEXT("Acid Vent: Sulfur Plume") };
 	static_assert(UE_ARRAY_COUNT(Names) == (int32)ETDModel::Count, "one name per model");
 	return Names[FMath::Clamp((int32)Id, 0, (int32)ETDModel::Count - 1)];
 }
@@ -2586,7 +2595,7 @@ FTDModelInstance TD::BuildModel(AActor* Owner, USceneComponent* Parent, ETDModel
 
 	ForEachModelMesh(Id, Options.MinSize, Options.RootSpread, [&](int32 PivotIndex, bool bSolid, const FTDMergedMesh& Merged)
 	{
-		UStaticMeshComponent* Comp = AddMergedMesh(Owner, Out.Pivots[PivotIndex], Merged, Options.bShadows && bSolid, Options.Recolor);
+		UStaticMeshComponent* Comp = AddMergedMesh(Owner, Out.Pivots[PivotIndex], Merged, Options.bShadows && (bSolid || Merged.ShadowMesh), Options.Recolor);
 		if (Options.OnPart)
 		{
 			Options.OnPart(Comp);

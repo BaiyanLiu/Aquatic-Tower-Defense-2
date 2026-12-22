@@ -16,6 +16,12 @@ const FTDModel& TD::GetModel(ETDModel Id)
 		All.Append(TDModelData::World());
 		All.Append(TDModelData::Forms1());
 		All.Append(TDModelData::Forms2());
+		// advanced forms share their form's pivots and shapes; only their baked sculpt differs
+		for (int32 Id = (int32)ETDModel::ArcherfishSchool; Id < (int32)ETDModel::Count; ++Id)
+		{
+			const FTDModel Form = All[(int32)TD::FormModelOfAdvanced((ETDModel)Id)];
+			All.Add(Form);
+		}
 		checkf(All.Num() == (int32)ETDModel::Count, TEXT("one table per model: %d tables for %d models"), All.Num(), (int32)ETDModel::Count);
 		return All;
 	}();

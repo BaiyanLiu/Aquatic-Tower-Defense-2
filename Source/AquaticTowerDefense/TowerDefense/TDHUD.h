@@ -176,7 +176,8 @@ protected:
 
 	/** Run summary (time, top towers, pearls by source, leaks, map record) in a box of width W from (X, Y). Returns its height. */
 	float DrawRunSummary(ATDGameMode* GameMode, float X, float Y, float W);
-	static constexpr float RunSummaryHeight = 306.0f;	// before UI scale: fits three top towers or all seven pearl sources, and the score
+	/** Height of the run summary at scale 1 for a box W wide (unscaled), from a dry run of DrawRunSummary */
+	float MeasureRunSummary(ATDGameMode* GameMode, float W);
 
 	void DrawMenu(ATDGameMode* GameMode);
 
@@ -306,7 +307,7 @@ protected:
 	/** Filled bar with a centered label */
 	void Meter(const FBox2D& Rect, float Fraction, const FLinearColor& Color, const FString& Label);
 
-	void Button(const FBox2D& Rect, const FString& Label, EButton Id, int32 Param, const FLinearColor& Base, bool bEnabled, bool bHighlighted, float TextSize);
+	void Button(const FBox2D& Rect, const FString& Label, EButton Id, int32 Param, const FLinearColor& Base, bool bEnabled, bool bHighlighted, float TextSize, float Radius = 0.0f);
 
 	// rounded shapes: nine-slices of small generated textures, so corners stay smooth at any size
 	/** Filled rounded rectangle (Radius in pixels, clamped to half the shorter side) */
@@ -325,6 +326,9 @@ protected:
 	void Pearl(const FVector2D& Center, float Radius, const FLinearColor& Tint = FLinearColor::White);
 	/** Draws a shape texture as a nine-slice: corners keep their shape, edges and centre stretch */
 	void NineSlice(UTexture2D* Texture, const FBox2D& Rect, float Corner, const FLinearColor& Color);
+
+	/** A pearl icon then Amount in PearlColor (or Color), starting at X, centred on Y; returns its width (draws nothing when bDraw is false) */
+	float PearlAmount(const FString& Amount, float X, float Y, float Size, bool bDraw = true, const FLinearColor& Color = FLinearColor::Transparent);
 
 	/** Small key cap ("I", "Space") starting at X, centred on Y; returns its width */
 	float KeyCap(const FString& Key, float X, float Y, bool bOnLight = false);
@@ -355,6 +359,7 @@ protected:
 	/** Item under the mouse this frame (tooltip), and the tower type used to grey out affixes */
 	FTDItem TooltipItem;
 	bool bTooltipFromStorage = false;
+	bool bTooltipEquipped = false;	// the hovered item is on the selected tower (a click takes it off)
 	ETDTowerType TooltipContext = ETDTowerType::Count;
 
 	/** Selected tower this frame: a hovered storage item is compared with what it has in that slot */
@@ -397,6 +402,8 @@ protected:
 	bool bBoldText = false;
 	/** Text draws without its outline and drop shadow while this is set (text on the tower panel's pills) */
 	bool bPlainText = false;
+	/** Text only measures while this is set (a dry run of a layout, to learn its height) */
+	bool bMeasureOnly = false;
 
 	FVector2D MousePos = FVector2D(-1, -1);
 };

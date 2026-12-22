@@ -28,7 +28,8 @@ public:
 
 	/** Homing projectile. Speed is in tiles per second; Style picks the look (water jet, rock, venom spine, tooth). */
 	static ATDProjectile* LaunchBolt(UWorld* World, const FVector& Start, ATDEnemy* Target, const FTDHit& Hit, int32 Pierce, float Speed, ETDTowerType Style);
-	static ATDProjectile* LaunchBomb(UWorld* World, const FVector& Start, const FVector& Land, const FTDHit& Hit, float SplashTiles, float ShrapnelFraction, float Speed);
+	/** Bursts: Chain Burst bomblets burst once more into 2 smaller bomblets on landing */
+	static ATDProjectile* LaunchBomb(UWorld* World, const FVector& Start, const FVector& Land, const FTDHit& Hit, float SplashTiles, float ShrapnelFraction, float Speed, int32 Bursts = 0);
 
 	virtual void Tick(float DeltaTime) override;
 
@@ -42,6 +43,8 @@ protected:
 	FTDHit Hit;
 	float Splash = 0.0f;
 	float ShrapnelFraction = 0.0f;
+	int32 Bursts = 0;
+	float BombSpeed = 1.0f;
 	int32 PierceLeft = 0;
 	float Speed = 1100.0f;		// uu per second
 	bool bSpin = false;
@@ -76,6 +79,31 @@ protected:
 
 	float Radius = 60.0f;
 	float Dps = 0.0f;
+	float TickAccumulator = 0.0f;
+	TWeakObjectPtr<ATDTower> Source;
+};
+
+/**
+ *  Miasma: a poison cloud left on the path by an advanced lionfish, poisoning every creature in it for a few seconds.
+ */
+UCLASS()
+class ATDVenomCloud : public AActor
+{
+	GENERATED_BODY()
+
+public:
+
+	ATDVenomCloud();
+
+	static ATDVenomCloud* Spawn(UWorld* World, const FVector& Location, float RadiusUU, float PoisonPerTick, float PoisonDuration, float Seconds, ATDTower* Source);
+
+	virtual void Tick(float DeltaTime) override;
+
+protected:
+
+	float Radius = 100.0f;
+	float PoisonPerTick = 0.0f;
+	float PoisonDuration = 0.0f;
 	float TickAccumulator = 0.0f;
 	TWeakObjectPtr<ATDTower> Source;
 };

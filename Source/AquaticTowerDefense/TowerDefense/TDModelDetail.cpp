@@ -256,7 +256,7 @@ namespace
 				Part.Surface = ClassifySurface(Part, Ctx);
 			}
 			const bool bOrganic = Part.Surface == ETDSurface::Skin || Part.Surface == ETDSurface::Coral;
-			Part.bSculpt = bOrganic && Part.Flags == 0 && !IsDecal(Part) && Part.Shape != ETDShape::Plane && Part.Size.GetMin() >= 1.6f;
+			Part.bSculpt = bOrganic && (Part.Flags & (TDPartFlag::Tip | TDPartFlag::Tint)) == 0 && !IsDecal(Part) && Part.Shape != ETDShape::Plane && Part.Size.GetMin() >= 1.6f;
 		}
 	}
 

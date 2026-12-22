@@ -65,6 +65,47 @@ enum class ETDModel : uint8
 	HumpbackChorus,
 	AcidVentCold,
 	AcidVentBlack,
+	// advanced forms, four per tower in ETDAdvForm order (see TD::TowerFormModel); they share their form's pivots and shapes
+	ArcherfishSchool,
+	ArcherfishCrossfire,
+	ArcherfishSniper,
+	ArcherfishLance,
+	JellySeaWasp,
+	JellyFingernail,
+	JellyCrystal,
+	JellyLionsMane,
+	PufferUrchin,
+	PufferChainBurst,
+	PufferDepthCharge,
+	PufferBarrage,
+	EelThunderhead,
+	EelStatic,
+	EelCapacitor,
+	EelArcWelder,
+	MantisCavitation,
+	MantisShellBreaker,
+	MantisHarpoon,
+	MantisTwinSpear,
+	OctopusManyArmed,
+	OctopusInk,
+	OctopusTetrodotoxin,
+	OctopusMimic,
+	LionfishMiasma,
+	LionfishContagion,
+	LionfishStonefish,
+	LionfishFirefish,
+	SawfishFrenzy,
+	SawfishHemorrhage,
+	SawfishTailWhip,
+	SawfishCyclone,
+	HumpbackEcholocator,
+	HumpbackSpotter,
+	HumpbackGrandChoir,
+	HumpbackSongOfTides,
+	AcidVentBrine,
+	AcidVentMethane,
+	AcidVentChimney,
+	AcidVentSulfur,
 	Count
 };
 
@@ -80,6 +121,7 @@ namespace TDPartFlag
 {
 	constexpr uint8 Tip = 1;	// projectile head, gold on crits
 	constexpr uint8 Tint = 2;	// takes the item rarity colour
+	constexpr uint8 Shadow = 4;	// a see-through part that still casts a shadow (a jellyfish bell)
 }
 
 struct FTDModelPivot
@@ -249,6 +291,14 @@ struct FTDPrewarmExtras
 namespace TD
 {
 	const FTDModel& GetModel(ETDModel Id);
+
+	/** The form model an advanced form model is built on (the model itself for every other model) */
+	inline ETDModel FormModelOfAdvanced(ETDModel Id)
+	{
+		return Id >= ETDModel::ArcherfishSchool && Id < ETDModel::Count
+			? (ETDModel)((int32)ETDModel::ArcherfishTwin + ((int32)Id - (int32)ETDModel::ArcherfishSchool) / 2)
+			: Id;
+	}
 
 	/** One shared lit material per colour and surface from M_ATD_Detail (vertex colour times Color, with the surface's roughness,
 	 *  metalness and relief), or null when that material asset is missing. Never modify them. */

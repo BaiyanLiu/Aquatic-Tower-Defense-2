@@ -127,6 +127,9 @@ private:
 	TWeakObjectPtr<ATDPlayerController> PC;
 	int32 Index = 0;
 	float Timer = 2.0f;
+	/** -ATDTourFile=<path>: one console command per line, run in place of the built-in lists */
+	TArray<FString> FileCommands;
+	bool bFileRead = false;
 };
 
 /** Repeatable benchmark: the sim's maze with towers firing at Count creatures, frame rate uncapped */

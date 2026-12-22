@@ -67,7 +67,7 @@ ATDProjectile* ATDProjectile::LaunchBolt(UWorld* World, const FVector& InStart, 
 	return Bolt;
 }
 
-ATDProjectile* ATDProjectile::LaunchBomb(UWorld* World, const FVector& InStart, const FVector& InLand, const FTDHit& InHit, float SplashTiles, float InShrapnel, float InSpeed)
+ATDProjectile* ATDProjectile::LaunchBomb(UWorld* World, const FVector& InStart, const FVector& InLand, const FTDHit& InHit, float SplashTiles, float InShrapnel, float InSpeed, int32 InBursts)
 {
 	if (!World)
 	{
@@ -83,6 +83,8 @@ ATDProjectile* ATDProjectile::LaunchBomb(UWorld* World, const FVector& InStart, 
 		Bomb->Hit = InHit;
 		Bomb->Splash = SplashTiles;
 		Bomb->ShrapnelFraction = InShrapnel;
+		Bomb->Bursts = InBursts;
+		Bomb->BombSpeed = InSpeed;
 		Bomb->Start = InStart;
 		Bomb->Land = InLand;
 		Bomb->FlightTime = FMath::Clamp(FVector::Dist2D(InStart, InLand) / (FMath::Max(1.0f, InSpeed) * TD::TileSize), 0.35f, 1.2f);
@@ -219,6 +221,19 @@ void ATDProjectile::Explode()
 		ATDSpinePatch::Spawn(GetWorld(), Land, RadiusUU * 0.6f, Hit.Damage * ShrapnelFraction, Hit.Source.Get());
 	}
 
+	if (Bursts > 0)
+	{
+		// Chain Burst: two smaller bomblets hop out either side, at half the damage and a smaller splash
+		const float Yaw = FMath::FRandRange(0.0f, 180.0f);
+		for (int32 i = 0; i < 2; ++i)
+		{
+			FTDHit Small = Hit;
+			Small.Damage *= 0.5f;
+			const FVector Offset = FRotator(0.0f, Yaw + 180.0f * i, 0.0f).RotateVector(FVector(0.6f * TD::TileSize, 0.0f, 0.0f));
+			LaunchBomb(GetWorld(), Land + FVector(0, 0, 30), Land + Offset, Small, Splash * 0.7f, 0.0f, BombSpeed, Bursts - 1);
+		}
+	}
+
 	ATDFx::SpawnRing(GetWorld(), Land + FVector(0, 0, 6), RadiusUU, FLinearColor(0.75f, 0.62f, 0.3f));
 	Destroy();
 }
@@ -294,4 +309,68 @@ void ATDSpinePatch::Tick(float DeltaTime)
 	{
 		Enemy->DealDamage(Dps * Interval, Source.Get(), TD::XpScaleDot);
 	}
+}
+
+// ---------------------------------------------------------------------------------------------
+// Venom cloud
+// ---------------------------------------------------------------------------------------------
+
+ATDVenomCloud::ATDVenomCloud()
+{
+	PrimaryActorTick.bCanEverTick = true;
+	RootComponent = CreateDefaultSubobject<USceneComponent>(TEXT("Root"));
+}
+
+ATDVenomCloud* ATDVenomCloud::Spawn(UWorld* World, const FVector& Location, float RadiusUU, float InPoisonPerTick, float InPoisonDuration, float Seconds, ATDTower* InSource)
+{
+	if (!World || InPoisonPerTick <= 0.0f || InPoisonDuration <= 0.0f)
+	{
+		return nullptr;
+	}
+	FActorSpawnParameters Params;
+	Params.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::AlwaysSpawn;
+	ATDVenomCloud* Cloud = World->SpawnActor<ATDVenomCloud>(ATDVenomCloud::StaticClass(), FVector(Location.X, Location.Y, 0.0f), FRotator::ZeroRotator, Params);
+	if (Cloud)
+	{
+		Cloud->Radius = RadiusUU;
+		Cloud->PoisonPerTick = InPoisonPerTick;
+		Cloud->PoisonDuration = InPoisonDuration;
+		Cloud->Source = InSource;
+		Cloud->TickAccumulator = 0.5f;	// poisons what it lands on at once
+		Cloud->SetLifeSpan(Seconds);
+	}
+	return Cloud;
+}
+
+void ATDVenomCloud::Tick(float DeltaTime)
+{
+	Super::Tick(DeltaTime);
+
+	TickAccumulator += DeltaTime;
+	if (TickAccumulator < 0.5f)
+	{
+		return;
+	}
+	TickAccumulator = 0.0f;
+
+	const ATDGameMode* GameMode = GetWorld()->GetAuthGameMode<ATDGameMode>();
+	if (!GameMode)
+	{
+		return;
+	}
+	// copy: poison can't kill on the spot, but stay safe if that ever changes
+	TArray<ATDEnemy*> Inside;
+	for (ATDEnemy* Enemy : GameMode->GetEnemies())
+	{
+		if (Enemy && Enemy->IsAlive() && !Enemy->IsFlying() && FVector::Dist2D(Enemy->GetActorLocation(), GetActorLocation()) <= Radius)
+		{
+			Inside.Add(Enemy);
+		}
+	}
+	for (ATDEnemy* Enemy : Inside)
+	{
+		Enemy->ApplyPoison(PoisonPerTick, PoisonDuration, Source.Get());
+	}
+	// a slow green swirl on the sand shows where it is
+	ATDFx::SpawnRing(GetWorld(), GetActorLocation() + FVector(0, 0, 8), Radius * FMath::FRandRange(0.8f, 1.0f), FLinearColor(0.4f, 0.95f, 0.3f));
 }

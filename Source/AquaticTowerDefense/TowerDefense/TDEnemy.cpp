@@ -7,6 +7,7 @@
 #include "TDGameMode.h"
 #include "TDTower.h"
 #include "TDFx.h"
+#include "TDProjectile.h"
 #include "TDRun.h"
 #include "Components/StaticMeshComponent.h"
 #include "Engine/World.h"
@@ -319,6 +320,14 @@ void ATDEnemy::Tick(float DeltaTime)
 
 	AnimTime += DeltaTime;
 
+	// advanced form marks run out
+	CritMarkTime = FMath::Max(0.0f, CritMarkTime - DeltaTime);
+	StaticTime = FMath::Max(0.0f, StaticTime - DeltaTime);
+	VulnerableTime = FMath::Max(0.0f, VulnerableTime - DeltaTime);
+	VulnerableBonus = VulnerableTime > 0.0f ? VulnerableBonus : 0.0f;
+	SulfurTime = FMath::Max(0.0f, SulfurTime - DeltaTime);
+	SulfurArmor = SulfurTime > 0.0f ? SulfurArmor : 0.0f;
+
 	if (SlowTime > 0.0f)
 	{
 		SlowTime -= DeltaTime;
@@ -329,6 +338,12 @@ void ATDEnemy::Tick(float DeltaTime)
 	}
 
 	TickEffects(DeltaTime);
+	if (BurnShare > 0.0f && IsAlive())
+	{
+		// Hydrothermal Chimney: a share of max health every second (less on bosses and elites, like bleed)
+		const float Scale = IsTitan() ? TitanBleedScale : (IsBossOrElite() ? BossBleedScale : 1.0f);
+		DealDamage(MaxHealth * BurnShare * Scale * DeltaTime, BurnSource.Get(), TD::XpScaleDot);
+	}
 	if (!IsAlive())
 	{
 		return;
@@ -753,6 +768,12 @@ void ATDEnemy::DeliverHit(ATDEnemy* Target, const FTDHit& Hit)
 	const bool bAir = Target->IsFlying();
 	Target->ApplyHit(Hit);
 
+	// Miasma: a poison cloud stays where the spine hit
+	if (Hit.CloudSeconds > 0.0f && !Hit.bSecondary && !bAir && World)
+	{
+		ATDVenomCloud::Spawn(World, At, TD::TileSize, Hit.PoisonPerTick, Hit.PoisonDuration, Hit.CloudSeconds, Hit.Source.Get());
+	}
+
 	// Tear of the Moon: a critical hit arcs to the nearest other creature for half the damage
 	const ATDGameMode* ArcMode = (Hit.bArcOnCrit && Hit.bCrit && !Hit.bSecondary && World) ? World->GetAuthGameMode<ATDGameMode>() : nullptr;
 	if (ArcMode)
@@ -951,9 +972,48 @@ void ATDEnemy::ApplyHit(const FTDHit& Hit)
 	}
 
 	ATDTower* Source = Hit.Source.Get();
+
+	// advanced forms: marks and damage taken from earlier hits count first, then this hit leaves its own
+	Damage *= 1.0f + GetDamageTakenBonus();
+	if (!Hit.bCrit && CritMarkTime > 0.0f && FMath::FRand() < TD::CritMarkChance)
+	{
+		Damage *= Hit.CritMultiplier;	// Crystal Jelly's mark: hits against it crit more often
+	}
+	if (Hit.FirstHitMultiplier > 0.0f && Source && !Hit.bSecondary)
+	{
+		// Sniper Spout: the first jet from this tower to reach this creature
+		const uint32 SourceId = Source->GetUniqueID();
+		if (!FirstHitBy.Contains(SourceId))
+		{
+			FirstHitBy.Add(SourceId);
+			Damage *= Hit.FirstHitMultiplier;
+		}
+	}
+	if (Hit.VulnerableStep > 0.0f)
+	{
+		VulnerableBonus = FMath::Min(TD::CrossfireCap, VulnerableBonus + Hit.VulnerableStep);
+		VulnerableTime = TD::CrossfireSeconds;
+	}
+	StaticTime = FMath::Max(StaticTime, Hit.StaticTime);
+	CritMarkTime = FMath::Max(CritMarkTime, Hit.CritMarkTime);
+	if (Hit.ArmorShred > 0.0f)
+	{
+		ArmorShred = FMath::Min(TD::ShellBreakerCap, ArmorShred + Hit.ArmorShred);
+	}
+	if (Hit.PinSeconds > 0.0f && !IsFlying())
+	{
+		// Harpoon Spearer: pinned in place, each crawler at most once every few seconds
+		const double Now = GetWorld()->GetTimeSeconds();
+		if (Now >= PinReadyAt)
+		{
+			ApplyStun(Hit.PinSeconds);
+			PinReadyAt = Now + TD::PinCooldown;
+		}
+	}
+
 	if (Hit.PoisonPerTick > 0.0f && Hit.PoisonDuration > 0.0f)
 	{
-		ApplyPoison(Hit.PoisonPerTick, Hit.PoisonDuration, Source);
+		AddDot(ETDDot::Poison, Hit.PoisonPerTick, Hit.PoisonDuration, Source, Hit.PoisonStacks);
 	}
 	if (Hit.BleedPercent > 0.0f && Hit.BleedDuration > 0.0f)
 	{
@@ -1038,6 +1098,7 @@ void ATDEnemy::DealDamage(float Amount, ATDTower* Source, float XpScale)
 		Health = 0.0f;
 		bFinished = true;
 		SpreadBlackTide();
+		SpreadOnDeath();
 		if (GameMode)
 		{
 			GameMode->OnEnemyKilled(this, Source);
@@ -1090,16 +1151,107 @@ void ATDEnemy::ApplyPoison(float DamagePerTick, float Duration, ATDTower* Source
 	AddDot(ETDDot::Poison, DamagePerTick, Duration, Source);
 }
 
+void ATDEnemy::ApplyBurnAura(float Share, ATDTower* Source)
+{
+	if (Share > BurnShare)
+	{
+		BurnShare = Share;
+		BurnSource = Source;
+	}
+}
+
+float ATDEnemy::GetDamageTakenBonus() const
+{
+	float Bonus = VulnerableBonus + (StaticTime > 0.0f ? TD::StaticFieldBonus : 0.0f) + ((bMethane && IsSlowed()) ? TD::MethaneBonus : 0.0f);
+	// Fingernail Jelly: while its poison lasts, every tower's hits land harder
+	for (const FTDDotSet::FEntry& Entry : Dots.Entries)
+	{
+		const TWeakObjectPtr<ATDTower>* SourcePtr = Entry.Kind == ETDDot::Poison && Entry.Remaining > 0.0f ? DotSources.Find(Entry.SourceId) : nullptr;
+		const ATDTower* Source = SourcePtr ? SourcePtr->Get() : nullptr;
+		if (Source && Source->GetAdv() == ETDAdvForm::FingernailJelly)
+		{
+			Bonus += TD::FingernailBonus;
+			break;
+		}
+	}
+	return Bonus;
+}
+
+void ATDEnemy::Knockback(float Tiles)
+{
+	if (IsFlying() || !IsAlive() || !Grid)
+	{
+		return;
+	}
+	// back along the way it came, but no further than the middle of the tile it's leaving, so it stays on its route
+	const FVector Back = TD::CellToWorld(CurrentCell) - PathPos;
+	PathPos += Back.GetClampedToMaxSize2D(Tiles * TD::TileSize);
+}
+
+void ATDEnemy::SpreadOnDeath()
+{
+	const ATDGameMode* GameMode = GetWorld() ? GetWorld()->GetAuthGameMode<ATDGameMode>() : nullptr;
+	if (!GameMode)
+	{
+		return;
+	}
+	for (const FTDDotSet::FEntry& Entry : Dots.Entries)
+	{
+		const TWeakObjectPtr<ATDTower>* SourcePtr = DotSources.Find(Entry.SourceId);
+		ATDTower* Source = SourcePtr ? SourcePtr->Get() : nullptr;
+		if (!Source || Entry.Remaining <= 0.0f)
+		{
+			continue;
+		}
+		const bool bContagion = Source->GetAdv() == ETDAdvForm::Contagion && Entry.Kind == ETDDot::Poison;
+		const bool bHemorrhage = Source->GetAdv() == ETDAdvForm::Hemorrhage && Entry.Kind == ETDDot::Bleed;
+		if (!bContagion && !bHemorrhage)
+		{
+			continue;
+		}
+		// Contagion: the 2 nearest within 2 tiles catch the poison, at full length. Hemorrhage: everything within a tile starts bleeding.
+		const float Reach = (bContagion ? 2.0f : 1.0f) * TD::TileSize;
+		TArray<TPair<float, ATDEnemy*>> Near;
+		for (ATDEnemy* Other : GameMode->GetEnemies())
+		{
+			if (Other && Other != this && Other->IsAlive())
+			{
+				const float Distance = FVector::Dist2D(Other->GetActorLocation(), GetActorLocation());
+				if (Distance <= Reach)
+				{
+					Near.Add(TPair<float, ATDEnemy*>(Distance, Other));
+				}
+			}
+		}
+		Near.Sort([](const TPair<float, ATDEnemy*>& A, const TPair<float, ATDEnemy*>& B) { return A.Key < B.Key; });
+		const int32 Count = bContagion ? FMath::Min(2, Near.Num()) : Near.Num();
+		const float Duration = bContagion ? FMath::Max(Entry.Remaining, Source->GetStats().PoisonDuration) : Source->GetStats().BleedDuration;
+		const float Amount = bContagion ? Entry.Amount : Source->GetStats().BleedPercent;
+		for (int32 i = 0; i < Count; ++i)
+		{
+			Near[i].Value->AddDot(Entry.Kind, Amount, Duration, Source);
+		}
+		if (Count > 0)
+		{
+			ATDFx::SpawnRing(GetWorld(), GetActorLocation() + FVector(0, 0, 20), Reach, bContagion ? FLinearColor(0.35f, 0.95f, 0.3f) : FLinearColor(1.0f, 0.25f, 0.25f));
+		}
+	}
+}
+
 void ATDEnemy::ApplyBleed(float Percent, float Duration, ATDTower* Source)
 {
 	AddDot(ETDDot::Bleed, Percent, Duration, Source);
 }
 
-void ATDEnemy::AddDot(ETDDot Kind, float Amount, float Duration, ATDTower* Source)
+void ATDEnemy::AddDot(ETDDot Kind, float Amount, float Duration, ATDTower* Source, int32 Stacks)
 {
 	if (!IsAlive())
 	{
 		return;
+	}
+	if (Kind == ETDDot::Poison && Source && Source->GetAdv() == ETDAdvForm::Tetrodotoxin && IsBossOrElite())
+	{
+		Amount *= 1.0f + TD::TetrodotoxinBossBonus;	// too big to finish off, so it hurts them more instead
 	}
 	if (Kind == ETDDot::Bleed)
 	{
@@ -1110,7 +1262,30 @@ void ATDEnemy::AddDot(ETDDot Kind, float Amount, float Duration, ATDTower* Sourc
 		}
 		Amount *= IsTitan() ? TitanBleedScale : (GetDef().bBoss || IsElite()) ? BossBleedScale : 1.0f;
 	}
-	const uint64 SourceId = Source ? (uint64)Source->GetUniqueID() : 0;
+	uint64 SourceId = Source ? (uint64)Source->GetUniqueID() : 0;
+	if (Stacks > 1 && Source)
+	{
+		// Sea Wasp, Devil Firefish: up to Stacks stacks from one tower, each its own entry (extra stacks carry the stack number in the
+		// id's top bits); a new one fills a free stack, or else refreshes the one closest to running out
+		uint64 Pick = SourceId;
+		float PickRemaining = TNumericLimits<float>::Max();
+		for (int32 Stack = 0; Stack < Stacks; ++Stack)
+		{
+			const uint64 Id = SourceId | ((uint64)Stack << 48);
+			const FTDDotSet::FEntry* Found = Dots.Entries.FindByPredicate([Id, Kind](const FTDDotSet::FEntry& E) { return E.SourceId == Id && E.Kind == Kind; });
+			const float Remaining = Found ? Found->Remaining : -1.0f;
+			if (Remaining < PickRemaining)
+			{
+				PickRemaining = Remaining;
+				Pick = Id;
+			}
+			if (!Found)
+			{
+				break;
+			}
+		}
+		SourceId = Pick;
+	}
 	DotSources.Add(SourceId, Source);
 	Dots.Apply(Kind, Amount, Duration, SourceId);
 }
@@ -1123,8 +1298,24 @@ void ATDEnemy::TickEffects(float DeltaTime)
 	}
 	Dots.Tick(DeltaTime, [this]() { return IsAlive() ? Health : 0.0f; }, [this](uint64 SourceId, float Damage)
 	{
-		const TWeakObjectPtr<ATDTower>* Source = DotSources.Find(SourceId);
-		DealDamage(Damage, Source ? Source->Get() : nullptr, TD::XpScaleDot);
+		const TWeakObjectPtr<ATDTower>* SourcePtr = DotSources.Find(SourceId);
+		ATDTower* Source = SourcePtr ? SourcePtr->Get() : nullptr;
+		DealDamage(Damage, Source, TD::XpScaleDot);
+		const ETDAdvForm Adv = Source ? Source->GetAdv() : ETDAdvForm::None;
+		if (!IsAlive() || Adv == ETDAdvForm::None)
+		{
+			return;
+		}
+		if (Adv == ETDAdvForm::Tetrodotoxin && !IsBossOrElite() && MaxHealth > 0.0f && Health / MaxHealth < TD::TetrodotoxinThreshold)
+		{
+			// the venom finishes it: the shield goes too, so the last of the health can't hide behind it
+			Shield = 0.0f;
+			DealDamage(Health, Source, TD::XpScaleDot);
+		}
+		else if (Adv == ETDAdvForm::Stonefish && FMath::FRand() < TD::StonefishStunChance)
+		{
+			ApplyStun(TD::StonefishStun);
+		}
 	});
 }
 

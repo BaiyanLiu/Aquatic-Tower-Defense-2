@@ -101,6 +101,10 @@ struct FTDTowerSave
 	UPROPERTY()
 	int32 Form = 0;
 
+	/** Advanced form of that form: 0 = none (also for older saves), 1 or 2 (see TD::AdvancedForm) */
+	UPROPERTY()
+	int32 AdvancedForm = 0;
+
 	/** Targeting priority (ETDTargeting; 0 = First, also for older saves) */
 	UPROPERTY()
 	uint8 Targeting = 0;

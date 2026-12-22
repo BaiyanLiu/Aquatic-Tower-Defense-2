@@ -56,6 +56,10 @@ struct FTDTowerStats
 	float AuraArmor = 0.0f;
 	float AuraSlow = 1.0f;
 	float AuraRange = 0.0f;					// Sonar Whale: range given to attack towers, in tiles
+	float AuraCrit = 0.0f;					// Echolocator: crit chance given to attack towers
+	float AuraXpMult = 0.0f;				// Song of Tides: XP gain given to towers
+	bool bAuraHitsFlying = false;			// Spotter Whale: towers in the aura can hit swimming creatures
+	bool bAuraStacks = false;				// Grand Choir: adds to the strongest Humpback aura instead of competing with it
 };
 
 /**
@@ -106,8 +110,8 @@ public:
 	/** Damage including auras */
 	float GetDamage() const { return Stats.Damage * FMath::Max(0.1f, 1.0f + AuraDamageUp + AuraDamageDown) * (1.0f + NeighbourBonus); }
 
-	/** Attack speed including auras */
-	float GetRate() const { return Stats.Rate * (1.0f + AuraRateUp) * (1.0f + NeighbourBonus); }
+	/** Attack speed including auras (and the Frenzy shark's bleeding-prey bonus) */
+	float GetRate() const { return Stats.Rate * (1.0f + AuraRateUp) * (1.0f + NeighbourBonus) * (1.0f + FrenzyBonus); }
 	/** Range including the Sonar Whale aura (support towers' aura radius isn't boosted) */
 	float GetRange() const { return Stats.Range + AuraRangeUp; }
 	float GetAuraRangeUp() const { return AuraRangeUp; }
@@ -124,7 +128,29 @@ public:
 
 	// ---- Auras (set every frame by the game mode) ----
 
-	void ResetAuras() { AuraRateUp = 0.0f; AuraDamageUp = 0.0f; AuraDamageDown = 0.0f; AuraXpTrickle = 0.0f; AuraRangeUp = 0.0f; NeighbourBonus = 0.0f; }
+	void ResetAuras()
+	{
+		AuraRateUp = 0.0f; AuraDamageUp = 0.0f; AuraDamageDown = 0.0f; AuraXpTrickle = 0.0f; AuraRangeUp = 0.0f; NeighbourBonus = 0.0f;
+		AuraCritUp = 0.0f; AuraXpMultUp = 0.0f; bAuraHitsFlying = false;
+		ChoirRate = 0.0f; ChoirDamage = 0.0f; ChoirXpTrickle = 0.0f; ChoirRange = 0.0f;
+	}
+
+	/** Echolocator, Song of Tides and Spotter Whale auras (the strongest counts) */
+	void ApplyAdvancedAura(float Crit, float XpMult, bool bHitsFlying)
+	{
+		AuraCritUp = FMath::Max(AuraCritUp, Crit);
+		AuraXpMultUp = FMath::Max(AuraXpMultUp, XpMult);
+		bAuraHitsFlying |= bHitsFlying;
+	}
+
+	/** Grand Choir: its song adds to the strongest Humpback aura instead of competing with it */
+	void AddChoirAura(float Rate, float Damage, float XpTrickle, float Range) { ChoirRate += Rate; ChoirDamage += Damage; ChoirXpTrickle += XpTrickle; ChoirRange += Range; }
+
+	/** Folds the Grand Choir songs into the aura bonuses, once all auras are in */
+	void FinishAuras() { AuraRateUp += ChoirRate; AuraDamageUp += ChoirDamage; AuraXpTrickle += ChoirXpTrickle; AuraRangeUp += ChoirRange; }
+
+	float GetAuraCritUp() const { return AuraCritUp; }
+	float GetAuraXpMultUp() const { return AuraXpMultUp; }
 
 	/** Kraken's Heart (unique) on a tower next to this one: +damage and +attack speed (the strongest one counts) */
 	void ApplyNeighbourBonus(float Bonus) { NeighbourBonus = FMath::Max(NeighbourBonus, Bonus); }
@@ -174,6 +200,14 @@ public:
 	/** 0 = not chosen, 1 or 2 = TD::Form(Type, Form) */
 	int32 GetForm() const { return Form; }
 
+	/** 0 = not chosen, 1 or 2 = TD::AdvancedForm(Type, Form, Advanced) */
+	int32 GetAdvancedForm() const { return AdvancedForm; }
+	ETDAdvForm GetAdv() const { return Adv; }
+
+	/** A tower with a form picks one of its two advanced forms, once, at TD::AdvancedFormLevel */
+	bool CanChooseAdvancedForm(FString* OutReason = nullptr) const;
+	void ChooseAdvancedForm(int32 InAdvanced);
+
 	/** Targeting priority chosen for the tower (First by default) */
 	ETDTargeting GetTargeting() const { return Targeting; }
 	void SetTargeting(ETDTargeting Mode) { Targeting = (int32)Mode < TD::TargetingCount ? Mode : ETDTargeting::First; }
@@ -215,7 +249,7 @@ public:
 
 	/** Restores progress from a save game */
 	void RestoreState(int32 InLevel, float InXp, int32 InSkillPoints, const TArray<int32>& InRanks, const TArray<FTDItem>& InItems,
-		int32 InTotalSpent, int32 InSkillSpent, float InDamageDone, int32 InKills, int32 InForm = 0);
+		int32 InTotalSpent, int32 InSkillSpent, float InDamageDone, int32 InKills, int32 InForm = 0, int32 InAdvancedForm = 0);
 
 	/**
 	 *  Walls are reef rocks that join up with neighboring walls.
@@ -275,9 +309,18 @@ protected:
 	int32 SkillPoints = 1;
 	TArray<int32> SkillRanks;
 	int32 Form = 0;
+	int32 AdvancedForm = 0;
+	ETDAdvForm Adv = ETDAdvForm::None;
 
-	/** Moon Jelly: counts pulses, every third one stuns */
+	/** Moon Jelly: counts pulses, every third one stuns (every fourth for Lion's Mane). Capacitor Eel: counts bolts. */
 	int32 PulseCount = 0;
+
+	/** Frenzy: attack speed bonus from bleeding creatures in range, counted every frame */
+	float FrenzyBonus = 0.0f;
+
+	/** Sniper Spout's triple damage, Mimic Octopus's borrowed effects, the Cyclone's slash, the Tail Whip's knockback */
+	void FireSlash(ATDEnemy* Target, float RadiusTiles, float DamageScale, float KnockbackTiles);
+	void AddMimicEffects(FTDHit& Hit) const;
 	TArray<FTDItem> Equipped;
 	FTDTowerStats Stats;
 
@@ -290,6 +333,13 @@ protected:
 	float AuraDamageDown = 0.0f;
 	float AuraXpTrickle = 0.0f;
 	float AuraRangeUp = 0.0f;
+	float AuraCritUp = 0.0f;
+	float AuraXpMultUp = 0.0f;
+	bool bAuraHitsFlying = false;
+	float ChoirRate = 0.0f;
+	float ChoirDamage = 0.0f;
+	float ChoirXpTrickle = 0.0f;
+	float ChoirRange = 0.0f;
 
 	int32 TotalSpent = 0;
 	int32 SkillSpent = 0;
@@ -310,6 +360,7 @@ protected:
 	UPROPERTY()
 	TObjectPtr<USceneComponent> ModelBase;
 	int32 ModelForm = 0;
+	int32 ModelAdvanced = 0;
 
 	/** Rotating / bobbing / puffing part of the tower */
 	UPROPERTY()
@@ -326,6 +377,10 @@ protected:
 	/** Second projectile spawn point, on models that have one (the Twin Archers' second fish) */
 	UPROPERTY()
 	TObjectPtr<USceneComponent> Muzzle2;
+
+	/** Third projectile spawn point (the Archer School's third fish) */
+	UPROPERTY()
+	TObjectPtr<USceneComponent> Muzzle3;
 
 	/** Fish tail that wags */
 	UPROPERTY()

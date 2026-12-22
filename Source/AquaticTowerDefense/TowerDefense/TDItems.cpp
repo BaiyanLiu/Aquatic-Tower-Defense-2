@@ -9,54 +9,54 @@ namespace
 	const FTDSkillDef GSkills[TD::TowerTypeCount - 1][3] =
 	{
 		{	// Archerfish
-			{ TEXT("Piercing Jet"),		TEXT("Pierce 1 more enemy per rank"),				30 },
-			{ TEXT("Quick Spit"),				TEXT("+15% attack speed per rank"),								25 },
-			{ TEXT("Toxic Spit"),				TEXT("Poison: +3 damage every 0.5s for 2s, per rank"),			30 },
+			{ TEXT("Piercing Jet"),		TEXT("Pierce 1 or 2 more enemies per rank (7 at rank 5)"),				30 },
+			{ TEXT("Quick Spit"),				TEXT("+21% attack speed per rank"),								25 },
+			{ TEXT("Toxic Spit"),				TEXT("Poison: +4.2 damage every 0.5s for 2s, per rank"),			30 },
 		},
 		{	// Jellyfish
-			{ TEXT("Deep Sting"),			TEXT("+4% slow strength per rank"),							30 },
-			{ TEXT("Neurotoxin"),			TEXT("+50% damage to slowed enemies per rank"),					40 },
-			{ TEXT("Wide Bloom"),			TEXT("+0.15 tiles range per rank"),								25 },
+			{ TEXT("Deep Sting"),			TEXT("+5.6% slow strength per rank"),							30 },
+			{ TEXT("Neurotoxin"),			TEXT("+70% damage to slowed enemies per rank"),					40 },
+			{ TEXT("Wide Bloom"),			TEXT("+0.21 tiles range per rank"),								25 },
 		},
 		{	// Puffer
-			{ TEXT("Big Spines"),			TEXT("+0.25 tiles splash radius per rank"),						30 },
-			{ TEXT("Shrapnel"),				TEXT("Bombs leave spikes: 25% of bomb damage over 2s, per rank"),			45 },
-			{ TEXT("Concussion"),			TEXT("+7% stun chance (0.6s) per rank"),					40 },
+			{ TEXT("Big Spines"),			TEXT("+0.35 tiles splash radius per rank"),						30 },
+			{ TEXT("Shrapnel"),				TEXT("Bombs leave spikes: 35% of bomb damage over 2s, per rank"),			45 },
+			{ TEXT("Concussion"),			TEXT("+9.8% stun chance (0.6s) per rank"),					40 },
 		},
 		{	// Eel
-			{ TEXT("Overcharge"),			TEXT("+1 chain target per rank"),								50 },
-			{ TEXT("Paralyzing Shock"),		TEXT("+6% stun chance (0.6s) per rank"),				40 },
-			{ TEXT("Conductor"),			TEXT("+20% damage to armored enemies per rank"),				45 },
+			{ TEXT("Overcharge"),			TEXT("+1 or 2 chain targets per rank (7 at rank 5)"),								50 },
+			{ TEXT("Paralyzing Shock"),		TEXT("+8.4% stun chance (0.6s) per rank"),				40 },
+			{ TEXT("Conductor"),			TEXT("+28% damage to armored enemies per rank"),				45 },
 		},
 		{	// Mantis Shrimp
-			{ TEXT("Heavy Clubs"),		TEXT("+15% damage per rank"),									15 },
-			{ TEXT("Moulted Shell"),	TEXT("+10% sell refund per rank"),								10 },
-			{ TEXT("Keen Eyes"),		TEXT("+20% XP gain per rank"),									15 },
+			{ TEXT("Heavy Clubs"),		TEXT("+21% damage per rank"),									15 },
+			{ TEXT("Moulted Shell"),	TEXT("+14% sell refund per rank"),								10 },
+			{ TEXT("Keen Eyes"),		TEXT("+28% XP gain per rank"),									15 },
 		},
 		{	// Octopus
-			{ TEXT("Rough Edges"),			TEXT("+15% damage per rank"),									15 },
-			{ TEXT("Eight Arms"),		TEXT("Throws at 1 more enemy per rank"),				25 },
-			{ TEXT("Strong Throw"),			TEXT("+0.1 tiles range per rank"),								10 },
+			{ TEXT("Rough Edges"),			TEXT("+21% damage per rank"),									15 },
+			{ TEXT("Eight Arms"),		TEXT("Throws at 1 or 2 more enemies per rank (7 at rank 5)"),				25 },
+			{ TEXT("Strong Throw"),			TEXT("+0.14 tiles range per rank"),								10 },
 		},
 		{	// Lionfish
-			{ TEXT("Potent Venom"),		TEXT("+30% poison damage per rank"),							25 },
-			{ TEXT("Lingering Venom"),		TEXT("Poison lasts +1s per rank"),						25 },
-			{ TEXT("Reef Forager"),					TEXT("+15% item drop chance per rank"),							15 },
+			{ TEXT("Potent Venom"),		TEXT("+42% poison damage per rank"),							25 },
+			{ TEXT("Lingering Venom"),		TEXT("Poison lasts +1.4s per rank"),						25 },
+			{ TEXT("Reef Forager"),					TEXT("+21% item drop chance per rank"),							15 },
 		},
 		{	// Sawfish (the Thresher Shark tower)
-			{ TEXT("Serrated Teeth"),		TEXT("Bleed: +0.5% current health per tick, per rank"),		25 },
-			{ TEXT("Tooth Spray"),		TEXT("Hits 1 more nearby enemy (50% damage) per rank"),				30 },
-			{ TEXT("Electric Sense"),	TEXT("+0.15 tiles range per rank"),								15 },
+			{ TEXT("Serrated Teeth"),		TEXT("Bleed: +0.7% current health per tick, per rank"),		25 },
+			{ TEXT("Tooth Spray"),		TEXT("Hits 1 or 2 more nearby enemies (50% damage) per rank (7 at rank 5)"),				30 },
+			{ TEXT("Electric Sense"),	TEXT("+0.21 tiles range per rank"),								15 },
 		},
 		{	// Humpback
-			{ TEXT("Melody"),				TEXT("Aura also gives +5% damage per rank"),					20 },
-			{ TEXT("Deep Channel"),		TEXT("+0.15 tiles aura range per rank"),						20 },
-			{ TEXT("Passed-On Songs"),	TEXT("Aura gives +1.5 XP/s per rank"),	25 },
+			{ TEXT("Melody"),				TEXT("Aura also gives +7% damage per rank"),					20 },
+			{ TEXT("Deep Channel"),		TEXT("+0.21 tiles aura range per rank"),						20 },
+			{ TEXT("Passed-On Songs"),	TEXT("Aura gives +2.1 XP/s per rank"),	25 },
 		},
 		{	// Acid Vent
-			{ TEXT("Stronger Acid"),		TEXT("Aura strips 5 more armor per rank"),					25 },
-			{ TEXT("Silt Plume"),	TEXT("Aura slows enemies 6% per rank"),						30 },
-			{ TEXT("Mineral Growth"),		TEXT("+25% XP gain per rank"),									15 },
+			{ TEXT("Stronger Acid"),		TEXT("Aura strips 7 more armor per rank"),					25 },
+			{ TEXT("Silt Plume"),	TEXT("Aura slows enemies 8.4% per rank"),						30 },
+			{ TEXT("Mineral Growth"),		TEXT("+35% XP gain per rank"),									15 },
 		},
 	};
 
@@ -102,6 +102,111 @@ namespace
 		{	// Acid Vent
 			{ TEXT("Cold Seep"),		TEXT("Aura slows enemies 25%"),	TEXT("Doesn't strip armor") },
 			{ TEXT("Black Smoker"),		TEXT("Aura cuts 50% more armor"),							TEXT("-0.5 tiles aura range") },
+		},
+	};
+
+	/** Advanced forms: two for each form, Archerfish to Acid Vent (see ATDTower::RecalculateStats, the Fire functions, ATDEnemy and UpdateAuras) */
+	const FTDFormDef GAdvancedForms[TD::TowerTypeCount - 1][TD::FormsPerTower][TD::FormsPerTower] =
+	{
+		{	// Archerfish
+			{	// Twin Archers
+				{ TEXT("Archer School"),		TEXT("A third archerfish: 3 jets at 3 targets"),									TEXT("Jets deal 55% damage") },
+				{ TEXT("Crossfire Pair"),		TEXT("Both jets hit one target; each hit makes it take +6% damage for 3s, up to +30%"),	TEXT("One target at a time") },
+			},
+			{	// Deadeye Archer
+				{ TEXT("Sniper Spout"),			TEXT("+3 tiles range; the first hit on each enemy deals triple damage"),			TEXT("-30% attack speed") },
+				{ TEXT("Pressure Lance"),		TEXT("The jet pierces every enemy in its path and ignores all armor"),				TEXT("-25% damage") },
+			},
+		},
+		{	// Jellyfish
+			{	// Box Jelly
+				{ TEXT("Sea Wasp"),				TEXT("Poison doubles to 100% of damage and stacks up to 3 times"),					TEXT("-20% slow strength") },
+				{ TEXT("Fingernail Jelly"),		TEXT("Poisoned enemies take +25% damage from every tower"),							TEXT("-25% pulse damage") },
+			},
+			{	// Moon Jelly
+				{ TEXT("Crystal Jelly"),		TEXT("Stun pulse lasts 0.8s and marks enemies: +20% crit chance against them for 2s"),	TEXT("-15% range") },
+				{ TEXT("Lion's Mane"),			TEXT("+1.5 tiles range, the stun pulse hits everything in range"),					TEXT("Stuns every 4th pulse instead of every 3rd") },
+			},
+		},
+		{	// Puffer
+			{	// Cluster Puffer
+				{ TEXT("Urchin Swarm"),			TEXT("5 bomblets, each leaves spikes for 2s"),										TEXT("Bomblets deal 35% damage") },
+				{ TEXT("Chain Burst"),			TEXT("Bomblets burst once more into 2 smaller bomblets"),							TEXT("-15% attack speed") },
+			},
+			{	// Deep Lobber
+				{ TEXT("Depth Charge"),			TEXT("+2 more tiles range, triple damage to bosses and elites"),					TEXT("-40% attack speed") },
+				{ TEXT("Barrage Lobber"),		TEXT("Fires 3 shells in a spread around the toughest enemy"),						TEXT("Shells deal 50% damage, smaller splash") },
+			},
+		},
+		{	// Eel
+			{	// Storm Eel
+				{ TEXT("Thunderhead"),			TEXT("Chains can jump back to an enemy already hit"),								TEXT("-15% more damage") },
+				{ TEXT("Static Field"),			TEXT("Chained enemies are slowed 20% and take +10% damage for 2s"),				TEXT("-1 chain target") },
+			},
+			{	// Overload Eel
+				{ TEXT("Capacitor Eel"),		TEXT("Every 4th bolt deals 5x damage and stuns for 1.2s"),							TEXT("The 3 bolts between deal 50% damage") },
+				{ TEXT("Arc Welder"),			TEXT("+150% damage and a 0.6s stun on one target"),									TEXT("No chain at all") },
+			},
+		},
+		{	// Mantis Shrimp
+			{	// Smasher
+				{ TEXT("Cavitation Smasher"),	TEXT("Shockwave reaches 2 tiles, deals 75% damage and stuns"),						TEXT("-20% attack speed") },
+				{ TEXT("Shell Breaker"),		TEXT("Punches strip 10 armor for the rest of the wave, up to 50"),					TEXT("Shockwave reaches 0.5 tiles") },
+			},
+			{	// Spearer
+				{ TEXT("Harpoon Spearer"),		TEXT("+1.5 more tiles range; hits pin a crawler in place for 1s"),					TEXT("-25% attack speed") },
+				{ TEXT("Twin Spear"),			TEXT("Strikes 2 targets, +20% crit chance"),										TEXT("-20% damage") },
+			},
+		},
+		{	// Octopus
+			{	// Juggler
+				{ TEXT("Many-Armed"),			TEXT("Throws at 4 more enemies per volley (7 in all)"),								TEXT("-45% damage") },
+				{ TEXT("Ink Juggler"),			TEXT("Stones burst into ink: enemies hit are slowed 15% for 1.5s"),					TEXT("-10% range") },
+			},
+			{	// Blue-ringed
+				{ TEXT("Tetrodotoxin"),			TEXT("Poisoned enemies below 15% health die at once (bosses take +50% poison instead)"),	TEXT("-20% attack speed") },
+				{ TEXT("Mimic Octopus"),		TEXT("Copies the on-hit effects of the strongest tower next to it"),				TEXT("-20% damage") },
+			},
+		},
+		{	// Lionfish
+			{	// Venom Cloud
+				{ TEXT("Miasma"),				TEXT("Poison clouds linger on the path for 3s and poison anything that enters"),	TEXT("-20% poison damage") },
+				{ TEXT("Contagion"),			TEXT("A poisoned enemy that dies passes its poison to 2 enemies within 2 tiles"),	TEXT("-15% attack speed") },
+			},
+			{	// Paralytic Venom
+				{ TEXT("Stonefish"),			TEXT("Slow rises to 40%; each poison tick has a 10% chance to stun for 0.3s"),	TEXT("-30% poison damage") },
+				{ TEXT("Devil Firefish"),		TEXT("Its poison stacks up to 4 times on one enemy"),								TEXT("Slow drops to 15%") },
+			},
+		},
+		{	// Sawfish (the Thresher Shark tower)
+			{	// Ripper
+				{ TEXT("Frenzy"),				TEXT("+10% attack speed for each bleeding enemy in range, up to +60%"),			TEXT("-15% range") },
+				{ TEXT("Hemorrhage"),			TEXT("Bleed ticks twice as hard; a bleeding enemy that dies sprays bleed within 1 tile"),	TEXT("Bleed lasts 3s") },
+			},
+			{	// Sweeper
+				{ TEXT("Tail Whip"),			TEXT("Slash reaches 2 tiles and knocks enemies back 0.5 tiles"),					TEXT("-20% damage") },
+				{ TEXT("Cyclone"),				TEXT("Every attack is a slash that hits and bleeds everything in range"),			TEXT("No thrown attack; -40% damage to the main target") },
+			},
+		},
+		{	// Humpback
+			{	// Sonar Whale
+				{ TEXT("Echolocator"),			TEXT("Aura gives +0.8 tiles range and +10% crit chance"),							TEXT("No attack speed bonus") },
+				{ TEXT("Spotter Whale"),		TEXT("Towers in the aura can hit swimming enemies"),								TEXT("-1 tile aura range") },
+			},
+			{	// Chorus Whale
+				{ TEXT("Grand Choir"),			TEXT("Its aura adds to another Humpback's instead of only the strongest counting"),	TEXT("-50% aura bonuses") },
+				{ TEXT("Song of Tides"),		TEXT("+1 more tile aura range; towers in it gain +30% XP"),						TEXT("-50% aura bonuses") },
+			},
+		},
+		{	// Acid Vent
+			{	// Cold Seep
+				{ TEXT("Brine Pool"),			TEXT("Slow rises to 35%; enemies entering the aura are stunned for 0.5s (once each)"),	TEXT("Doesn't strip armor") },
+				{ TEXT("Methane Seep"),			TEXT("Slowed enemies in the aura take +15% damage"),								TEXT("Slow drops to 15%") },
+			},
+			{	// Black Smoker
+				{ TEXT("Hydrothermal Chimney"),	TEXT("The aura burns for 1.5% of max health per second"),							TEXT("-0.5 more tiles aura range") },
+				{ TEXT("Sulfur Plume"),			TEXT("Stripped armor stays off for 4s after an enemy leaves the aura"),			TEXT("-25% armor cut") },
+			},
 		},
 	};
 
@@ -677,13 +782,68 @@ const FTDFormDef* TD::Form(ETDTowerType Tower, int32 InForm)
 int32 TD::SkillCost(ETDTowerType Tower, int32 Index, int32 NextRank)
 {
 	const FTDSkillDef* Def = Skill(Tower, Index);
-	return Def ? FMath::RoundToInt(Def->BaseCost * NextRank * NextRank * SkillCostRankScale * Run().SkillCostScale()) : 0;
+	if (!Def || NextRank < 1 || NextRank > MaxSkillRank)
+	{
+		return 0;
+	}
+	// base x N^2 x scale, except the top rank, which takes what is left of the whole tree's price (base x 105, as with seven ranks),
+	// so rounding never changes what a full skill costs
+	const float Scale = Run().SkillCostScale();
+	auto RankCost = [Def, Scale](int32 Rank) { return FMath::RoundToInt(Def->BaseCost * Rank * Rank * SkillCostRankScale * Scale); };
+	if (NextRank < MaxSkillRank)
+	{
+		return RankCost(NextRank);
+	}
+	int32 Below = 0;
+	for (int32 Rank = 1; Rank < MaxSkillRank; ++Rank)
+	{
+		Below += RankCost(Rank);
+	}
+	return FMath::Max(RankCost(NextRank - 1), FMath::RoundToInt(Def->BaseCost * 105.0f * Scale) - Below);
 }
 
 int32 TD::SkillLevelRequirement(int32 NextRank)
 {
-	// one more rank every 4 levels: ranks 1-7 need levels 1, 5, 9, 13, 17, 21, 25
-	return 4 * NextRank - 3;
+	// one more rank every 6 levels: ranks 1-5 need levels 1, 7, 13, 19, 25
+	return 6 * NextRank - 5;
+}
+
+int32 TD::SkillCount(int32 Rank)
+{
+	static const int32 Counts[MaxSkillRank + 1] = { 0, 1, 3, 4, 6, 7 };
+	return Counts[FMath::Clamp(Rank, 0, MaxSkillRank)];
+}
+
+int32 TD::SkillPointsAtLevel(int32 Level)
+{
+	int32 Points = 1;
+	for (int32 L = 2; L <= Level; ++L)
+	{
+		Points += LevelGivesSkillPoint(L) ? 1 : 0;
+	}
+	return Points;
+}
+
+const FTDFormDef* TD::AdvancedForm(ETDTowerType Tower, int32 InForm, int32 Advanced)
+{
+	const int32 Row = (int32)Tower - (int32)ETDTowerType::Archerfish;
+	if (Row < 0 || Row >= UE_ARRAY_COUNT(GAdvancedForms) || InForm < 1 || InForm > FormsPerTower || Advanced < 1 || Advanced > FormsPerTower)
+	{
+		return nullptr;
+	}
+	return &GAdvancedForms[Row][InForm - 1][Advanced - 1];
+}
+
+static_assert((int32)ETDAdvForm::Count == 1 + (TD::TowerTypeCount - 1) * TD::FormsPerTower * TD::FormsPerTower, "four advanced forms per tower but the wall");
+
+ETDAdvForm TD::AdvancedFormId(ETDTowerType Tower, int32 InForm, int32 Advanced)
+{
+	if (!AdvancedForm(Tower, InForm, Advanced))
+	{
+		return ETDAdvForm::None;
+	}
+	const int32 Row = (int32)Tower - (int32)ETDTowerType::Archerfish;
+	return (ETDAdvForm)(1 + Row * FormsPerTower * FormsPerTower + (InForm - 1) * FormsPerTower + (Advanced - 1));
 }
 
 int32 TD::XpToNextLevel(int32 Level)

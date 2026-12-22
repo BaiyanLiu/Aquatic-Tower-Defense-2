@@ -888,7 +888,14 @@ void ATDPlayerController::ClickForm(int32 Form)
 	}
 	ArmedForm = 0;
 	ArmedFormTower = nullptr;
-	GameMode->TryChooseForm(Tower, Form);
+	if (Form > TD::AdvancedFormParam)
+	{
+		GameMode->TryChooseAdvancedForm(Tower, Form - TD::AdvancedFormParam);
+	}
+	else
+	{
+		GameMode->TryChooseForm(Tower, Form);
+	}
 }
 
 void ATDPlayerController::EquipStorageItem(int32 StorageIndex)

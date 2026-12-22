@@ -60,18 +60,25 @@ void ATDHUD::DrawInfoPanel(ATDGameMode* GameMode, ATDPlayerController* PC)
 	const float TitleH = HeaderIcon * S + 6.0f * S;
 	const float CardH = 66.0f * S;
 	const float ChipH = 24.0f * S;
-	// the description wraps (effect words in their stat colors)
-	const TArray<TPair<FString, FLinearColor>> DescParts = ColorizeEffects(Def.Description, DimText);
+	// the description wraps (effect words in their stat colors); what it can hit is left to the chip under it
+	FString Description = Def.Description;
+	Description.ReplaceInline(TEXT(". Crawling only."), TEXT("."));
+	Description.ReplaceInline(TEXT(", crawling only."), TEXT("."));
+	const TArray<TPair<FString, FLinearColor>> DescParts = ColorizeEffects(Description, DimText);
 	const float DescLineH = 21.0f * S;
 	const float DescH = WrappedColoredText(DescParts, 0, 0, InnerW, SizeField, DescLineH, false) + 8.0f * S;
-	const float MetaH = 24.0f * S;
-	const float ContentH = (bStats ? CardH + 10.0f * S : 0.0f) + DescH + (Def.bAttacks ? ChipH + 10.0f * S : 0.0f) + (bStats ? MetaH : 0.0f) + MetaH;
+	const float ContentH = (bStats ? CardH + 10.0f * S : 0.0f) + DescH + (Def.bAttacks ? ChipH + 10.0f * S : 0.0f);
 	const FBox2D Rect(FVector2D(X, Y), FVector2D(X + PanelW, Y + Pad * 2.0f + TitleH + ContentH));
 
 	FramedPanel(Rect, PanelEdge);
 
 	float CY = Y + Pad;
-	PanelHeader(TDIcons::Tower(Type), X + Pad, CY, InnerW, Def.Name, AccentColor, FString::Printf(TEXT("%d pearls"), TD::TowerCost(Type)), PearlColor);
+	{
+		const FString Price = FString::Printf(TEXT("%d"), TD::TowerCost(Type));
+		const float PriceW = PearlAmount(Price, 0.0f, 0.0f, SizeBody, false);
+		PanelHeader(TDIcons::Tower(Type), X + Pad, CY, InnerW - PriceW - 10.0f * S, Def.Name, AccentColor, FString(), PearlColor);
+		PearlAmount(Price, X + Pad + InnerW - PriceW, CY + HeaderIcon * S * 0.5f, SizeBody);
+	}
 	CY += TitleH;
 
 	// headline cards, as on a placed tower: damage, speed and range for attackers, aura range and XP for support towers
@@ -132,15 +139,7 @@ void ATDHUD::DrawInfoPanel(ATDGameMode* GameMode, ATDPlayerController* PC)
 	if (Def.bAttacks)
 	{
 		StatChip(X + Pad, CY, Def.bHitsFlying ? TEXT("Hits all creatures") : TEXT("Crawling creatures only"), Def.bHitsFlying ? StatRange : StatLoss, InnerW);
-		CY += ChipH + 10.0f * S;
 	}
-
-	if (bStats)
-	{
-		Text(FString::Printf(TEXT("Levels up to %d, holds items, learns skills"), TD::MaxTowerLevel), X + Pad, CY + MetaH * 0.5f, DimText, SizeSmall, false, true);
-		CY += MetaH;
-	}
-	Text(TEXT("Click to place"), X + Pad, CY + MetaH * 0.5f, InfoText, SizeSmall, false, true);
 }
 
 // a headline stat card: value on top in its stat colour, caption under it, an accent bar on the left, and an optional small tag
@@ -203,7 +202,7 @@ void ATDHUD::DrawEnemyPanel(ATDGameMode* GameMode, ATDEnemy* Enemy)
 	Enemy->GetStatuses(Statuses);
 
 	const float IconSize = HeaderIcon * S;
-	const FBox2D Rect(FVector2D(X, Y), FVector2D(X + PanelW, Y + Pad * 2.0f + Line * 9.0f + IconSize + 6.0f * S));
+	const FBox2D Rect(FVector2D(X, Y), FVector2D(X + PanelW, Y + Pad * 2.0f + Line * 8.0f + IconSize + 6.0f * S));
 	FramedPanel(Rect, TD::EnemyIconColor(Enemy->GetEnemyType()));
 
 	float CY = Y + Pad;
@@ -214,40 +213,76 @@ void ATDHUD::DrawEnemyPanel(ATDGameMode* GameMode, ATDEnemy* Enemy)
 	Text(Description, X + Pad, CY, DimText, FitSize(Description, SizeSmall, InnerW));
 	CY += Line;
 
-	// health bar
+	// health bar: the numbers alone, the bar says what they are
 	const float BarH = 18.0f * S;
 	const float Fraction = FMath::Clamp(Enemy->GetHealth() / FMath::Max(1.0f, Enemy->GetMaxHealth()), 0.0f, 1.0f);
-	Meter(FBox2D(FVector2D(X + Pad, CY), FVector2D(X + Pad + InnerW, CY + BarH)), Fraction, FMath::Lerp(FLinearColor(0.6f, 0.08f, 0.05f), FLinearColor(0.08f, 0.45f, 0.14f), Fraction),
-		FString::Printf(TEXT("Health: %s / %s"), *ShortNumber(Enemy->GetHealth()), *ShortNumber(Enemy->GetMaxHealth())));
+	const FBox2D HealthRect(FVector2D(X + Pad, CY), FVector2D(X + Pad + InnerW, CY + BarH));
+	Meter(HealthRect, Fraction, FMath::Lerp(FLinearColor(0.6f, 0.08f, 0.05f), FLinearColor(0.08f, 0.45f, 0.14f), Fraction),
+		FString::Printf(TEXT("%s / %s"), *ShortNumber(Enemy->GetHealth()), *ShortNumber(Enemy->GetMaxHealth())));
+	if (HealthRect.IsInside(MousePos))
+	{
+		SetTip({ { TEXT("Health"), StatGain }, { FString::Printf(TEXT("%s of %s left"), *ShortNumber(Enemy->GetHealth()), *ShortNumber(Enemy->GetMaxHealth())), FLinearColor::White } });
+	}
 	CY += BarH + 8.0f * S;
 
+	// one row per fact; the longer explanations are in each row's tooltip
+	auto RowTip = [this, X, Pad, InnerW, Line](float RowY, const TArray<TPair<FString, FLinearColor>>& Tip)
+	{
+		if (FBox2D(FVector2D(X + Pad, RowY - 3.0f * UIScale), FVector2D(X + Pad + InnerW, RowY + Line - 3.0f * UIScale)).IsInside(MousePos))
+		{
+			SetTip(Tip);
+		}
+	};
 	const float Armor = Enemy->GetArmor();
 	const float AuraArmor = Armor - Enemy->GetBaseArmor();
-	Field(X + Pad, CY, InnerW, TEXT("Armor"), FString::Printf(TEXT("%.0f%% (%s)%s"), Armor, TD::ArmorTypeName(Def.ArmorType),
-		FMath::Abs(AuraArmor) > 0.5f ? *FString::Printf(TEXT("  [%+.0f from auras]"), AuraArmor) : TEXT("")), FLinearColor::White);
+	const bool bAura = FMath::Abs(AuraArmor) > 0.5f;
+	Field(X + Pad, CY, InnerW, TEXT("Armor"), FString::Printf(TEXT("%.0f%% %s%s"), Armor, TD::ArmorTypeName(Def.ArmorType),
+		bAura ? *FString::Printf(TEXT("  (%+.0f)"), AuraArmor) : TEXT("")), FLinearColor::White);
+	RowTip(CY, { { FString::Printf(TEXT("Armor: %s"), TD::ArmorTypeName(Def.ArmorType)), FLinearColor::White },
+		{ bAura ? FString::Printf(TEXT("%+.0f%% from nearby auras"), AuraArmor) : FString(TEXT("No aura bonus")), DimText } });
 	CY += Line;
-	Field(X + Pad, CY, InnerW, TEXT("Speed"), FString::Printf(TEXT("%.2f tiles/s%s"), Enemy->GetCurrentSpeed(), Def.bFlying ? TEXT(" (swimming)") : TEXT("")), FLinearColor::White);
+	Field(X + Pad, CY, InnerW, TEXT("Speed"), FString::Printf(TEXT("%.2f tiles/s%s"), Enemy->GetCurrentSpeed(), Def.bFlying ? TEXT("  \u00B7  swimming") : TEXT("")), FLinearColor::White);
 	CY += Line;
-	Field(X + Pad, CY, InnerW, TEXT("Reward"), FString::Printf(TEXT("%d pearls, %d XP"), Enemy->GetReward(), FMath::RoundToInt(Def.Reward * TD::KillXpPerReward)), PearlColor);
+	{
+		// a pearl and the number, then the XP, right-aligned like the other values
+		const FString Pearls = FString::Printf(TEXT("%d"), Enemy->GetReward());
+		const FString Xp = FString::Printf(TEXT("  \u00B7  %d XP"), FMath::RoundToInt(Def.Reward * TD::KillXpPerReward));
+		const float LabelH = MeasureText(TEXT("Reward"), SizeField).Y;
+		Text(TEXT("Reward"), X + Pad, CY, DimText, SizeField);
+		const float XpW = MeasureText(Xp, SizeField).X;
+		const float PearlW = PearlAmount(Pearls, 0.0f, 0.0f, SizeField, false);
+		const float RX = X + Pad + InnerW - XpW - PearlW;
+		PearlAmount(Pearls, RX, CY + LabelH * 0.5f, SizeField);
+		Text(Xp, RX + PearlW, CY + LabelH * 0.5f, StatXp, SizeField, false, true);
+		RowTip(CY, { { TEXT("Reward"), PearlColor }, { FString::Printf(TEXT("%d pearls and %d XP for the tower that kills it"), Enemy->GetReward(), FMath::RoundToInt(Def.Reward * TD::KillXpPerReward)), FLinearColor::White } });
+	}
 	CY += Line;
-	Field(X + Pad, CY, InnerW, TEXT("Lives lost if it gets through"), FString::Printf(TEXT("%d"), Def.LivesLost), LifeColor);
+	Field(X + Pad, CY, InnerW, TEXT("Lives lost"), FString::Printf(TEXT("%d"), Def.LivesLost), LifeColor);
+	RowTip(CY, { { TEXT("Lives lost"), LifeColor }, { TEXT("If it reaches the reef"), FLinearColor::White } });
 	CY += Line;
-	Field(X + Pad, CY, InnerW, TEXT("Item drop chance"), FString::Printf(TEXT("%g%%%s"), FMath::RoundToFloat(Enemy->GetDropChance() * 10000.0f) / 100.0f, Def.ItemLevelBonus > 0 ? *FString::Printf(TEXT(" (item level +%d)"), Def.ItemLevelBonus) : TEXT("")),
+	Field(X + Pad, CY, InnerW, TEXT("Item drop"), FString::Printf(TEXT("%g%%%s"), FMath::RoundToFloat(Enemy->GetDropChance() * 10000.0f) / 100.0f, Def.ItemLevelBonus > 0 ? *FString::Printf(TEXT("  \u00B7  Lv +%d"), Def.ItemLevelBonus) : TEXT("")),
 		FLinearColor::White);
+	RowTip(CY, { { TEXT("Item drop chance"), FLinearColor::White },
+		{ Def.ItemLevelBonus > 0 ? FString::Printf(TEXT("Its items are %d levels above the wave's"), Def.ItemLevelBonus) : FString(TEXT("Items at the wave's level")), DimText } });
 	CY += Line;
 
-	Text(Statuses.Num() > 0 ? TEXT("Active effects (hover for details):") : TEXT("No active effects"), X + Pad, CY, DimText, SizeSmall);
-	CY += Line * 0.9f;
-
-	// effect chips with names
-	float CX = X + Pad;
+	// effects: the label, then a chip per effect on the same row (hover a chip for what it does)
+	const float EffectsLabelW = Text(TEXT("Effects"), X + Pad, CY, DimText, SizeField).X;
+	const float ChipH = 24.0f * S;
+	const float ChipY = CY + MeasureText(TEXT("Effects"), SizeField).Y * 0.5f - ChipH * 0.5f;
+	if (Statuses.Num() == 0)
+	{
+		const FString None = TEXT("None");
+		Text(None, X + Pad + InnerW - MeasureText(None, SizeField).X, CY, DimText, SizeField);
+	}
+	float CX = X + Pad + EffectsLabelW + 12.0f * S;
 	for (ETDStatus Status : Statuses)
 	{
 		const FString Label = TD::StatusName(Status);
 		const FVector2D Extent = MeasureText(Label, SizeSmall);
 		const bool bGem = IsDetailedUI();
 		const float GemW = bGem ? 14.0f * S : 0.0f;
-		const FBox2D Chip(FVector2D(CX, CY), FVector2D(CX + Extent.X + 16.0f * S + GemW, CY + 26.0f * S));
+		const FBox2D Chip(FVector2D(CX, ChipY), FVector2D(CX + Extent.X + 16.0f * S + GemW, ChipY + ChipH));
 		if (Chip.Max.X > X + PanelW - Pad)
 		{
 			break;
@@ -265,7 +300,10 @@ void ATDHUD::DrawEnemyPanel(ATDGameMode* GameMode, ATDEnemy* Enemy)
 		{
 			RoundFrame(Chip, WithAlpha(TD::StatusColor(Status), 0.8f), Chip.GetSize().Y * 0.5f, 1.0f * S);
 		}
-		Text(Label, Chip.GetCenter().X + GemW * 0.5f, Chip.GetCenter().Y, FLinearColor::White, SizeSmall, true, true);
+		{
+			TGuardValue<bool> Plain(bPlainText, true);
+			Text(Label, Chip.GetCenter().X + GemW * 0.5f, Chip.GetCenter().Y, FLinearColor::White, SizeSmall, true, true);
+		}
 		if (Chip.IsInside(MousePos))
 		{
 			const float Time = Enemy->GetStatusTime(Status);
@@ -334,9 +372,11 @@ void ATDHUD::DrawWavePreview(ATDGameMode* GameMode)
 			float Armor = Def.Armor + Def.ArmorGain * (Next - 1) + TD::EndlessArmorBonus(Next);
 			Armor = Armor > 0.0f ? Armor * Rules.ArmorScale() : Armor;
 			const float Speed = Def.Speed * Rules.EnemySpeedScale() * Rules.RisingTideScale(Next) * (Next > TD::FinalWave ? TD::EndlessSpeedMultiplier(Next) : 1.0f);
-			Lines.Add({ FString::Printf(TEXT("Health %s, armor %.0f%% (%s), speed %.2f"), *ShortNumber(Health), Armor, TD::ArmorTypeName(Def.ArmorType), Speed), DimText });
-			Lines.Add({ FString::Printf(TEXT("Reward %g pearls, costs %d lives, %g%% item chance"), FMath::RoundToFloat(Def.Reward * Share * Rules.KillPearlScale() * 10.0f) / 10.0f,
-				Rules.LeakLives(Def.LivesLost), FMath::RoundToFloat(Def.DropChance * TD::DropRateScale * Share * Rules.DropChanceScale() * 10000.0f) / 100.0f), DimText });
+			Lines.Add({ FString::Printf(TEXT("Health %s  \u00B7  armor %.0f%% %s  \u00B7  speed %.2f"), *ShortNumber(Health), Armor, TD::ArmorTypeName(Def.ArmorType), Speed), DimText });
+			const float Reward = FMath::RoundToFloat(Def.Reward * Share * Rules.KillPearlScale() * 10.0f) / 10.0f;
+			const int32 Leak = Rules.LeakLives(Def.LivesLost);
+			Lines.Add({ FString::Printf(TEXT("%g %s  \u00B7  %d %s if it leaks  \u00B7  %g%% item drop"), Reward, Reward == 1.0f ? TEXT("pearl") : TEXT("pearls"),
+				Leak, Leak == 1 ? TEXT("life") : TEXT("lives"), FMath::RoundToFloat(Def.DropChance * TD::DropRateScale * Share * Rules.DropChanceScale() * 10000.0f) / 100.0f), DimText });
 			SetTip(Lines);
 		}
 	};
@@ -395,10 +435,13 @@ void ATDHUD::DrawWavePreview(ATDGameMode* GameMode)
 
 		// the call button: release the next wave, or send it early for a bonus
 		const bool bFinalWaveOut = !GameMode->IsEndless() && GameMode->GetWave() >= TD::FinalWave;
+		const bool bSendEarly = bWaveActive && !bFinalWaveOut;
 		const FString CallLabel = bFinalWaveOut ? FString(TEXT("Final wave"))
-			: bWaveActive ? FString::Printf(TEXT("Send early  +%d"), GameMode->GetEarlyBonus())
+			: bWaveActive ? FString(TEXT("Send early"))
 			: FString::Printf(TEXT("Release wave %d"), Next);
-		const float CallW = MeasureText(CallLabel, SizeBody).X + 32.0f * S;
+		const FString BonusText = FString::Printf(TEXT("%d"), GameMode->GetEarlyBonus());
+		const float BonusW = bSendEarly ? 10.0f * S + PearlAmount(BonusText, 0.0f, 0.0f, SizeBody, false) : 0.0f;
+		const float CallW = MeasureText(CallLabel, SizeBody).X + BonusW + 32.0f * S;
 		const float CallH = H - 20.0f * S;
 
 		const FString NextCaption = TEXT("NEXT");
@@ -478,7 +521,16 @@ void ATDHUD::DrawWavePreview(ATDGameMode* GameMode)
 		}
 
 		const FBox2D CallRect(FVector2D(Rect.Max.X - 7.0f * S - CallW, MidY - CallH * 0.5f), FVector2D(Rect.Max.X - 7.0f * S, MidY + CallH * 0.5f));
-		Button(CallRect, CallLabel, EButton::Wave, 0, bFinalWaveOut ? ButtonColor : AmberButton, true, false, SizeBody);
+		Button(CallRect, bSendEarly ? FString() : CallLabel, EButton::Wave, 0, bFinalWaveOut ? ButtonColor : AmberButton, true, false, SizeBody);
+		if (bSendEarly)
+		{
+			// "Send early", a pearl and the bonus, centred as a group in the button's dark label colour
+			const FVector2D C = CallRect.GetCenter();
+			const float GroupW = MeasureText(CallLabel, SizeBody).X + BonusW;
+			float LX = FMath::RoundToFloat(C.X - GroupW * 0.5f);
+			LX += Text(CallLabel, LX, C.Y, DarkText, SizeBody, false, true).X + 10.0f * S;
+			PearlAmount(BonusText, LX, C.Y, SizeBody, true, DarkText);
+		}
 		if (CallRect.IsInside(MousePos))
 		{
 			const FString Key = GameMode->GetKeyName(ETDBind::Wave);
@@ -582,8 +634,16 @@ void ATDHUD::DrawTowerPanel(ATDGameMode* GameMode, ATDPlayerController* PC, ATDT
 		return FMath::Max(84.0f * S, 26.0f * S + DescH + 5.0f * S + SkillBtnH + 4.0f * S);
 	};
 
-	// form section: heading, then one wide card (chosen) or two side by side, each sized to its wrapped text
-	const FTDFormDef* ChosenForm = Tower->CanSpecialise() ? TD::Form(Type, Tower->GetForm()) : nullptr;
+	// form section: heading, then one wide card (chosen) or two side by side, each sized to its wrapped text.
+	// Once a form is chosen it shrinks to a compact card and the advanced form follows the same way under its own heading.
+	const FTDFormDef* PickedForm = Tower->CanSpecialise() ? TD::Form(Type, Tower->GetForm()) : nullptr;
+	const FTDFormDef* PickedAdvanced = PickedForm ? TD::AdvancedForm(Type, Tower->GetForm(), Tower->GetAdvancedForm()) : nullptr;
+	const bool bAdvancedStage = PickedForm != nullptr;
+	// the big card: the chosen form until there's an advanced stage, then the chosen advanced form
+	const FTDFormDef* ChosenForm = bAdvancedStage ? PickedAdvanced : PickedForm;
+	auto ChoiceDef = [&](int32 Index) { return bAdvancedStage ? TD::AdvancedForm(Type, Tower->GetForm(), Index) : TD::Form(Type, Index); };
+	const FString AdvancedHeading = TEXT("Advanced form");
+	const float CompactLineH = 17.0f * S;
 	// the level needed shows on the buttons and "permanent" in the cards' tooltips
 	const FString FormHeading = TEXT("Form");
 	const float FormHeadingLineH = 22.0f * S;
@@ -609,29 +669,47 @@ void ATDHUD::DrawTowerPanel(ATDGameMode* GameMode, ATDPlayerController* PC, ATDT
 			? FMath::Max(100.0f * S, 10.0f * S + NameH + 4.0f * S + LinesH + 10.0f * S)
 			: FMath::Max(100.0f * S, 6.0f * S + NameH + 2.0f * S + LinesH + 6.0f * S + SkillBtnH + 8.0f * S);
 	};
+	// the chosen form once the advanced stage starts: its name and what it does on one compact card
+	auto CompactNameW = [&]() { return PickedForm ? MeasureText(PickedForm->Name, SizeBody).X : 0.0f; };
+	auto CompactCardH = [&]()
+	{
+		if (!PickedForm)
+		{
+			return 0.0f;
+		}
+		const float LineW = InnerW - 20.0f * S - CompactNameW() - 8.0f * S;
+		const float LinesH = LineW > 40.0f * S ? WrappedText(PickedForm->Line1, 0, 0, LineW, FLinearColor::White, SizeCaption, CompactLineH, false) : 0.0f;
+		return FMath::Max(32.0f * S, LinesH + 12.0f * S);
+	};
+	auto ChoiceCardsH = [&]()
+	{
+		if (ChosenForm)
+		{
+			return FormCardH(ChosenForm);
+		}
+		float CardH = 0.0f;
+		for (int32 FormIndex = 1; FormIndex <= TD::FormsPerTower; ++FormIndex)
+		{
+			if (const FTDFormDef* FormDef = ChoiceDef(FormIndex))
+			{
+				CardH = FMath::Max(CardH, FormCardH(FormDef));
+			}
+		}
+		return CardH;
+	};
 	auto FormSectionHeight = [&]()
 	{
 		if (!Tower->CanSpecialise())
 		{
 			return 0.0f;
 		}
-		float CardH = 0.0f;
-		if (ChosenForm)
-		{
-			CardH = FormCardH(ChosenForm);
-		}
-		else
-		{
-			for (int32 FormIndex = 1; FormIndex <= TD::FormsPerTower; ++FormIndex)
-			{
-				if (const FTDFormDef* FormDef = TD::Form(Type, FormIndex))
-				{
-					CardH = FMath::Max(CardH, FormCardH(FormDef));
-				}
-			}
-		}
 		const float HeadingH = WrappedText(FormHeading, 0, 0, InnerW, PearlColor, SizeBody, FormHeadingLineH, false);
-		return HeadingH + 6.0f * S + CardH + 8.0f * S;
+		float H = HeadingH + 6.0f * S;
+		if (bAdvancedStage)
+		{
+			H += CompactCardH() + 6.0f * S + WrappedText(AdvancedHeading, 0, 0, InnerW, PearlColor, SizeBody, FormHeadingLineH, false) + 6.0f * S;
+		}
+		return H + ChoiceCardsH() + 8.0f * S;
 	};
 
 	// Stats tab text rows (special ability, on-hit effects, auras), colored by effect and wrapped to the panel
@@ -742,7 +820,7 @@ void ATDHUD::DrawTowerPanel(ATDGameMode* GameMode, ATDPlayerController* PC, ATDT
 			}
 			SkillsH += FormSectionHeight();
 		}
-		ContentH = (Tab == 0) ? StatsH : (Tab == 1 ? 3.0f * 62.0f * S + Line : SkillsH);
+		ContentH = (Tab == 0) ? StatsH : (Tab == 1 ? 3.0f * 62.0f * S : SkillsH);
 	}
 	const float TitleH = HeaderIcon * S + 6.0f * S;
 	const float XpBlockH = 26.0f * S;	// the thin XP bar and its numbers under it
@@ -988,18 +1066,21 @@ void ATDHUD::DrawTowerPanel(ATDGameMode* GameMode, ATDPlayerController* PC, ATDT
 			if (Item.IsValid())
 			{
 				Text(Item.Name, TX, CY + 3.0f * S, TD::RarityColor(Item.Rarity) * 1.15f, FitSize(Item.Name, SizeBody, TextW));
-				const FString ItemLine = FString::Printf(TEXT("%s %s  (click to unequip)"), TD::RarityName(Item.Rarity), TD::SlotName(Slot));
+				const FString ItemLine = FString::Printf(TEXT("%s %s"), TD::RarityName(Item.Rarity), TD::SlotName(Slot));
 				Text(ItemLine, TX, CY + 27.0f * S, DimText, FitSize(ItemLine, SizeSmall, TextW));
 			}
 			else
 			{
 				Text(FString::Printf(TEXT("Empty %s slot"), TD::SlotName(Slot)), TX, CY + TileSize * 0.5f, DimText, SizeField, false, true);
+				// how to fill it, on hover (the hint line under the slots is gone)
+				if (FBox2D(TileRect.Min, FVector2D(X + PanelW - Pad, TileRect.Max.Y)).IsInside(MousePos))
+				{
+					SetTip({ { FString::Printf(TEXT("Empty %s slot"), TD::SlotName(Slot)), DimText },
+						{ PC->IsStorageOpen() ? FString(TEXT("Double-click an item in storage to equip it")) : FString::Printf(TEXT("Open storage [%s] and double-click an item to equip it"), *GameMode->GetKeyName(ETDBind::Storage)), FLinearColor::White } });
+				}
 			}
 			CY += 62.0f * S;
 		}
-		const FString EquipHint = PC->IsStorageOpen() ? FString(TEXT("Double-click an item in storage to equip it")) : FString::Printf(TEXT("Open storage [%s] and double-click an item to equip it"), *GameMode->GetKeyName(ETDBind::Storage));
-		Text(EquipHint, X + Pad, CY, InfoText, FitSize(EquipHint, SizeSmall, InnerW));
-		CY += Line;
 	}
 	else
 	{
@@ -1109,22 +1190,33 @@ void ATDHUD::DrawTowerPanel(ATDGameMode* GameMode, ATDPlayerController* PC, ATDT
 			// heading, wrapped if a large interface size makes it too long for one line
 			CY += WrappedText(FormHeading, X + Pad, CY, InnerW, PearlColor, SizeBody, FormHeadingLineH) + 6.0f * S;
 
-			float CardH = 0.0f;
-			if (ChosenForm)
+			if (bAdvancedStage)
 			{
-				CardH = FormCardH(ChosenForm);
-			}
-			else
-			{
-				for (int32 FormIndex = 1; FormIndex <= TD::FormsPerTower; ++FormIndex)
+				// the chosen form, compact: its name and what it does, then the advanced form's heading
+				const float CompactH = CompactCardH();
+				const FBox2D Card(FVector2D(X + Pad, CY), FVector2D(X + Pad + InnerW, CY + CompactH));
+				const FLinearColor FormColor = TD::FormColor(Tower->GetForm());
+				Glow(Card, WithAlpha(FormColor, 0.12f), RadiusButton * S, 5.0f * S);
+				RoundFill(Card, InsetColor, RadiusButton * S);
+				RoundFrame(Card, FormColor, RadiusButton * S, 1.5f * S);
+				const float NameW = CompactNameW();
+				Text(PickedForm->Name, Card.Min.X + 10.0f * S, Card.GetCenter().Y, FormColor, SizeBody, false, true);
+				const float LineX = Card.Min.X + 10.0f * S + NameW + 8.0f * S;
+				const float LineW = Card.Max.X - 10.0f * S - LineX;
+				if (LineW > 40.0f * S)
 				{
-					if (const FTDFormDef* FormDef = TD::Form(Type, FormIndex))
-					{
-						CardH = FMath::Max(CardH, FormCardH(FormDef));
-					}
+					const float LinesH = WrappedText(PickedForm->Line1, 0, 0, LineW, FLinearColor::White, SizeCaption, CompactLineH, false);
+					WrappedColoredText(ColorizeEffects(PickedForm->Line1, DimText), LineX, Card.GetCenter().Y - LinesH * 0.5f, LineW, SizeCaption, CompactLineH);
 				}
+				if (Card.IsInside(MousePos))
+				{
+					SetTip({ { PickedForm->Name, PearlColor }, { PickedForm->Line1, FLinearColor::White }, { PickedForm->Line2, DimText } }, true);
+				}
+				CY += CompactH + 6.0f * S;
+				CY += WrappedText(AdvancedHeading, X + Pad, CY, InnerW, PearlColor, SizeBody, FormHeadingLineH) + 6.0f * S;
 			}
 
+			const float CardH = ChoiceCardsH();
 			if (ChosenForm)
 			{
 				const FBox2D Card(FVector2D(X + Pad, CY), FVector2D(X + Pad + InnerW, CY + CardH));
@@ -1142,20 +1234,23 @@ void ATDHUD::DrawTowerPanel(ATDGameMode* GameMode, ATDPlayerController* PC, ATDT
 			else
 			{
 				FString Reason;
-				const bool bCanChoose = Tower->CanChooseForm(&Reason);
+				const bool bCanChoose = bAdvancedStage ? Tower->CanChooseAdvancedForm(&Reason) : Tower->CanChooseForm(&Reason);
 				const int32 Armed = PC->GetArmedForm();
+				// the button's id: forms 1 and 2, advanced forms 11 and 12 (see ATDPlayerController::ClickForm)
+				const int32 ParamBase = bAdvancedStage ? TD::AdvancedFormParam : 0;
 				for (int32 FormIndex = 1; FormIndex <= TD::FormsPerTower; ++FormIndex)
 				{
-					const FTDFormDef* FormDef = TD::Form(Type, FormIndex);
+					const FTDFormDef* FormDef = ChoiceDef(FormIndex);
 					if (!FormDef)
 					{
 						continue;
 					}
 					const float CX0 = X + Pad + (FormIndex - 1) * (FormCardW + FormCardGap);
 					const FBox2D Card(FVector2D(CX0, CY), FVector2D(CX0 + FormCardW, CY + CardH));
-					const bool bArmed = Armed == FormIndex;
+					const bool bArmed = Armed == ParamBase + FormIndex;
 					RoundFill(Card, InsetColor, RadiusButton * S);
-					const FLinearColor FormColor = TD::FormColor(FormIndex);
+					// advanced choices keep the form's colour
+					const FLinearColor FormColor = TD::FormColor(bAdvancedStage ? Tower->GetForm() : FormIndex);
 					RoundFrame(Card, bArmed ? FormColor : WithAlpha(FormColor, 0.35f), RadiusButton * S, (bArmed ? 1.5f : 1.0f) * S);
 					const float TX = Card.Min.X + 10.0f * S;
 					const FString Name = FormDef->Name;
@@ -1172,7 +1267,7 @@ void ATDHUD::DrawTowerPanel(ATDGameMode* GameMode, ATDPlayerController* PC, ATDT
 					{
 						Label = !bCanChoose ? FString(TEXT("Not yet")) : (bArmed ? FString(TEXT("Confirm")) : FString(TEXT("Choose")));
 					}
-					Button(BtnRect, Label, EButton::ChooseForm, FormIndex, bArmed ? ActiveButton : GreenButton, bCanChoose, bArmed, SizeSmall);
+					Button(BtnRect, Label, EButton::ChooseForm, ParamBase + FormIndex, bArmed ? ActiveButton : GreenButton, bCanChoose, bArmed, SizeSmall);
 					if (Card.IsInside(MousePos))
 					{
 						SetTip({ { FormDef->Name, PearlColor }, { FormDef->Line1, FLinearColor::White }, { FormDef->Line2, DimText } }, true);
@@ -1301,8 +1396,22 @@ void ATDHUD::DrawStorage(ATDGameMode* GameMode, ATDPlayerController* PC)
 	const float FooterH = 76.0f * S;	// one hint line and one row of buttons, so the bottom padding matches the sides
 
 	const float X = 14.0f * S;
-	const float Y = SideTop * S;
+	// below the score strip, which stays in view under the top-left cluster
+	const float StripBottom = TopLeftRect.bIsValid ? TopLeftRect.Max.Y + (TopLeftGap + RunStripH + TopLeftGap) * UIScale : SideTop * S;
+	const float Y = bFittingPanel ? FittedPanelTop : StripBottom;
 	const FBox2D Rect(FVector2D(X, Y), FVector2D(X + GridW + Pad * 2.0f, Y + Pad * 2.0f + HeaderH + GridH + FooterH));
+
+	// a large interface size can make the panel reach down over the dock: draw it once more at a scale that fits above it
+	const float FitBottom = DockTop() - 10.0f * S;
+	if (!bFittingPanel && Rect.Max.Y > FitBottom)
+	{
+		TGuardValue<bool> Fitting(bFittingPanel, true);
+		TGuardValue<float> Top(FittedPanelTop, Y);
+		TGuardValue<float> Scale(UIScale, UIScale * FMath::Max(0.6f, (FitBottom - Y) / (float)(Rect.Max.Y - Y) * 0.98f));
+		DrawStorage(GameMode, PC);
+		return;
+	}
+
 	FramedPanel(Rect, PanelEdge);
 	StorageRect = Rect;
 

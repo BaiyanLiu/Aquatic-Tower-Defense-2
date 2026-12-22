@@ -4,6 +4,7 @@
 #include "TDAudio.h"
 #include "TDEnemy.h"
 #include "TDGameMode.h"
+#include "TDGrid.h"
 #include "TDProjectile.h"
 #include "TDFx.h"
 #include "TDRules.h"
@@ -43,16 +44,24 @@ namespace
 	constexpr uint64 DetailedWallKeyBase = 20000;	// the walls with the detailed shapes: clear of the other merged keys, there are 256 link masks
 	constexpr uint64 SculptedWallKeyBase = 30000;	// the detailed walls with their rocks melted into one sculpted reef (atd.SculptedModels)
 	constexpr uint64 DetailedPipsKeyBase = 9200;	// the pips set in bezels, clear of the enemies' shadow blob (200)
-	constexpr uint64 DetailedFormBadgeKeyBase = 9300;	// + form (1 or 2)
+	constexpr uint64 DetailedFormBadgeKeyBase = 9300;	// + form (1 or 2) + 10 x advanced form (1 or 2)
 	constexpr uint64 DetailedMasteryKeyBase = 9400;	// + mastery rank (1-4)
 	constexpr int32 WallVariants = 4;
 
 	static_assert((int32)ETDModel::AcidVentBlack - (int32)ETDModel::ArcherfishTwin + 1 == ((int32)ETDTowerType::AcidVent - (int32)ETDTowerType::Archerfish + 1) * TD::FormsPerTower,
 		"two form models per tower, in tower order");
 
-	/** The tower's model, or once it has specialised its form's (two per tower, in TD::Form order after the base models) */
-	ETDModel TowerModel(ETDTowerType Type, int32 Form)
+	static_assert((int32)ETDModel::AcidVentSulfur - (int32)ETDModel::ArcherfishSchool + 1 == (int32)ETDAdvForm::Count - 1,
+		"four advanced form models per tower, in ETDAdvForm order");
+
+	/** The tower's model, or once it has specialised its form's (two per tower, in TD::Form order after the base models), or its advanced form's */
+	ETDModel TowerModel(ETDTowerType Type, int32 Form, int32 Advanced = 0)
 	{
+		const ETDAdvForm Adv = TD::AdvancedFormId(Type, Form, Advanced);
+		if (Adv != ETDAdvForm::None)
+		{
+			return (ETDModel)((int32)ETDModel::ArcherfishSchool + (int32)Adv - 1);
+		}
 		if (Form >= 1 && Form <= TD::FormsPerTower && Type >= ETDTowerType::Archerfish && Type <= ETDTowerType::AcidVent)
 		{
 			const int32 Index = (int32)ETDModel::ArcherfishTwin + ((int32)Type - (int32)ETDTowerType::Archerfish) * TD::FormsPerTower + (Form - 1);
@@ -152,8 +161,9 @@ namespace
 		switch (Map)
 		{
 		case 0:
-			Style.Stone = FLinearColor(0.62f, 0.54f, 0.4f);
-			Style.Top = FLinearColor(0.74f, 0.66f, 0.5f);
+			// warm enough to stay sandstone under the teal water light
+			Style.Stone = FLinearColor(0.7f, 0.54f, 0.36f);
+			Style.Top = FLinearColor(0.82f, 0.66f, 0.46f);
 			Style.Moss = FLinearColor(0.42f, 0.47f, 0.28f);
 			Style.MossDark = FLinearColor(0.33f, 0.39f, 0.22f);
 			break;
@@ -247,14 +257,19 @@ namespace
 
 		// moss creeping over the rim and down the side
 		const int32 FirstMoss = Platform.Num();
-		const FLinearColor Moss = Style.Moss, MossDark = Style.MossDark;
+		// each patch is a few overlapping cushions sunk into the blocks, so it reads as grown with an uneven edge, not painted on
+		const FLinearColor Moss(Style.Moss.R * 0.88f, Style.Moss.G * 0.88f, Style.Moss.B * 0.88f, 1.0f);
+		const FLinearColor MossDark(Style.MossDark.R * 0.88f, Style.MossDark.G * 0.88f, Style.MossDark.B * 0.88f, 1.0f);
 		for (int32 i = 0; i < 4; ++i)
 		{
 			const float A = 2.0f * PI * (i + Rand.FRandRange(0.0f, 0.6f)) / 4.0f;
 			const FLinearColor Color = (i % 2) ? Moss : MossDark;
-			Add(ETDShape::Sphere, FVector(FMath::Cos(A) * 44.0f, FMath::Sin(A) * 44.0f, PlinthHeight + 0.3f), FVector(9.0f, 15.0f, 2.6f), Color, FMath::RadiansToDegrees(A));
-			Add(ETDShape::Sphere, FVector(FMath::Cos(A) * 46.6f, FMath::Sin(A) * 46.6f, PlinthHeight - 5.0f), FVector(3.0f, 11.0f, 10.0f), Color, FMath::RadiansToDegrees(A));
-			Add(ETDShape::Sphere, FVector(FMath::Cos(A + 0.08f) * 47.0f, FMath::Sin(A + 0.08f) * 47.0f, PlinthHeight - 12.0f), FVector(2.6f, 6.0f, 6.0f), Color, FMath::RadiansToDegrees(A));
+			const float Yaw = FMath::RadiansToDegrees(A);
+			auto At = [](float Angle, float R, float Z) { return FVector(FMath::Cos(Angle) * R, FMath::Sin(Angle) * R, Z); };
+			Add(ETDShape::Sphere, At(A, 43.5f, PlinthHeight - 0.4f), FVector(10.0f, 14.0f, 3.6f), Color, Yaw);
+			Add(ETDShape::Sphere, At(A, 44.6f, PlinthHeight - 5.0f), FVector(7.0f, 11.0f, 10.0f), Color, Yaw);
+			Add(ETDShape::Sphere, At(A + 0.1f, 44.8f, PlinthHeight - 10.5f), FVector(6.5f, 7.5f, 7.5f), Color, Yaw);
+			Add(ETDShape::Sphere, At(A - 0.08f, 45.0f, PlinthHeight - 14.0f), FVector(6.0f, 5.5f, 5.0f), Color, Yaw);
 		}
 
 		MarkFrom(FirstMoss, ETDSurface::Moss);
@@ -269,13 +284,33 @@ namespace
 			Add(ETDShape::Sphere, FVector(FMath::Cos(A) * R, FMath::Sin(A) * R, Size * 0.3f), FVector(Size, Size * Rand.FRandRange(0.7f, 1.0f), Size * 0.6f),
 				Tone(Style.Stone, 0.75f, 1.25f), Rand.FRand() * 180.0f);
 		}
+		// a few bigger stones half buried against the foot, to break up the outline
+		for (int32 i = 0; i < 6; ++i)
+		{
+			const float A = 2.0f * PI * (i + Rand.FRandRange(0.1f, 0.8f)) / 6.0f;
+			const float R = Rand.FRandRange(46.0f, 47.0f);
+			const float Size = Rand.FRandRange(5.0f, 7.0f);
+			Add(ETDShape::Sphere, FVector(FMath::Cos(A) * R, FMath::Sin(A) * R, Size * 0.25f), FVector(Size, Size * Rand.FRandRange(0.75f, 0.95f), Size * 0.65f),
+				Tone(Style.Stone, 0.7f, 1.15f), Rand.FRand() * 180.0f);
+		}
 
 		MarkFrom(FirstPebble, ETDSurface::Stone);
 
 		// the higher-detail touches: a skirt of sand with shells and tufts of sea grass at the foot, and dark mortar lines between the courses
 		{
 			const int32 FirstSand = Platform.Num();
-			Add(ETDShape::Cylinder, FVector(0.0f, 0.0f, 0.6f), FVector(99.0f, 99.0f, 1.2f), FLinearColor(0.55f, 0.47f, 0.33f) * Shade);
+			// sand drifted against the foot: a thin skirt just past the base, under a ring of low mounds of varied size so the edge is uneven
+			// part of the way to the map's stone, so on the dark maps it doesn't read as a pale plate under the plinth
+			const FLinearColor SandColor = FMath::Lerp(FLinearColor(0.55f, 0.47f, 0.33f), FLinearColor(Style.Stone.R, Style.Stone.G, Style.Stone.B, 1.0f), 0.4f) * Shade;
+			Add(ETDShape::Cylinder, FVector(0.0f, 0.0f, 0.5f), FVector(95.5f, 95.5f, 1.0f), SandColor);
+			constexpr int32 Mounds = 16;
+			for (int32 i = 0; i < Mounds; ++i)
+			{
+				const float A = 2.0f * PI * (i + Rand.FRandRange(-0.25f, 0.25f)) / Mounds;
+				const float R = Rand.FRandRange(45.0f, 46.5f);
+				const float Long = Rand.FRandRange(10.0f, 19.0f), Across = Rand.FRandRange(5.0f, 7.0f), Tall = Rand.FRandRange(2.4f, 4.2f);
+				Add(ETDShape::Sphere, FVector(FMath::Cos(A) * R, FMath::Sin(A) * R, 0.3f), FVector(Across, Long, Tall), Tone(SandColor, 0.92f, 1.06f), FMath::RadiansToDegrees(A));
+			}
 			MarkFrom(FirstSand, ETDSurface::Sand);
 			const int32 FirstMortar = Platform.Num();
 			const FLinearColor Mortar(Style.Stone.R * 0.45f, Style.Stone.G * 0.45f, Style.Stone.B * 0.45f, 1.0f);
@@ -313,44 +348,63 @@ namespace
 		const int32 FirstMapTouch = Platform.Num();
 		if (Style.Map == 2)
 		{
-			// coral crust: little knobs of pink, orange and violet coral over the side and rim
+			// coral crust: clumps of two or three knobs of pink, orange and violet coral on the side and over the rim
 			const FLinearColor Corals[] = { FLinearColor(0.95f, 0.42f, 0.5f), FLinearColor(1.0f, 0.58f, 0.28f), FLinearColor(0.62f, 0.4f, 0.9f), FLinearColor(0.95f, 0.75f, 0.6f) };
-			for (int32 i = 0; i < 18; ++i)
+			constexpr int32 Clumps = 7;
+			for (int32 i = 0; i < Clumps; ++i)
 			{
-				const float A = Rand.FRand() * 2.0f * PI;
+				const float A = 2.0f * PI * (i + Rand.FRandRange(0.0f, 0.7f)) / Clumps;
 				const bool bRim = i % 3 == 0;
-				const float R = bRim ? Rand.FRandRange(38.0f, 44.0f) : 46.2f;
-				const float Z = bRim ? PlinthHeight + 0.8f : Rand.FRandRange(6.0f, PlinthHeight - 4.0f);
-				const float Size = Rand.FRandRange(3.0f, 5.5f);
-				Add(ETDShape::Sphere, FVector(FMath::Cos(A) * R, FMath::Sin(A) * R, Z), FVector(Size, Size, Size * 0.8f), Corals[i % 4] * Shade, FMath::RadiansToDegrees(A));
+				const float Z = bRim ? PlinthHeight + 0.5f : Rand.FRandRange(9.0f, PlinthHeight - 7.0f);
+				const int32 Knobs = 2 + (i % 2);
+				const FLinearColor Color = Corals[i % 4];
+				for (int32 k = 0; k < Knobs; ++k)
+				{
+					const float KA = A + (k - 0.5f * (Knobs - 1)) * 0.085f + Rand.FRandRange(-0.02f, 0.02f);
+					const float Size = Rand.FRandRange(8.0f, 12.0f) * (k == 0 ? 1.0f : 0.85f);
+					// side knobs are half sunk into the blocks; rim knobs sit just inside the edge
+					const float R = bRim ? 41.0f : 45.0f;
+					const float KZ = Z + (k == 1 ? Size * 0.45f : (k == 2 ? -Size * 0.35f : 0.0f));
+					const float F = Rand.FRandRange(0.9f, 1.08f);
+					Add(ETDShape::Sphere, FVector(FMath::Cos(KA) * R, FMath::Sin(KA) * R, KZ), FVector(Size * 0.8f, Size, Size * 0.85f),
+						FLinearColor(Color.R * F, Color.G * F, Color.B * F, 1.0f) * Shade, FMath::RadiansToDegrees(KA));
+				}
 			}
 			MarkFrom(FirstMapTouch, ETDSurface::Coral);
 		}
 		else if (Style.Map == 3)
 		{
-			// ancient tiles: an inlaid ring of alternating teal and gold tiles, and a thin gold band inside it
-			constexpr int32 Tiles = 16;
+			// ancient tiles: a frieze of alternating teal and gold tiles inlaid in the capstone's side, a thin gold band under it and a
+			// gold ring around the rim (all where the tower's own base can't hide them)
+			constexpr int32 Tiles = 20;
 			for (int32 i = 0; i < Tiles; ++i)
 			{
 				const float A = 2.0f * PI * i / Tiles;
-				Add(ETDShape::Cube, FVector(FMath::Cos(A) * 31.0f, FMath::Sin(A) * 31.0f, PlinthHeight + 1.25f), FVector(5.0f, 9.0f, 0.9f),
+				Add(ETDShape::Cube, FVector(FMath::Cos(A) * 46.6f, FMath::Sin(A) * 46.6f, PlinthHeight - 2.0f), FVector(1.6f, 2.0f * PI * 46.6f / Tiles - 2.2f, 2.8f),
 					(i % 2 ? FLinearColor(0.2f, 0.55f, 0.55f) : FLinearColor(0.78f, 0.62f, 0.3f)) * Shade, FMath::RadiansToDegrees(A));
 				Platform.Last().Surface = i % 2 ? ETDSurface::Plain : ETDSurface::Brass;
 			}
-			for (int32 i = 0; i < 24; ++i)
+			constexpr int32 Bands = 28;
+			for (int32 i = 0; i < Bands; ++i)
 			{
-				const float A = 2.0f * PI * i / 24;
-				Add(ETDShape::Cube, FVector(FMath::Cos(A) * 25.5f, FMath::Sin(A) * 25.5f, PlinthHeight + 1.25f), FVector(1.4f, 7.0f, 0.8f), FLinearColor(0.78f, 0.62f, 0.3f) * Shade, FMath::RadiansToDegrees(A));
+				const float A = 2.0f * PI * i / Bands;
+				Add(ETDShape::Cube, FVector(FMath::Cos(A) * 46.3f, FMath::Sin(A) * 46.3f, PlinthHeight - 4.2f), FVector(1.4f, 2.0f * PI * 46.3f / Bands + 0.4f, 0.9f),
+					FLinearColor(0.78f, 0.62f, 0.3f) * Shade, FMath::RadiansToDegrees(A));
+				Platform.Last().Surface = ETDSurface::Brass;
+				Add(ETDShape::Cube, FVector(FMath::Cos(A) * 45.3f, FMath::Sin(A) * 45.3f, PlinthHeight + 0.3f), FVector(1.5f, 2.0f * PI * 45.3f / Bands + 0.4f, 0.8f),
+					FLinearColor(0.78f, 0.62f, 0.3f) * Shade, FMath::RadiansToDegrees(A));
 				Platform.Last().Surface = ETDSurface::Brass;
 			}
 		}
 		else if (Style.Map == 1)
 		{
 			// basalt: a few pale mineral glints in the dark stone
-			for (int32 i = 0; i < 10; ++i)
+			for (int32 i = 0; i < 6; ++i)
 			{
-				const float A = Rand.FRand() * 2.0f * PI;
-				Add(ETDShape::Sphere, FVector(FMath::Cos(A) * 45.8f, FMath::Sin(A) * 45.8f, Rand.FRandRange(6.0f, PlinthHeight - 4.0f)), FVector(1.6f, 1.6f, 1.6f), FLinearColor(0.55f, 0.6f, 0.65f) * Shade);
+				const float A = 2.0f * PI * (i + Rand.FRandRange(0.0f, 0.7f)) / 6.0f;
+				const float Size = Rand.FRandRange(3.0f, 4.0f);
+				Add(ETDShape::Sphere, FVector(FMath::Cos(A) * 46.0f, FMath::Sin(A) * 46.0f, Rand.FRandRange(7.0f, PlinthHeight - 6.0f)), FVector(Size * 0.7f, Size, Size * 0.85f),
+					FLinearColor(0.72f, 0.78f, 0.84f) * Shade, FMath::RadiansToDegrees(A));
 				Platform.Last().Surface = ETDSurface::Metal;
 			}
 		}
@@ -418,15 +472,17 @@ void ATDTower::BuildTowerModel()
 	ModelBase = TD::AddPivot(this, GetRootComponent(), FVector(0, 0, PlinthHeight));
 	ModelBase->SetRelativeRotation(FRotator(0.0f, TowerFacingYaw, 0.0f));
 	ModelForm = G ? 0 : Form;
+	ModelAdvanced = G ? 0 : AdvancedForm;
 	FTDModelOptions Options;
 	Options.MinSize = 2.5f;
 	Options.Recolor = GhostRecolor(G);
 	Options.bShadows = !G;
-	const FTDModelInstance Model = TD::BuildModel(this, ModelBase, TowerModel(Type, ModelForm), Options);
+	const FTDModelInstance Model = TD::BuildModel(this, ModelBase, TowerModel(Type, ModelForm, ModelAdvanced), Options);
 	AnimPivot = Model.Find(TEXT("Anim"));
 	Spinner = Model.Find(TEXT("Spinner"));
 	Muzzle = Model.Find(TEXT("Muzzle"));
 	Muzzle2 = Model.Find(TEXT("Muzzle2"));	// the second fish of the Twin Archers
+	Muzzle3 = Model.Find(TEXT("Muzzle3"));	// and the Archer School's third
 	Tail = Model.Find(TEXT("Tail"));
 	Tail2 = Model.Find(TEXT("Tail2"));
 	for (USceneComponent* Thrower : Model.FindAll(TEXT("Thrower")))
@@ -494,7 +550,7 @@ void ATDTower::BuildTowerModel()
 
 void ATDTower::RebuildTowerModel()
 {
-	if (!ModelBase || bGhost || ModelForm == Form)
+	if (!ModelBase || bGhost || (ModelForm == Form && ModelAdvanced == AdvancedForm))
 	{
 		return;
 	}
@@ -515,6 +571,7 @@ void ATDTower::RebuildTowerModel()
 	Spinner = nullptr;
 	Muzzle = nullptr;
 	Muzzle2 = nullptr;
+	Muzzle3 = nullptr;
 	Tail = nullptr;
 	Tail2 = nullptr;
 	Blade = nullptr;
@@ -568,7 +625,6 @@ namespace
 		// and a lower ridge towards each diagonal one
 		const FVector B = FVector::ZeroVector;
 		const FLinearColor RockColors[] = { FLinearColor(0.3f, 0.25f, 0.24f), FLinearColor(0.4f, 0.32f, 0.28f), FLinearColor(0.26f, 0.23f, 0.25f), FLinearColor(0.35f, 0.3f, 0.3f) };
-		const FLinearColor Moss(0.2f, 0.45f, 0.22f);
 		FRandomStream Rand(Variant * 131 + (Mask & 0x0F) * 17);	// a diagonal neighbor adds its ridge without re-rolling the rest of the rock
 		auto Dir =[](const FVector& V) { return FRotationMatrix::MakeFromZ(V.GetSafeNormal()).Rotator(); };
 		auto Tube = [&Shape, &Dir](const FVector& A, const FVector& C, float Diameter, const FLinearColor& Color)
@@ -591,41 +647,117 @@ namespace
 		{
 			Shape(ETDShape::Sphere, B + FVector(R[0], R[1], R[2]), FVector(R[3], R[4], R[5]), RockColors[(int32)R[6]], FRotator(0, Rand.FRand() * 90.0f, 0));
 		}
+		// the brain coral: a low, lumpy dome of a few overlapping pinks, its foot sunk into the rock so there's no hard band
+		// (the Brain surface draws the grooves)
 		NextSurface = ETDSurface::Brain;
-		Shape(ETDShape::Sphere, B + FVector(0, 0, 60), FVector(44, 44, 30), FLinearColor::FromSRGBColor(FColor(0xFF, 0x7C, 0x80)));
-		for (int32 g = 0; g < 4; ++g)
 		{
-			Shape(ETDShape::Sphere, B + FVector(0, 0, 60 + g * 3.5f), FVector(45 - g * 7, 45 - g * 7, 10), FLinearColor::FromSRGBColor(FColor(0xE0, 0x55, 0x6A)));
+			const float CapYaw = Rand.FRand() * 360.0f;
+			Shape(ETDShape::Sphere, B + FVector(0, 0, 55), FVector(50, 47, 24), FLinearColor::FromSRGBColor(FColor(0xFF, 0x7C, 0x80)), FRotator(0, CapYaw, 0));
+			const FVector Lump1 = FRotator(0, CapYaw, 0).RotateVector(FVector(6, -5, 58));
+			const FVector Lump2 = FRotator(0, CapYaw, 0).RotateVector(FVector(-8, 6, 56.5f));
+			Shape(ETDShape::Sphere, B + Lump1, FVector(32, 34, 20), FLinearColor::FromSRGBColor(FColor(0xF2, 0x6C, 0x76)), FRotator(0, CapYaw + 30, 0));
+			Shape(ETDShape::Sphere, B + Lump2, FVector(30, 27, 18), FLinearColor::FromSRGBColor(FColor(0xFF, 0x8C, 0x8A)), FRotator(0, CapYaw - 20, 0));
+			// a few low lobes round the edge, so the outline is lumpy rather than a clean lens
+			for (int32 k = 0; k < 4; ++k)
+			{
+				const float LA = FMath::DegreesToRadians(CapYaw) + (k + Rand.FRandRange(0.1f, 0.6f)) * 0.5f * PI;
+				Shape(ETDShape::Sphere, B + FVector(FMath::Cos(LA) * 19, FMath::Sin(LA) * 18, 52 + Rand.FRand() * 3), FVector(16, 13, 11),
+					FLinearColor::FromSRGBColor(k % 2 ? FColor(0xF6, 0x74, 0x7C) : FColor(0xFF, 0x84, 0x86)), FRotator(0, FMath::RadiansToDegrees(LA), 0));
+			}
+			// the brain coral's meandering ridges: rows of short, flattened pale lobes lying half sunk in the dome, following its surface
+			struct FDome { FVector Center; FVector Half; float Yaw; };
+			const FDome Domes[] = { { FVector(0, 0, 55), FVector(25, 23.5f, 12), CapYaw }, { Lump1, FVector(16, 17, 10), CapYaw + 30 }, { Lump2, FVector(15, 13.5f, 9), CapYaw - 20 } };
+			auto SurfaceZ = [&Domes](float X, float Y)
+			{
+				float Best = 40.0f;
+				for (const FDome& D : Domes)
+				{
+					const FVector L = FRotator(0, -D.Yaw, 0).RotateVector(FVector(X - D.Center.X, Y - D.Center.Y, 0));
+					const float H = 1.0f - FMath::Square(L.X / D.Half.X) - FMath::Square(L.Y / D.Half.Y);
+					if (H > 0.0f)
+					{
+						Best = FMath::Max(Best, D.Center.Z + D.Half.Z * FMath::Sqrt(H));
+					}
+				}
+				return Best;
+			};
+			const FRotator CapRot(0, CapYaw, 0);
+			const FLinearColor RidgeColor = FLinearColor::FromSRGBColor(FColor(0xFF, 0xA2, 0xA0));
+			for (int32 j = 0; j < 6; ++j)
+			{
+				const float Y0 = -16.0f + j * 6.4f;
+				const float L = 0.8f * 25.0f * FMath::Sqrt(FMath::Max(0.0f, 1.0f - FMath::Square(Y0 / 23.5f)));
+				const int32 Steps = FMath::Max(3, FMath::RoundToInt(2.0f * L / 5.5f));
+				auto PathAt = [&](float T)
+				{
+					const float X = -L + T * 2.0f * L;
+					const FVector Local(X, Y0 + 2.4f * FMath::Sin(X * 0.24f + j * 1.7f), 0.0f);
+					const FVector World = CapRot.RotateVector(Local);
+					return FVector(World.X, World.Y, SurfaceZ(World.X, World.Y));
+				};
+				for (int32 k = 0; k < Steps; ++k)
+				{
+					const FVector P0 = PathAt((float)k / Steps), P1 = PathAt((float)(k + 1) / Steps);
+					const FVector Mid = (P0 + P1) * 0.5f;
+					const FVector D = P1 - P0;
+					const FRotator Rot(FMath::RadiansToDegrees(FMath::Atan2(D.Z, D.Size2D())), FMath::RadiansToDegrees(FMath::Atan2(D.Y, D.X)), 0);
+					Shape(ETDShape::Sphere, B + FVector(Mid.X, Mid.Y, SurfaceZ(Mid.X, Mid.Y) - 0.6f), FVector(D.Size2D() + 2.5f, 3.0f, 2.4f), RidgeColor, Rot);
+				}
+			}
 		}
-		NextSurface = ETDSurface::Coral;
-		for (int32 i = 0; i < 10; ++i)
+		// the moss grows at the end, once every rock is in place; these rolls only keep the rest of the reef's look from before
+		for (int32 i = 0; i < 15; ++i)
 		{
-			const float A = 0.3f + i / 10.0f * 2.0f * PI;
-			Shape(ETDShape::Sphere, B + FVector(FMath::Cos(A) * 17, FMath::Sin(A) * 17, 66), FVector(6, 6, 5), FLinearColor::FromSRGBColor(FColor(0xFF, 0x9A, 0xA0)));
+			Rand.FRand();
 		}
-		NextSurface = ETDSurface::Moss;
-		for (int32 i = 0; i < 5; ++i)
-		{
-			const float A = Rand.FRand() * 2.0f * PI;
-			const float Z = 30 + Rand.FRand() * 10;
-			Shape(ETDShape::Sphere, B + FVector(FMath::Cos(A) * 22, FMath::Sin(A) * 20, Z), FVector(16, 14, 5), Moss, Dir(FVector(FMath::Cos(A) * 0.6f, FMath::Sin(A) * 0.6f, 1)));
-		}
+		// barnacles on the base rock's surface, facing out and up
 		for (int32 i = 0; i < 8; ++i)
 		{
 			const float A = Rand.FRand() * 2.0f * PI;
-			const float Z = 12 + Rand.FRand() * 24;
+			const float Elevation = FMath::DegreesToRadians(15.0f + Rand.FRand() * 40.0f);
 			const float S = 6 + Rand.FRand() * 3;
-			Barnacle(B + FVector(FMath::Cos(A) * 28, FMath::Sin(A) * 27, Z), S, FVector(FMath::Cos(A), FMath::Sin(A), 0.4f));
+			const float CA = FMath::Cos(A), SA = FMath::Sin(A), CE = FMath::Cos(Elevation), SE = FMath::Sin(Elevation);
+			// on the 60x58x32 rock at Z 16, pulled in a little so the barnacle sits in the surface
+			const FVector OnRock(CA * CE * 29.0f, SA * CE * 28.0f, 16.0f + SE * 15.5f);
+			const FVector Normal = FVector(CA * CE / 30.0f, SA * CE / 29.0f, SE / 16.0f).GetSafeNormal();
+			Barnacle(B + OnRock, S, (Normal + FVector(0, 0, 0.6f)).GetSafeNormal());
 		}
+		// tube sponges growing out of the rock beside the cap, leaning a little outward
 		{
 			const float A = Rand.FRand() * 2.0f * PI;
 			for (int32 k = 0; k < 3; ++k)
 			{
-				const float X = FMath::Cos(A) * 18 + k * 6, Y = FMath::Sin(A) * 18 - k * 4, H = 18.0f + k * 6;
+				const float TA = A + (k - 1) * 0.28f;
+				// the foot is sunk into the upper rock's shoulder, level with the top of the reef, clear of the cap
+				const float R = 26.0f + k * 1.0f, H = 14.0f + k * 5;
+				const FVector Out(FMath::Cos(TA), FMath::Sin(TA), 0.0f);
+				const FVector Foot = B + Out * R + FVector(0, 0, 39);
+				const FVector Top = Foot + (FVector(0, 0, 1) + Out * 0.35f).GetSafeNormal() * H;
 				NextSurface = ETDSurface::Coral;
-				Shape(ETDShape::Cylinder, B + FVector(X, Y, 44 + H * 0.5f), FVector(8, 8, H), FLinearColor(1.0f, 0.55f, 0.2f));
+				Tube(Foot, Top, 8, FLinearColor(1.0f, 0.55f, 0.2f));
 				NextSurface = ETDSurface::Plain;
-				Shape(ETDShape::Cylinder, B + FVector(X, Y, 44 + H + 0.5f), FVector(5, 5, 2), FLinearColor(0.4f, 0.15f, 0.05f));
+				Shape(ETDShape::Cylinder, Top, FVector(5, 5, 2), FLinearColor(0.4f, 0.15f, 0.05f), Dir(Top - Foot));
+			}
+		}
+
+		// an inside corner (two straight links at right angles) gets a rock filling the pocket between the two ridges
+		{
+			const int32 CornerBits[4][2] = { { 2, 0 }, { 3, 0 }, { 2, 1 }, { 3, 1 } };	// the DiagonalDirs order
+			for (int32 d = 0; d < 4; ++d)
+			{
+				if (!(Mask & (1 << CornerBits[d][0])) || !(Mask & (1 << CornerBits[d][1])))
+				{
+					continue;
+				}
+				const FVector Q = DiagonalDirs[d].GetSafeNormal();
+				const FRotator Along(0, Q.Rotation().Yaw, 0);
+				NextSurface = ETDSurface::Stone;
+				Shape(ETDShape::Sphere, B + Q * 36 + FVector(0, 0, 20), FVector(46, 42, 40), RockColors[1], Along);
+				Shape(ETDShape::Sphere, B + Q * 30 + FVector(0, 0, 36), FVector(34, 32, 28), RockColors[3], Along);
+				// two smaller rocks at different heights, so the corner's top is as lumpy as a straight run
+				const FVector QSide(-Q.Y, Q.X, 0.0f);
+				Shape(ETDShape::Sphere, B + Q * 44 + QSide * 7 + FVector(0, 0, 42), FVector(22, 18, 18), RockColors[0], Along);
+				Shape(ETDShape::Sphere, B + Q * 22 - QSide * 9 + FVector(0, 0, 50), FVector(18, 16, 15), RockColors[2], Along);
 			}
 		}
 
@@ -646,12 +778,11 @@ namespace
 			for (int32 i = 0; i < 4; ++i)
 			{
 				const float R = 28 + Rand.FRand() * 22;
-				const float Z = 14 + Rand.FRand() * 20;
+				const float Z = 18 + Rand.FRand() * 10;
 				const float S = 5 + Rand.FRand() * 2;
-				Barnacle(B + FVector(DX * R + DY * 22, DY * R + DX * 22, Z), S, FVector(DY, DX, 0.3f));
+				// on the ridge's flank, facing out and up
+				Barnacle(B + FVector(DX * R + DY * 18, DY * R + DX * 18, Z), S, FVector(DY * 0.55f, DX * 0.55f, 0.85f));
 			}
-			NextSurface = ETDSurface::Moss;
-			Shape(ETDShape::Sphere, B + FVector(DX * 40, DY * 40, 50), FVector(20, 18, 5), Moss);
 			NextSurface = ETDSurface::Coral;
 
 			const float Kind = Rand.FRand();
@@ -716,17 +847,258 @@ namespace
 			const FVector Side(-Out.Y, Out.X, 0);
 			const FRotator Along(0, Out.Rotation().Yaw, 0);
 			NextSurface = ETDSurface::Stone;
-			const float Ridge[5][7] = { { 32, 15, 46, 30, 2, 0 }, { 52, 14, 42, 28, 0, 3 }, { 66, 13, 28, 26, 3, -2 }, { 40, 35, 34, 22, 1, 0 }, { 58, 32, 28, 18, 3, 1 } };
+			// tall enough to meet the straight ridges near the top of the rock, so the joins leave no dark pocket
+			const float Ridge[6][7] = { { 32, 22, 46, 40, 2, 0 }, { 50, 22, 42, 40, 0, 3 }, { 64, 19, 30, 34, 3, -2 }, { 40, 38, 36, 26, 1, 0 }, { 56, 36, 32, 24, 3, 1 }, { 68, 30, 22, 20, 2, 0 } };
 			for (const float* R : Ridge)
 			{
-				Shape(ETDShape::Sphere, B + Out * R[0] + Side * R[5] + FVector(0, 0, R[1]), FVector(R[2], 34, R[3]), RockColors[(int32)R[4]], Along);
+				Shape(ETDShape::Sphere, B + Out * R[0] + Side * R[5] + FVector(0, 0, R[1]), FVector(R[2], 38, R[3]), RockColors[(int32)R[4]], Along);
 			}
-			NextSurface = ETDSurface::Moss;
-			Shape(ETDShape::Sphere, B + Out * 48 + FVector(0, 0, 45), FVector(20, 14, 4), Moss, Along);
 			for (int32 i = 0; i < 2; ++i)
 			{
 				const float SideSign = i == 0 ? 1.0f : -1.0f;
-				Barnacle(B + Out * (36 + Rand.FRand() * 24) + Side * SideSign * 14 + FVector(0, 0, 14 + Rand.FRand() * 14), 5 + Rand.FRand() * 2, Side * SideSign + FVector(0, 0, 0.3f));
+				Barnacle(B + Out * (36 + Rand.FRand() * 24) + Side * SideSign * 13 + FVector(0, 0, 30 + Rand.FRand() * 6), 5 + Rand.FRand() * 2, Side * SideSign * 0.55f + FVector(0, 0, 0.85f));
+			}
+		}
+
+		// moss grows where the light falls: soft patches of small overlapping cushions on the rocks' upward-facing tops and
+		// shoulders, lighter tips in the middle and darker at the edges, with a few tufts trailing down the slope
+		{
+			const int32 NumBuilt = Parts.Num();
+			auto TopOf = [](const FTDMergedPart& P, float X, float Y, float& OutZ, float& OutBottom)
+			{
+				// the rocks and the cap only turn about Z, so their top is an ellipse's height above the point
+				const FVector Half = P.Size * 0.5f;
+				const FVector L = P.Rotation.UnrotateVector(FVector(X - P.Location.X, Y - P.Location.Y, 0.0f));
+				const float H = 1.0f - FMath::Square(L.X / Half.X) - FMath::Square(L.Y / Half.Y);
+				if (H <= 0.0f)
+				{
+					return false;
+				}
+				OutZ = P.Location.Z + Half.Z * FMath::Sqrt(H);
+				OutBottom = P.Location.Z - Half.Z * FMath::Sqrt(H);
+				return true;
+			};
+			// the reef's top surface at a point, or false over the seabed or where the cap, coral or a barnacle is in the way
+			auto RockTop = [&Parts, NumBuilt, &TopOf](float X, float Y, float Clear, float& OutZ)
+			{
+				bool bAny = false;
+				OutZ = -1e6f;
+				for (int32 i = 0; i < NumBuilt; ++i)
+				{
+					const FTDMergedPart& P = Parts[i];
+					float Z, Bottom;
+					if (P.Surface == ETDSurface::Stone && P.Shape == ETDShape::Sphere && TopOf(P, X, Y, Z, Bottom) && Z > OutZ)
+					{
+						OutZ = Z;
+						bAny = true;
+					}
+				}
+				if (!bAny)
+				{
+					return false;
+				}
+				const FVector At(X, Y, OutZ);
+				for (int32 i = 0; i < NumBuilt; ++i)
+				{
+					const FTDMergedPart& P = Parts[i];
+					if (P.Surface == ETDSurface::Stone)
+					{
+						continue;
+					}
+					if (P.Surface == ETDSurface::Brain && P.Shape == ETDShape::Sphere)
+					{
+						// under the cap, or right at its foot
+						const FVector Half = P.Size * 0.5f + FVector(Clear + 1.5f, Clear + 1.5f, 1.5f);
+						const FVector L = P.Rotation.UnrotateVector(At - P.Location);
+						if (FMath::Square(L.X / Half.X) + FMath::Square(L.Y / Half.Y) + FMath::Square(L.Z / Half.Z) < 1.0f)
+						{
+							return false;
+						}
+					}
+					else if (FVector::DistSquared(At, P.Location) < FMath::Square(P.Size.GetMax() * 0.5f + Clear + 1.5f))
+					{
+						return false;
+					}
+				}
+				return true;
+			};
+			auto NormalAt = [&RockTop](float X, float Y, FVector& OutN)
+			{
+				float X0, X1, Y0, Y1;
+				if (!RockTop(X - 1.2f, Y, 0.0f, X0) || !RockTop(X + 1.2f, Y, 0.0f, X1) || !RockTop(X, Y - 1.2f, 0.0f, Y0) || !RockTop(X, Y + 1.2f, 0.0f, Y1))
+				{
+					return false;
+				}
+				OutN = FVector((X0 - X1) / 2.4f, (Y0 - Y1) / 2.4f, 1.0f).GetSafeNormal();
+				return true;
+			};
+			// a place a cushion this wide can lie: open rock, gently enough sloped, and rock under all of it, so nothing hangs off an edge
+			auto Spot = [&RockTop, &NormalAt](float X, float Y, float Width, float MinUp, FVector& OutP, FVector& OutN)
+			{
+				float Z;
+				if (!RockTop(X, Y, Width * 0.5f, Z) || !NormalAt(X, Y, OutN) || OutN.Z < MinUp)
+				{
+					return false;
+				}
+				for (int32 k = 0; k < 4; ++k)
+				{
+					const float A = k * 0.5f * PI;
+					float EdgeZ;
+					if (!RockTop(X + FMath::Cos(A) * Width * 0.55f, Y + FMath::Sin(A) * Width * 0.55f, 0.0f, EdgeZ) || EdgeZ < Z - Width * 0.6f)
+					{
+						return false;
+					}
+				}
+				OutP = FVector(X, Y, Z);
+				return true;
+			};
+
+			const FLinearColor MossTip(0.26f, 0.38f, 0.20f), MossMid(0.20f, 0.32f, 0.17f), MossEdge(0.13f, 0.22f, 0.12f);
+			FRandomStream MossRand(Variant * 977 + Mask * 31 + 5);
+			TArray<FVector> Seeds;
+			const int32 MaxMoss = 155;
+			int32 NumMoss = 0;
+			TArray<int32> MatParts;
+			NextSurface = ETDSurface::Moss;
+			// Sink is how far below the rock's surface the cushion's middle sits, as a share of its height
+			auto Cushion = [&](const FVector& P, const FVector& N, float Width, float Height, float Sink, const FLinearColor& Color)
+			{
+				const FQuat Rot = FQuat::FindBetweenNormals(FVector::UpVector, N) * FQuat(FVector::UpVector, MossRand.FRandRange(0.0f, PI));
+				Shape(ETDShape::Sphere, P - N * Height * Sink, FVector(Width, Width * MossRand.FRandRange(0.72f, 0.95f), Height), Color, Rot.Rotator());
+				++NumMoss;
+			};
+			auto GrowPatch = [&](const FVector& Seed, const FVector& SeedN)
+			{
+				const float Radius = MossRand.FRandRange(11.0f, 15.0f);
+				const float Stretch = MossRand.FRandRange(0.6f, 0.9f);
+				const float Yaw = MossRand.FRandRange(0.0f, PI);
+				const FVector Long(FMath::Cos(Yaw), FMath::Sin(Yaw), 0.0f), Short(-Long.Y, Long.X, 0.0f);
+				const int32 Count = MossRand.RandRange(14, 18);
+				int32 Placed = 0;
+				float Spread = 0.0f;
+				for (int32 Try = 0; Try < Count * 3 && Placed < Count && NumMoss < MaxMoss; ++Try)
+				{
+					// the first cushion sits on the seed, the rest scatter round it in an uneven oval
+					const float R = Placed == 0 ? 0.0f : Radius * FMath::Sqrt(MossRand.FRandRange(0.05f, 1.0f));
+					const float A = MossRand.FRandRange(0.0f, 2.0f * PI);
+					const FVector2D XY(Seed.X + (Long.X * FMath::Cos(A) + Short.X * FMath::Sin(A) * Stretch) * R, Seed.Y + (Long.Y * FMath::Cos(A) + Short.Y * FMath::Sin(A) * Stretch) * R);
+					const float T = R / Radius;
+					const float Width = FMath::Clamp(FMath::Lerp(9.0f, 4.5f, T) * MossRand.FRandRange(0.9f, 1.1f), 4.0f, 9.0f);
+					const float Height = FMath::Clamp(Width * MossRand.FRandRange(0.36f, 0.44f), 1.8f, 3.4f);
+					FVector P, N;
+					if (!Spot(XY.X, XY.Y, Width, 0.5f, P, N))
+					{
+						continue;
+					}
+					Cushion(P, N, Width, Height, -0.05f, T < 0.35f ? MossTip : (T < 0.75f ? MossMid : MossEdge));
+					++Placed;
+					Spread = FMath::Max(Spread, FVector2D::Distance(XY, FVector2D(Seed.X, Seed.Y)));
+				}
+				// a thin dark mat under the cushions, so the patch reads as one soft growth rather than loose dots;
+				// no wider than the cushions reach, so its rim never shows as a bare disc
+				if (Placed >= 4 && NumMoss < MaxMoss)
+				{
+					for (const float Scale : { 1.0f, 0.75f, 0.55f })
+					{
+						const float MatWidth = (Spread * 1.5f + 3.0f) * Scale;
+						FVector P, N;
+						if (MatWidth >= 6.0f && Spot(Seed.X, Seed.Y, MatWidth, 0.5f, P, N))
+						{
+							MatParts.Add(Parts.Num());
+							Cushion(P, N, MatWidth, 2.4f, 0.3f, MossEdge);
+							break;
+						}
+					}
+				}
+				// a few stray tufts trailing down the slope
+				FVector2D Down(SeedN.X, SeedN.Y);
+				Down = Down.SizeSquared() > 0.01f ? Down.GetSafeNormal() : FVector2D(Long.X, Long.Y);
+				const int32 Tufts = MossRand.RandRange(1, 3);
+				float Along = Radius + 1.5f;
+				for (int32 k = 0; k < Tufts && NumMoss < MaxMoss; ++k)
+				{
+					const float Sideways = MossRand.FRandRange(-2.0f, 2.0f);
+					const float Width = MossRand.FRandRange(2.4f, 3.4f);
+					FVector P, N;
+					if (!Spot(Seed.X + Down.X * Along - Down.Y * Sideways, Seed.Y + Down.Y * Along + Down.X * Sideways, Width, 0.35f, P, N))
+					{
+						break;
+					}
+					Cushion(P, N, Width, MossRand.FRandRange(1.6f, 2.0f), 0.0f, k == 0 ? MossMid : MossEdge);
+					Along += MossRand.FRandRange(2.8f, 3.8f);
+				}
+			};
+			// the patches for one stretch of rock: the flattest open spots, spread apart
+			auto Patches = [&](const FVector& Axis, float From, float To, float Across, int32 Count, float MinUp)
+			{
+				const FVector Side(-Axis.Y, Axis.X, 0.0f);
+				struct FCandidate { FVector P; FVector N; float Score; };
+				TArray<FCandidate> Candidates;
+				for (int32 i = 0; i < 90; ++i)
+				{
+					const FVector XY = Axis * MossRand.FRandRange(From, To) + Side * MossRand.FRandRange(-Across, Across);
+					FVector P, N;
+					if (Spot(XY.X, XY.Y, 7.0f, MinUp, P, N))
+					{
+						Candidates.Add({ P, N, (float)(N.Z + MossRand.FRand() * 0.3f) });
+					}
+				}
+				Candidates.Sort([](const FCandidate& A, const FCandidate& C) { return A.Score > C.Score; });
+				int32 Made = 0;
+				for (const FCandidate& C : Candidates)
+				{
+					if (Made >= Count || NumMoss >= MaxMoss)
+					{
+						break;
+					}
+					if (Seeds.ContainsByPredicate([&C](const FVector& S) { return FVector::DistSquared(S, C.P) < FMath::Square(20.0f); }))
+					{
+						continue;
+					}
+					Seeds.Add(C.P);
+					GrowPatch(C.P, C.N);
+					++Made;
+				}
+			};
+
+			// the main rock's shoulders all round the cap
+			const int32 MainPatches = MossRand.RandRange(4, 5);
+			for (int32 k = 0; k < MainPatches; ++k)
+			{
+				const float A = (k + MossRand.FRand() * 0.6f) / MainPatches * 2.0f * PI;
+				Patches(FVector(FMath::Cos(A), FMath::Sin(A), 0.0f), 16.0f, 34.0f, 8.0f, 1, 0.52f);
+			}
+			const int32 NumLinks = FMath::CountBits(Mask & 0x0F);
+			for (int32 d = 0; d < 4; ++d)
+			{
+				if (Mask & (1 << d))
+				{
+					Patches(Dirs[d], 26.0f, 64.0f, 16.0f, NumLinks <= 2 ? 2 : 1, 0.62f);
+				}
+			}
+			const int32 CornerBits[4][2] = { { 2, 0 }, { 3, 0 }, { 2, 1 }, { 3, 1 } };
+			for (int32 d = 0; d < 4; ++d)
+			{
+				if ((Mask & (1 << CornerBits[d][0])) && (Mask & (1 << CornerBits[d][1])))
+				{
+					Patches(DiagonalDirs[d].GetSafeNormal(), 18.0f, 50.0f, 12.0f, 1, 0.6f);
+				}
+			}
+			for (int32 d = 0; d < 4; ++d)
+			{
+				if (Mask & (16 << d))
+				{
+					Patches(DiagonalDirs[d].GetSafeNormal(), 30.0f, 68.0f, 10.0f, 1, 0.6f);
+				}
+			}
+			if (bSculpted)
+			{
+				// the mats melt into the rock so each patch's edge blends in (they're thinner than the general rule below takes);
+				// the cushions on them stay their own soft lumps
+				for (const int32 i : MatParts)
+				{
+					Parts[i].bSculpt = true;
+				}
 			}
 		}
 
@@ -738,7 +1110,7 @@ namespace
 			for (FTDMergedPart& Part : Parts)
 			{
 				if (Part.Mat == ETDPartMaterial::Lit && Part.Shape != ETDShape::Plane && Part.Size.GetMin() >= 3.0f
-					&& (Part.Surface == ETDSurface::Stone || Part.Surface == ETDSurface::Moss || Part.Surface == ETDSurface::Coral))
+					&& (Part.Surface == ETDSurface::Stone || Part.Surface == ETDSurface::Coral))
 				{
 					Part.bSculpt = true;
 				}
@@ -928,7 +1300,8 @@ void ATDTower::RecalculateStats()
 		}
 	}
 
-	auto R = [this](int32 Index) { return (float)GetSkillRank(Index); };
+	// continuous skills in old-rank units (rank 5 = 7 of the old ranks), whole-number skills through TD::SkillCount
+	auto R = [this](int32 Index) { return TD::SkillPower(GetSkillRank(Index)); };
 	const bool bArcherfish = Type == ETDTowerType::Archerfish;
 	const bool bJelly = Type == ETDTowerType::Jelly;
 	const bool bPuffer = Type == ETDTowerType::Puffer;
@@ -969,7 +1342,7 @@ void ATDTower::RecalculateStats()
 	Stats.Crit = FMath::Clamp(Bonus.Get(ETDAffix::Crit), 0.0f, 0.75f);
 	Stats.CritMultiplier = 2.0f + FMath::Max(0.0f, Bonus.Get(ETDAffix::CritDamage));
 	Stats.SlowFactor = bJelly ? FMath::Max(TD::MinSlowFactor, TD::BaseSlowFactor - Bonus.Get(ETDAffix::SlowStrength) - 0.04f * R(JellyDeepSting)) : TD::BaseSlowFactor;
-	Stats.Chain = TD::BaseChainCount + (bEel ? FMath::RoundToInt(Bonus.Get(ETDAffix::Chain)) + GetSkillRank(EelOvercharge) : 0);
+	Stats.Chain = TD::BaseChainCount + (bEel ? FMath::RoundToInt(Bonus.Get(ETDAffix::Chain)) + TD::SkillCount(GetSkillRank(EelOvercharge)) : 0);
 	Stats.Splash = TD::BaseSplash + (bPuffer ? Bonus.Get(ETDAffix::Splash) + 0.25f * R(PufferBigSpines) : 0.0f);
 	Stats.XpMult = 1.0f + Bonus.Get(ETDAffix::XpPct) + (bMantis ? 0.2f * R(MantisEyes) : 0.0f) + (bVent ? 0.25f * R(VentGrowth) : 0.0f);
 	Stats.BountyPct = Bonus.Get(ETDAffix::BountyPct);
@@ -1011,7 +1384,7 @@ void ATDTower::RecalculateStats()
 
 	Stats.OnHitSlow = FMath::Min(0.6f, Bonus.Get(ETDAffix::OnHitSlow));
 	Stats.ExtraSplash = bPuffer ? 0.0f : Bonus.Get(ETDAffix::Splash);
-	Stats.ExtraChain = (bEel ? 0 : FMath::RoundToInt(Bonus.Get(ETDAffix::Chain))) + (bSawfish ? GetSkillRank(SawfishTeeth) : 0);
+	Stats.ExtraChain = (bEel ? 0 : FMath::RoundToInt(Bonus.Get(ETDAffix::Chain))) + (bSawfish ? TD::SkillCount(GetSkillRank(SawfishTeeth)) : 0);
 	Stats.StunChance = (bEel ? 0.06f * R(EelParalyze) : 0.0f) + (bPuffer ? 0.07f * R(PufferConcussion) : 0.0f) + (bMantis ? 1.0f : 0.0f)
 		+ FMath::Max(0.0f, Bonus.Get(ETDAffix::Stun));
 	Stats.ArmoredBonus = (bEel ? 0.2f * R(EelConductor) : 0.0f) + FMath::Max(0.0f, Bonus.Get(ETDAffix::ArmoredDamage));
@@ -1101,6 +1474,41 @@ void ATDTower::RecalculateStats()
 		}
 	}
 
+	// advanced forms build on their form (see TD::AdvancedForm); behaviour changes live in MakeHit, the Fire functions and ATDEnemy
+	switch (Adv)
+	{
+	case ETDAdvForm::SniperSpout:		Stats.Range += 3.0f; Stats.Rate *= 0.7f; break;
+	case ETDAdvForm::PressureLance:		Stats.Damage *= 0.75f; break;
+	case ETDAdvForm::SeaWasp:
+		// the Box Jelly's poison doubles from 50% to 100% of damage
+		Stats.PoisonPerTick += 0.5f * Stats.Damage;
+		Stats.SlowFactor = 1.0f - (1.0f - Stats.SlowFactor) * 0.8f;
+		break;
+	case ETDAdvForm::FingernailJelly:	Stats.Damage *= 0.75f; break;
+	case ETDAdvForm::CrystalJelly:		Stats.Range *= 0.85f; break;
+	case ETDAdvForm::LionsMane:			Stats.Range += 1.5f; break;
+	case ETDAdvForm::ChainBurst:		Stats.Rate *= 0.85f; break;
+	case ETDAdvForm::DepthCharge:		Stats.Range += 2.0f; Stats.Rate *= 0.6f; Stats.BossBonus += 2.0f; break;
+	case ETDAdvForm::BarrageLobber:		Stats.Splash *= 0.7f; break;
+	case ETDAdvForm::Thunderhead:		Stats.Damage *= 0.85f; break;
+	case ETDAdvForm::StaticField:		Stats.Chain = FMath::Max(1, Stats.Chain - 1); break;
+	case ETDAdvForm::ArcWelder:			Stats.Damage *= 2.5f; Stats.Chain = 1; break;
+	case ETDAdvForm::CavitationSmasher:	Stats.Rate *= 0.8f; break;
+	case ETDAdvForm::HarpoonSpearer:	Stats.Range += 1.5f; Stats.Rate *= 0.75f; break;
+	case ETDAdvForm::TwinSpear:			Stats.Damage *= 0.8f; Stats.Crit = FMath::Min(0.95f, Stats.Crit + 0.2f); break;
+	case ETDAdvForm::ManyArmed:			Stats.Damage *= 0.55f; break;
+	case ETDAdvForm::InkJuggler:		Stats.Range *= 0.9f; break;
+	case ETDAdvForm::Tetrodotoxin:		Stats.Rate *= 0.8f; break;
+	case ETDAdvForm::MimicOctopus:		Stats.Damage *= 0.8f; break;
+	case ETDAdvForm::Miasma:			Stats.PoisonPerTick *= 0.8f; break;
+	case ETDAdvForm::Contagion:			Stats.Rate *= 0.85f; break;
+	case ETDAdvForm::Stonefish:			Stats.PoisonPerTick *= 0.7f; break;
+	case ETDAdvForm::Frenzy:			Stats.Range *= 0.85f; break;
+	case ETDAdvForm::Hemorrhage:		Stats.BleedPercent *= 2.0f; Stats.BleedDuration = 3.0f; break;
+	case ETDAdvForm::TailWhip:			Stats.Damage *= 0.8f; break;
+	default:							break;
+	}
+
 	if (bHumpback)
 	{
 		Stats.AuraRate = 0.10f + 0.01f * (Level - 1);
@@ -1137,6 +1545,30 @@ void ATDTower::RecalculateStats()
 		Stats.Range = FMath::Max(0.5f, Stats.Range - 0.5f);
 	}
 
+	// advanced aura forms (the aura effects themselves live in ATDGameMode::UpdateAuras and ATDEnemy)
+	switch (Adv)
+	{
+	case ETDAdvForm::Echolocator:		Stats.AuraRange = 0.8f; Stats.AuraCrit = 0.1f; break;
+	case ETDAdvForm::SpotterWhale:		Stats.Range = FMath::Max(1.0f, Stats.Range - 1.0f); Stats.bAuraHitsFlying = true; break;
+	case ETDAdvForm::GrandChoir:
+	case ETDAdvForm::SongOfTides:
+		Stats.AuraRate *= 0.5f;
+		Stats.AuraDamage *= 0.5f;
+		Stats.AuraXpTrickle *= 0.5f;
+		Stats.bAuraStacks = Adv == ETDAdvForm::GrandChoir;
+		if (Adv == ETDAdvForm::SongOfTides)
+		{
+			Stats.Range += 1.0f;
+			Stats.AuraXpMult = 0.3f;
+		}
+		break;
+	case ETDAdvForm::BrinePool:			Stats.AuraSlow = FMath::Min(Stats.AuraSlow, 0.65f); break;
+	case ETDAdvForm::MethaneSeep:		Stats.AuraSlow = FMath::Max(Stats.AuraSlow, 0.85f); break;
+	case ETDAdvForm::HydrothermalChimney:	Stats.Range = FMath::Max(0.5f, Stats.Range - 0.5f); break;
+	case ETDAdvForm::SulfurPlume:		Stats.AuraArmor *= 0.75f; break;
+	default:							break;
+	}
+
 	// unique legendaries with stat effects
 	if (HasUnique(ETDUnique::CompassOfTides) && Type != ETDTowerType::Wall)
 	{
@@ -1162,7 +1594,8 @@ void ATDTower::RecalculateStats()
 FString ATDTower::GetSpecialText() const
 {
 	// attack forms describe themselves; aura forms keep the live aura numbers after the form's name
-	const FTDFormDef* FormDef = TD::Form(Type, Form);
+	const FTDFormDef* FormDef = TD::AdvancedForm(Type, Form, AdvancedForm);
+	FormDef = FormDef ? FormDef : TD::Form(Type, Form);
 	if (FormDef && !IsSupportTower())
 	{
 		return FString::Printf(TEXT("%s: %s"), FormDef->Name, FormDef->Line1);
@@ -1185,12 +1618,16 @@ FString ATDTower::GetSpecialText() const
 	switch (Type)
 	{
 	case ETDTowerType::Wall:		return TEXT("Blocks the path. No attack.");
-	case ETDTowerType::Archerfish:		return GetSkillRank(ArcherfishPiercingJet) > 0 ? FString::Printf(TEXT("Jets pierce %d more %s"), GetSkillRank(ArcherfishPiercingJet), GetSkillRank(ArcherfishPiercingJet) == 1 ? TEXT("enemy") : TEXT("enemies")) : FString(TEXT("Long range, one enemy at a time"));
+	case ETDTowerType::Archerfish:
+	{
+		const int32 Pierce = TD::SkillCount(GetSkillRank(ArcherfishPiercingJet));
+		return Pierce > 0 ? FString::Printf(TEXT("Jets pierce %d more %s"), Pierce, Pierce == 1 ? TEXT("enemy") : TEXT("enemies")) : FString(TEXT("Long range, one enemy at a time"));
+	}
 	case ETDTowerType::Jelly:		return FString::Printf(TEXT("Slows enemies %d%% for %.1fs"), FMath::RoundToInt((1.0f - Stats.SlowFactor) * 100), JellySlowDuration);
 	case ETDTowerType::Puffer:		return FString::Printf(TEXT("%.2f tiles splash radius"), Stats.Splash);
 	case ETDTowerType::Eel:			return FString::Printf(TEXT("Chains to %d enemies, ignores armor"), Stats.Chain);
 	case ETDTowerType::Mantis:		return FString::Printf(TEXT("Punches stun for %.1fs, crawling only"), MantisStun);
-	case ETDTowerType::Octopus:		return FString::Printf(TEXT("Throws at %d enemies per volley"), 1 + GetSkillRank(OctopusArms));
+	case ETDTowerType::Octopus:		return FString::Printf(TEXT("Throws at %d enemies per volley"), 1 + TD::SkillCount(GetSkillRank(OctopusArms)));
 	case ETDTowerType::Lionfish:		return FString::Printf(TEXT("Poison: %.1f damage every 0.5s for %.1fs"), Stats.PoisonPerTick, Stats.PoisonDuration);
 	case ETDTowerType::Sawfish:		return FString::Printf(TEXT("Bleed: %.1f%% of current health every 0.5s for %.0fs"), Stats.BleedPercent, Stats.BleedDuration);
 	case ETDTowerType::Humpback:	return FString::Printf(TEXT("Aura: +%d%% attack speed, +%d%% damage"), FMath::RoundToInt(Stats.AuraRate * 100), FMath::RoundToInt(Stats.AuraDamage * 100));
@@ -1257,13 +1694,13 @@ void ATDTower::AddXp(float Amount)
 	}
 
 	const int32 OldLevel = Level;
-	Xp += Amount * Stats.XpMult;
+	Xp += Amount * (Stats.XpMult + AuraXpMultUp);
 	bool bLeveled = false;
 	while (!IsMaxLevel() && Xp >= GetXpToNext())
 	{
 		Xp -= GetXpToNext();
 		++Level;
-		++SkillPoints;
+		SkillPoints += TD::LevelGivesSkillPoint(Level) ? 1 : 0;	// one point every 2 levels
 		bLeveled = true;
 	}
 	if (IsMaxLevel())
@@ -1286,6 +1723,11 @@ void ATDTower::AddXp(float Amount)
 			{
 				GameMode->FloatingText(Top + FVector(0, 0, 70), TEXT("PICK A FORM"), FLinearColor(0.6f, 1.0f, 0.95f));
 				GameMode->Toast(FString::Printf(TEXT("%s reached level %d: pick its form in the Skills tab"), GetDef().Name, TD::FormLevel), FLinearColor(0.6f, 1.0f, 0.95f), ETDToast::Important);
+			}
+			if (Form != 0 && AdvancedForm == 0 && OldLevel < TD::AdvancedFormLevel && Level >= TD::AdvancedFormLevel)
+			{
+				GameMode->FloatingText(Top + FVector(0, 0, 70), TEXT("PICK AN ADVANCED FORM"), FLinearColor(0.6f, 1.0f, 0.95f));
+				GameMode->Toast(FString::Printf(TEXT("%s reached level %d: pick its advanced form in the Skills tab"), GetDef().Name, TD::AdvancedFormLevel), FLinearColor(0.6f, 1.0f, 0.95f), ETDToast::Important);
 			}
 		}
 		UE_LOG(LogAquaticTowerDefense, Log, TEXT("Level up at (%d,%d): %s"), Cell.X, Cell.Y, *DescribeStats());
@@ -1365,6 +1807,49 @@ void ATDTower::ChooseForm(int32 InForm)
 	UpdateFormBadge();
 }
 
+bool ATDTower::CanChooseAdvancedForm(FString* OutReason) const
+{
+	auto Fail = [OutReason](const FString& Reason)
+	{
+		if (OutReason)
+		{
+			*OutReason = Reason;
+		}
+		return false;
+	};
+	if (!CanSpecialise())
+	{
+		return Fail(TEXT("This tower has no forms"));
+	}
+	if (Form == 0)
+	{
+		return Fail(TEXT("Pick a form first"));
+	}
+	if (AdvancedForm != 0)
+	{
+		return Fail(TEXT("Advanced form already chosen"));
+	}
+	if (Level < TD::AdvancedFormLevel)
+	{
+		return Fail(FString::Printf(TEXT("Needs level %d"), TD::AdvancedFormLevel));
+	}
+	return true;
+}
+
+void ATDTower::ChooseAdvancedForm(int32 InAdvanced)
+{
+	if (!CanChooseAdvancedForm() || !TD::AdvancedForm(Type, Form, InAdvanced))
+	{
+		return;
+	}
+	AdvancedForm = InAdvanced;
+	Adv = TD::AdvancedFormId(Type, Form, AdvancedForm);
+	PulseCount = 0;
+	RecalculateStats();
+	RebuildTowerModel();
+	UpdateFormBadge();
+}
+
 void ATDTower::UpdateFormBadge()
 {
 	if (bGhost || Form == 0)
@@ -1431,11 +1916,33 @@ void ATDTower::UpdateFormBadge()
 		}
 	}
 
+	if (AdvancedForm != 0)
+	{
+		// an advanced form adds a smaller gem either side of the first, in the advanced form's shade of the form colour
+		const FLinearColor Shade = FMath::Lerp(Color, AdvancedForm == 1 ? FLinearColor::White : FLinearColor(0.05f, 0.05f, 0.2f), 0.3f);
+		for (int32 Side = -1; Side <= 1; Side += 2)
+		{
+			const FVector At = FRotator(0, 180.0f + Side * 24.0f, 0).RotateVector(FVector(40.5f, 0, 0)) + FVector(0, 0, PlinthHeight + 4.0f);
+			FTDMergedPart& Small = Parts.AddDefaulted_GetRef();
+			Small.Shape = ETDShape::Sphere;
+			Small.Mat = ETDPartMaterial::Glow;
+			Small.Location = At;
+			Small.Size = FVector(7.0f, 7.0f, 11.0f);
+			Small.Color = Shade;
+			FTDMergedPart& Seat = Parts.AddDefaulted_GetRef();
+			Seat.Shape = ETDShape::Cylinder;
+			Seat.Location = At - FVector(0, 0, 5.5f);
+			Seat.Size = FVector(9.0f, 9.0f, 3.0f);
+			Seat.Color = FLinearColor(0.85f, 0.65f, 0.28f);
+			Seat.Surface = ETDSurface::Brass;
+		}
+	}
+
 	for (FTDMergedPart& Part : Parts)
 	{
 		Part.bDetailed = true;
 	}
-	const FTDMergedMesh& Merged = TD::GetMergedMesh(TD::MakeMergedKey(DetailedFormBadgeKeyBase + Form), Parts);
+	const FTDMergedMesh& Merged = TD::GetMergedMesh(TD::MakeMergedKey(DetailedFormBadgeKeyBase + Form + 10 * AdvancedForm), Parts);
 	if (FormBadge)
 	{
 		FormBadge->SetStaticMesh(Merged.Mesh);
@@ -1539,7 +2046,8 @@ void ATDTower::UpdateMasteryTrim()
 bool ATDTower::HitsFlying() const
 {
 	// (Compass of Tides, a unique charm, lets any tower hit swimming creatures)
-	return GetDef().bHitsFlying || (Type == ETDTowerType::Mantis && Form == 2) || HasUnique(ETDUnique::CompassOfTides);
+	// (and the Spotter Whale's aura lets the towers in it)
+	return GetDef().bHitsFlying || (Type == ETDTowerType::Mantis && Form == 2) || HasUnique(ETDUnique::CompassOfTides) || bAuraHitsFlying;
 }
 
 void ATDTower::LearnSkill(int32 Index, int32 PaidCost)
@@ -1612,15 +2120,20 @@ int32 ATDTower::GetSellValue(int32 CurrentBuildPhaseId, bool bInBuildPhase) cons
 }
 
 void ATDTower::RestoreState(int32 InLevel, float InXp, int32 InSkillPoints, const TArray<int32>& InRanks, const TArray<FTDItem>& InItems,
-	int32 InTotalSpent, int32 InSkillSpent, float InDamageDone, int32 InKills, int32 InForm)
+	int32 InTotalSpent, int32 InSkillSpent, float InDamageDone, int32 InKills, int32 InForm, int32 InAdvancedForm)
 {
 	Level = FMath::Clamp(InLevel, 1, TD::MaxTowerLevel);
 	Form = (CanSpecialise() && Level >= TD::FormLevel && TD::Form(Type, InForm)) ? InForm : 0;
+	AdvancedForm = (Form != 0 && Level >= TD::AdvancedFormLevel && TD::AdvancedForm(Type, Form, InAdvancedForm)) ? InAdvancedForm : 0;
+	Adv = TD::AdvancedFormId(Type, Form, AdvancedForm);
 	Xp = InXp;
 	SkillPoints = InSkillPoints;
 	for (int32 i = 0; i < SkillRanks.Num() && i < InRanks.Num(); ++i)
 	{
-		SkillRanks[i] = InRanks[i];
+		// saves from when skills had 7 ranks: ranks above the top one come back as skill points to spend again
+		const int32 Rank = FMath::Max(0, InRanks[i]);
+		SkillRanks[i] = FMath::Min(Rank, TD::MaxSkillRank);
+		SkillPoints += Rank - SkillRanks[i];
 	}
 	for (const FTDItem& Item : InItems)
 	{
@@ -1653,7 +2166,9 @@ FTDHit ATDTower::MakeHit(float DamageScale) const
 	Hit.Source = const_cast<ATDTower*>(this);
 	Hit.bArcOnCrit = HasUnique(ETDUnique::TearOfMoon);
 	Hit.bAnchor = HasUnique(ETDUnique::AbyssalAnchor);
-	if (Stats.Crit > 0.0f && FMath::FRand() < Stats.Crit)
+	Hit.CritMultiplier = Stats.CritMultiplier;
+	const float Crit = FMath::Min(0.95f, Stats.Crit + AuraCritUp);	// (the Echolocator's aura adds crit chance)
+	if (Crit > 0.0f && FMath::FRand() < Crit)
 	{
 		Hit.Damage *= Stats.CritMultiplier;
 		Hit.bCrit = true;
@@ -1701,7 +2216,85 @@ FTDHit ATDTower::MakeHit(float DamageScale) const
 	{
 		Hit.BleedingBonus = 1.0f;	// Ripper
 	}
+
+	// advanced forms (more in the Fire functions)
+	switch (Adv)
+	{
+	case ETDAdvForm::CrossfirePair:		Hit.VulnerableStep = 0.06f; break;
+	case ETDAdvForm::SniperSpout:		Hit.FirstHitMultiplier = 3.0f; break;
+	case ETDAdvForm::PressureLance:		Hit.bIgnoreArmor = true; break;
+	case ETDAdvForm::SeaWasp:			Hit.PoisonStacks = 3; break;
+	case ETDAdvForm::StaticField:		Hit.StaticTime = 2.0f; Hit.SlowFactor = FMath::Min(Hit.SlowFactor, 0.8f); Hit.SlowDuration = FMath::Max(Hit.SlowDuration, 2.0f); break;
+	case ETDAdvForm::ArcWelder:			Hit.StunChance = 1.0f; Hit.StunDuration = 0.6f; break;
+	case ETDAdvForm::ShellBreaker:		Hit.ArmorShred = 10.0f; break;
+	case ETDAdvForm::HarpoonSpearer:	Hit.PinSeconds = 1.0f; break;
+	case ETDAdvForm::InkJuggler:		Hit.SlowFactor = FMath::Min(Hit.SlowFactor, 0.85f); Hit.SlowDuration = FMath::Max(Hit.SlowDuration, 1.5f); break;
+	case ETDAdvForm::MimicOctopus:		AddMimicEffects(Hit); break;
+	case ETDAdvForm::Miasma:			Hit.CloudSeconds = 3.0f; break;
+	case ETDAdvForm::Stonefish:
+		if (Hit.PoisonDuration > 0.0f)
+		{
+			Hit.SlowFactor = FMath::Min(Hit.SlowFactor, 0.6f);
+		}
+		break;
+	case ETDAdvForm::DevilFirefish:
+		Hit.PoisonStacks = 4;
+		if (Hit.PoisonDuration > 0.0f)
+		{
+			// the Paralytic Venom slow drops from 25% to 15%, unless an item slows harder
+			Hit.SlowFactor = Stats.OnHitSlow > 0.0f ? FMath::Min(1.0f - Stats.OnHitSlow, 0.85f) : 0.85f;
+		}
+		break;
+	default:
+		break;
+	}
 	return Hit;
+}
+
+void ATDTower::AddMimicEffects(FTDHit& Hit) const
+{
+	// Mimic Octopus: borrows the on-hit effects of the highest level attack tower on the 8 tiles around it
+	const ATDGameMode* GameMode = GetWorld() ? GetWorld()->GetAuthGameMode<ATDGameMode>() : nullptr;
+	const ATDGrid* Grid = GameMode ? GameMode->GetGrid() : nullptr;
+	const ATDTower* Best = nullptr;
+	for (int32 DX = -1; Grid && DX <= 1; ++DX)
+	{
+		for (int32 DY = -1; DY <= 1; ++DY)
+		{
+			const ATDTower* Other = (DX != 0 || DY != 0) ? Grid->GetTowerAt(Cell + FIntPoint(DX, DY)) : nullptr;
+			if (Other && Other->IsAttackTower() && !Other->bGhost && (!Best || Other->GetLevel() > Best->GetLevel()))
+			{
+				Best = Other;
+			}
+		}
+	}
+	if (!Best)
+	{
+		return;
+	}
+	const FTDTowerStats& O = Best->GetStats();
+	if (O.PoisonPerTick > 0.0f && O.PoisonDuration > 0.0f)
+	{
+		Hit.PoisonPerTick += O.PoisonPerTick;
+		Hit.PoisonDuration = FMath::Max(Hit.PoisonDuration, O.PoisonDuration);
+	}
+	if (O.BleedPercent > 0.0f && O.BleedDuration > 0.0f)
+	{
+		Hit.BleedPercent = FMath::Max(Hit.BleedPercent, O.BleedPercent);
+		Hit.BleedDuration = FMath::Max(Hit.BleedDuration, O.BleedDuration);
+	}
+	if (O.OnHitSlow > 0.0f || Best->GetTowerType() == ETDTowerType::Jelly)
+	{
+		const float Factor = Best->GetTowerType() == ETDTowerType::Jelly ? O.SlowFactor : 1.0f - O.OnHitSlow;
+		Hit.SlowFactor = FMath::Min(Hit.SlowFactor, Factor);
+		Hit.SlowDuration = FMath::Max(Hit.SlowDuration, 1.0f);
+	}
+	if (O.StunChance > Hit.StunChance)
+	{
+		Hit.StunChance = FMath::Min(1.0f, O.StunChance);
+		Hit.StunDuration = FMath::Min(Hit.StunDuration, 0.6f);
+	}
+	Hit.ArmorPierce = FMath::Max(Hit.ArmorPierce, O.ArmorPierce);
 }
 
 ATDEnemy* ATDTower::FindTarget(bool bAllowFlying, const TArray<ATDEnemy*>* Exclude) const
@@ -2053,6 +2646,21 @@ void ATDTower::Tick(float DeltaTime)
 		return;
 	}
 
+	if (Adv == ETDAdvForm::Frenzy)
+	{
+		// +10% attack speed for each bleeding creature in range, up to +60%
+		int32 Bleeding = 0;
+		if (const ATDGameMode* GameMode = GetWorld()->GetAuthGameMode<ATDGameMode>())
+		{
+			const float RangeUU = GetRange() * TD::TileSize;
+			for (const ATDEnemy* Enemy : GameMode->GetEnemies())
+			{
+				Bleeding += (Enemy && Enemy->IsAlive() && Enemy->IsBleeding() && FVector::Dist2D(Enemy->GetActorLocation(), GetActorLocation()) <= RangeUU) ? 1 : 0;
+			}
+		}
+		FrenzyBonus = FMath::Min(0.6f, 0.1f * Bleeding);
+	}
+
 	Cooldown -= DeltaTime;
 
 	if (!Target)
@@ -2131,7 +2739,33 @@ void ATDTower::FireProjectile(ATDEnemy* Target, int32 Pierce, float DamageScale,
 
 void ATDTower::FireArcherfish(ATDEnemy* Target)
 {
-	const int32 Pierce = GetSkillRank(ArcherfishPiercingJet);
+	const int32 Pierce = TD::SkillCount(GetSkillRank(ArcherfishPiercingJet));
+	if (Adv == ETDAdvForm::ArcherSchool)
+	{
+		// three fish, three targets (doubling up when fewer are in range)
+		TArray<ATDEnemy*> Taken;
+		Taken.Add(Target);
+		ATDEnemy* Second = FindTarget(true, &Taken);
+		Taken.Add(Second ? Second : Target);
+		ATDEnemy* Third = FindTarget(true, &Taken);
+		FireProjectile(Target, Pierce, 0.55f);
+		FireProjectile(Second ? Second : Target, Pierce, 0.55f, Muzzle2);
+		FireProjectile(Third ? Third : (Second ? Second : Target), Pierce, 0.55f, Muzzle3 ? Muzzle3.Get() : Muzzle2.Get());
+		return;
+	}
+	if (Adv == ETDAdvForm::CrossfirePair)
+	{
+		// both jets at the one target, each hit leaving it more exposed
+		FireProjectile(Target, Pierce, 0.65f);
+		FireProjectile(Target, Pierce, 0.65f, Muzzle2);
+		return;
+	}
+	if (Adv == ETDAdvForm::PressureLance)
+	{
+		// the jet carries on through everything in its path
+		FireProjectile(Target, 99);
+		return;
+	}
 	if (Form == 1)
 	{
 		// Twin Archers: the second fish spits at another target (or the same one if it's alone)
@@ -2147,31 +2781,57 @@ void ATDTower::FireArcherfish(ATDEnemy* Target)
 
 void ATDTower::FireSawfish(ATDEnemy* Target)
 {
+	if (Adv == ETDAdvForm::Cyclone)
+	{
+		// no thrown tooth: every attack is a slash that hits and bleeds everything in range
+		FireSlash(Target, GetRange(), 0.6f, 0.0f);
+		return;
+	}
 	FireProjectile(Target, 0);
 	if (Form != 2)
 	{
 		return;
 	}
 
-	// Sweeper: the snout slashes everything close to the sawfish, leaving it bleeding
+	// Sweeper: the snout slashes everything close to the sawfish, leaving it bleeding (Tail Whip: further, and it knocks them back)
+	const bool bWhip = Adv == ETDAdvForm::TailWhip;
+	FireSlash(nullptr, bWhip ? 2.0f : 1.2f, 0.0f, bWhip ? 0.5f : 0.0f);
+}
+
+void ATDTower::FireSlash(ATDEnemy* Target, float RadiusTiles, float DamageScale, float KnockbackTiles)
+{
 	const ATDGameMode* GameMode = GetWorld()->GetAuthGameMode<ATDGameMode>();
-	if (!GameMode || Stats.BleedPercent <= 0.0f)
+	if (!GameMode)
 	{
 		return;
 	}
 	const FVector Here = GetActorLocation();
-	const float RadiusUU = 1.2f * TD::TileSize;
+	const float RadiusUU = RadiusTiles * TD::TileSize;
 	TArray<ATDEnemy*> Slashed;
 	for (ATDEnemy* Enemy : GameMode->GetEnemies())
 	{
-		if (Enemy && Enemy->IsAlive() && FVector::Dist2D(Here, Enemy->GetActorLocation()) <= RadiusUU)
+		if (Enemy && Enemy->IsAlive() && (HitsFlying() || !Enemy->IsFlying() || DamageScale <= 0.0f) && FVector::Dist2D(Here, Enemy->GetActorLocation()) <= RadiusUU)
 		{
 			Slashed.Add(Enemy);
 		}
 	}
 	for (ATDEnemy* Enemy : Slashed)
 	{
-		Enemy->ApplyBleed(Stats.BleedPercent, Stats.BleedDuration, this);
+		if (DamageScale > 0.0f)
+		{
+			// a hit carries the bleed (and the creature it was aimed at gets the full XP)
+			FTDHit Hit = MakeHit(DamageScale);
+			Hit.XpScale = Enemy == Target ? 1.0f : TD::XpScaleArea;
+			ATDEnemy::DeliverHit(Enemy, Hit);
+		}
+		else if (Stats.BleedPercent > 0.0f)
+		{
+			Enemy->ApplyBleed(Stats.BleedPercent, Stats.BleedDuration, this);
+		}
+		if (KnockbackTiles > 0.0f && Enemy->IsAlive())
+		{
+			Enemy->Knockback(KnockbackTiles);
+		}
 	}
 	if (Slashed.Num() > 0)
 	{
@@ -2184,12 +2844,27 @@ void ATDTower::FireMantis(ATDEnemy* Target)
 	// the club lands instantly, with a burst of cavitation bubbles (the hit may destroy the target)
 	const FVector Impact = Target->GetAimLocation();
 	const FVector Ground = Target->GetActorLocation();
+	ATDEnemy* Second = nullptr;
+	if (Adv == ETDAdvForm::TwinSpear)
+	{
+		// both spears strike: the second at the next creature in range
+		TArray<ATDEnemy*> Taken;
+		Taken.Add(Target);
+		Second = FindTarget(HitsFlying(), &Taken);
+	}
 	ATDEnemy::DeliverHit(Target, MakeHit());
 	ATDFx::SpawnBurst(GetWorld(), Impact, 34.0f, FLinearColor(0.75f, 0.95f, 1.0f));
+	if (Second && Second->IsAlive())
+	{
+		ATDFx::SpawnBurst(GetWorld(), Second->GetAimLocation(), 34.0f, FLinearColor(0.75f, 0.95f, 1.0f));
+		ATDEnemy::DeliverHit(Second, MakeHit());
+	}
 
 	// Smasher: the shockwave hits ground creatures within a tile of the impact
+	// (Cavitation Smasher: two tiles, harder, and it stuns; Shell Breaker: half a tile)
 	if (Form == 1)
 	{
+		const float WaveTiles = Adv == ETDAdvForm::CavitationSmasher ? 2.0f : (Adv == ETDAdvForm::ShellBreaker ? 0.5f : 1.0f);
 		const ATDGameMode* GameMode = GetWorld()->GetAuthGameMode<ATDGameMode>();
 		if (!GameMode)
 		{
@@ -2198,20 +2873,21 @@ void ATDTower::FireMantis(ATDEnemy* Target)
 		TArray<ATDEnemy*> Around;
 		for (ATDEnemy* Enemy : GameMode->GetEnemies())
 		{
-			if (Enemy && Enemy != Target && Enemy->IsAlive() && !Enemy->IsFlying() && FVector::Dist2D(Ground, Enemy->GetActorLocation()) <= TD::TileSize)
+			if (Enemy && Enemy != Target && Enemy->IsAlive() && !Enemy->IsFlying() && FVector::Dist2D(Ground, Enemy->GetActorLocation()) <= WaveTiles * TD::TileSize)
 			{
 				Around.Add(Enemy);
 			}
 		}
-		FTDHit Wave = MakeHit(0.5f);
-		Wave.StunChance = 0.0f;
+		const bool bCavitation = Adv == ETDAdvForm::CavitationSmasher;
+		FTDHit Wave = MakeHit(bCavitation ? 0.75f : 0.5f);
+		Wave.StunChance = bCavitation ? 1.0f : 0.0f;
 		Wave.bSecondary = true;
 		Wave.XpScale = TD::XpScaleArea;
 		for (ATDEnemy* Enemy : Around)
 		{
 			Enemy->ApplyHit(Wave);
 		}
-		ATDFx::SpawnRing(GetWorld(), FVector(Ground.X, Ground.Y, 20.0f), TD::TileSize, FLinearColor(0.75f, 0.95f, 1.0f));
+		ATDFx::SpawnRing(GetWorld(), FVector(Ground.X, Ground.Y, 20.0f), WaveTiles * TD::TileSize, FLinearColor(0.75f, 0.95f, 1.0f));
 	}
 }
 
@@ -2226,7 +2902,7 @@ void ATDTower::FireOctopus(ATDEnemy* Target)
 	// Eight Arms: each extra rank adds another target to the volley
 	TArray<ATDEnemy*> Targets;
 	Targets.Add(Target);
-	const int32 ExtraTargets = GetSkillRank(OctopusArms) + (Form == 1 ? 2 : 0);	// Juggler throws at 2 more
+	const int32 ExtraTargets = TD::SkillCount(GetSkillRank(OctopusArms)) + (Form == 1 ? 2 : 0) + (Adv == ETDAdvForm::ManyArmed ? 4 : 0);	// Juggler throws at 2 more, Many-Armed 4 more again
 	for (int32 i = 0; i < ExtraTargets; ++i)
 	{
 		if (ATDEnemy* Extra = FindTarget(true, &Targets))
@@ -2250,10 +2926,10 @@ void ATDTower::FireJelly()
 
 	const float RangeUU = GetRange() * TD::TileSize;
 	const FVector Here = GetActorLocation();
-	const float NeurotoxinBonus = 0.5f * GetSkillRank(JellyNeurotoxin);
+	const float NeurotoxinBonus = 0.5f * TD::SkillPower(GetSkillRank(JellyNeurotoxin));
 
-	// Moon Jelly: every third pulse stuns
-	const bool bStunPulse = Form == 2 && (++PulseCount % 3) == 0;
+	// Moon Jelly: every third pulse stuns (Lion's Mane every fourth; Crystal Jelly's stun lasts longer and marks for crits)
+	const bool bStunPulse = Form == 2 && (++PulseCount % (Adv == ETDAdvForm::LionsMane ? 4 : 3)) == 0;
 
 	// copy: hits may kill and remove enemies from the list
 	TArray<ATDEnemy*> Hits;
@@ -2275,7 +2951,8 @@ void ATDTower::FireJelly()
 		if (bStunPulse)
 		{
 			Hit.StunChance = 1.0f;
-			Hit.StunDuration = 0.5f;
+			Hit.StunDuration = Adv == ETDAdvForm::CrystalJelly ? 0.8f : 0.5f;
+			Hit.CritMarkTime = Adv == ETDAdvForm::CrystalJelly ? 2.0f : 0.0f;
 		}
 		Enemy->ApplyHit(Hit);
 	}
@@ -2288,23 +2965,40 @@ void ATDTower::FirePuffer(ATDEnemy* Target)
 	const FVector Start = Muzzle ? Muzzle->GetComponentLocation() : GetActorLocation() + FVector(0, 0, 110);
 	FVector Land = Target->GetActorLocation();
 	Land.Z = 0.0f;
+	const float Shrapnel = 0.25f * TD::SkillPower(GetSkillRank(PufferShrapnel));
 	if (Form == 1)
 	{
-		// Cluster Puffer: three bomblets in a triangle around the target, each with its own crit roll
-		const float Spread = 0.55f * TD::TileSize;
-		const float Yaw0 = FMath::FRandRange(0.0f, 120.0f);
-		for (int32 i = 0; i < 3; ++i)
+		// Cluster Puffer: three bomblets in a ring around the target, each with its own crit roll
+		// (Urchin Swarm: five that each leave spikes; Chain Burst: each bursts once more into two)
+		const int32 Count = Adv == ETDAdvForm::UrchinSwarm ? 5 : 3;
+		const float Share = Adv == ETDAdvForm::UrchinSwarm ? 0.35f : 0.45f;
+		const float Spikes = Adv == ETDAdvForm::UrchinSwarm ? Shrapnel + 0.5f : Shrapnel;
+		const float Spread = (Count > 3 ? 0.7f : 0.55f) * TD::TileSize;
+		const float Yaw0 = FMath::FRandRange(0.0f, 360.0f / Count);
+		for (int32 i = 0; i < Count; ++i)
 		{
-			FTDHit Bomblet = MakeHit(0.45f);
+			FTDHit Bomblet = MakeHit(Share);
 			Bomblet.XpScale = TD::XpScaleArea;
-			const FVector Offset = FRotator(0.0f, Yaw0 + 120.0f * i, 0.0f).RotateVector(FVector(Spread, 0.0f, 0.0f));
-			ATDProjectile::LaunchBomb(GetWorld(), Start, Land + Offset, Bomblet, Stats.Splash * 0.65f, 0.25f * GetSkillRank(PufferShrapnel), Stats.ProjectileSpeed);
+			const FVector Offset = FRotator(0.0f, Yaw0 + 360.0f / Count * i, 0.0f).RotateVector(FVector(Spread, 0.0f, 0.0f));
+			ATDProjectile::LaunchBomb(GetWorld(), Start, Land + Offset, Bomblet, Stats.Splash * 0.65f, Spikes, Stats.ProjectileSpeed, Adv == ETDAdvForm::ChainBurst ? 2 : 0);
+		}
+		return;
+	}
+	if (Adv == ETDAdvForm::BarrageLobber)
+	{
+		// three shells: one on the toughest creature and two either side of it
+		const FVector Across = FVector::CrossProduct((Land - GetActorLocation()).GetSafeNormal2D(), FVector::UpVector);
+		for (int32 i = -1; i <= 1; ++i)
+		{
+			FTDHit Shell = MakeHit(0.5f);
+			Shell.XpScale = TD::XpScaleArea;
+			ATDProjectile::LaunchBomb(GetWorld(), Start, Land + Across * (i * 0.8f * TD::TileSize), Shell, Stats.Splash, Shrapnel, Stats.ProjectileSpeed);
 		}
 		return;
 	}
 	FTDHit Hit = MakeHit();
 	Hit.XpScale = TD::XpScaleArea;
-	ATDProjectile::LaunchBomb(GetWorld(), Start, Land, Hit, Stats.Splash, 0.25f * GetSkillRank(PufferShrapnel), Stats.ProjectileSpeed);
+	ATDProjectile::LaunchBomb(GetWorld(), Start, Land, Hit, Stats.Splash, Shrapnel, Stats.ProjectileSpeed);
 }
 
 void ATDTower::FireEel(ATDEnemy* Target)
@@ -2325,7 +3019,9 @@ void ATDTower::FireEel(ATDEnemy* Target)
 		float NextDistance = EelJumpRange * TD::TileSize * (Form == 1 ? 2.0f : 1.0f);	// Storm Eel jumps twice as far
 		for (ATDEnemy* Enemy : GameMode->GetEnemies())
 		{
-			if (!Enemy || !Enemy->IsAlive() || Chain.Contains(Enemy))
+			// Thunderhead: the bolt may jump back to a creature it already hit, just not straight back to the last one
+			const bool bTaken = Adv == ETDAdvForm::Thunderhead ? Enemy == Chain.Last() : Chain.Contains(Enemy);
+			if (!Enemy || !Enemy->IsAlive() || bTaken)
 			{
 				continue;
 			}
@@ -2350,15 +3046,28 @@ void ATDTower::FireEel(ATDEnemy* Target)
 		Points.Add(Enemy->GetAimLocation());
 	}
 
-	float Scale = 1.0f;
-	for (ATDEnemy* Enemy : Chain)
+	// Capacitor Eel: every 4th bolt is a big one that stuns, the three between are weak
+	const bool bCapacitor = Adv == ETDAdvForm::CapacitorEel;
+	const bool bBigBolt = bCapacitor && (++PulseCount % 4) == 0;
+	float Scale = bCapacitor ? (bBigBolt ? 5.0f : 0.5f) : 1.0f;
+	for (int32 i = 0; i < Chain.Num(); ++i)
 	{
+		ATDEnemy* Enemy = Chain[i];
+		if (!Enemy || !Enemy->IsAlive())
+		{
+			continue;	// a Thunderhead bolt coming back to one it already killed
+		}
 		FTDHit Hit = MakeHit(Scale);
 		Hit.ChainExtra = 0;		// the eel's own chain replaces the item chain
-		Hit.XpScale = (Enemy == Target) ? 1.0f : TD::XpScaleArea;
+		Hit.XpScale = (i == 0) ? 1.0f : TD::XpScaleArea;
+		if (bBigBolt)
+		{
+			Hit.StunChance = 1.0f;
+			Hit.StunDuration = 1.2f;
+		}
 		ATDEnemy::DeliverHit(Enemy, Hit);
 		Scale *= (Form == 1) ? 1.0f : EelJumpFalloff;
 	}
 
-	ATDFx::SpawnBolt(GetWorld(), Points, FLinearColor(1.0f, 0.95f, 0.4f));
+	ATDFx::SpawnBolt(GetWorld(), Points, bBigBolt ? FLinearColor(1.0f, 1.0f, 0.85f) : FLinearColor(1.0f, 0.95f, 0.4f));
 }

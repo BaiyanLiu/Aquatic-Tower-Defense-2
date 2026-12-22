@@ -21,6 +21,7 @@
 #include "Kismet/GameplayStatics.h"
 #include "Misc/App.h"
 #include "Misc/Paths.h"
+#include "Misc/FileHelper.h"
 #include "GameFramework/GameUserSettings.h"
 #include "RHIStats.h"
 #include "DynamicRHI.h"
@@ -248,7 +249,30 @@ bool FTDTour::Tick(float RealDeltaTime)
 	};
 	const bool bRunOnly = FParse::Param(FCommandLine::Get(), TEXT("ATDTourRun"));
 	const TCHAR* const* List = bRunOnly ? RunCommands : Commands;
-	const int32 CommandCount = bRunOnly ? UE_ARRAY_COUNT(RunCommands) : (FParse::Param(FCommandLine::Get(), TEXT("ATDTourFull")) ? UE_ARRAY_COUNT(Commands) : 16);
+	int32 CommandCount = bRunOnly ? UE_ARRAY_COUNT(RunCommands) : (FParse::Param(FCommandLine::Get(), TEXT("ATDTourFull")) ? UE_ARRAY_COUNT(Commands) : 16);
+	// -ATDTourFile=<path>: a custom list, one command per line (blank lines and lines starting with # are skipped)
+	if (!bFileRead)
+	{
+		bFileRead = true;
+		FString TourFile;
+		if (FParse::Value(FCommandLine::Get(), TEXT("ATDTourFile="), TourFile))
+		{
+			TArray<FString> Lines;
+			FFileHelper::LoadFileToStringArray(Lines, *TourFile);
+			for (FString& Line : Lines)
+			{
+				Line.TrimStartAndEndInline();
+				if (!Line.IsEmpty() && !Line.StartsWith(TEXT("#")))
+				{
+					FileCommands.Add(Line);
+				}
+			}
+		}
+	}
+	if (FileCommands.Num() > 0)
+	{
+		CommandCount = FileCommands.Num();
+	}
 
 	ATDPlayerController* P = PC.Get();
 	if (!P)
@@ -280,7 +304,14 @@ bool FTDTour::Tick(float RealDeltaTime)
 		P->ConsoleCommand(TEXT("Quit"));
 		return false;
 	}
-	P->ConsoleCommand(List[Index++]);
+	if (FileCommands.Num() > 0)
+	{
+		P->ConsoleCommand(FileCommands[Index++]);
+	}
+	else
+	{
+		P->ConsoleCommand(List[Index++]);
+	}
 	return true;
 }
 

@@ -140,6 +140,36 @@ struct FTDSkillDef
 	int32 BaseCost;
 };
 
+/**
+ *  Every advanced form, in tower order, then form, then advanced form (see TD::AdvancedFormId). Not saved by value:
+ *  saves keep the form and the advanced form index.
+ */
+enum class ETDAdvForm : uint8
+{
+	None,
+	// Archerfish: Twin Archers, then Deadeye Archer
+	ArcherSchool, CrossfirePair, SniperSpout, PressureLance,
+	// Jellyfish: Box Jelly, then Moon Jelly
+	SeaWasp, FingernailJelly, CrystalJelly, LionsMane,
+	// Puffer: Cluster Puffer, then Deep Lobber
+	UrchinSwarm, ChainBurst, DepthCharge, BarrageLobber,
+	// Eel: Storm Eel, then Overload Eel
+	Thunderhead, StaticField, CapacitorEel, ArcWelder,
+	// Mantis Shrimp: Smasher, then Spearer
+	CavitationSmasher, ShellBreaker, HarpoonSpearer, TwinSpear,
+	// Octopus: Juggler, then Blue-ringed
+	ManyArmed, InkJuggler, Tetrodotoxin, MimicOctopus,
+	// Lionfish: Venom Cloud, then Paralytic Venom
+	Miasma, Contagion, Stonefish, DevilFirefish,
+	// Thresher Shark: Ripper, then Sweeper
+	Frenzy, Hemorrhage, TailWhip, Cyclone,
+	// Humpback: Sonar Whale, then Chorus Whale
+	Echolocator, SpotterWhale, GrandChoir, SongOfTides,
+	// Acid Vent: Cold Seep, then Black Smoker
+	BrinePool, MethaneSeep, HydrothermalChimney, SulfurPlume,
+	Count
+};
+
 /** A specialisation: at TD::FormLevel an attack tower picks one of two forms that change how it attacks */
 struct FTDFormDef
 {
@@ -181,6 +211,17 @@ struct FTDHit
 	float XpScale = 1.0f;			// share of damage turned into XP for the source tower
 	bool bArcOnCrit = false;		// Tear of the Moon: a critical hit arcs to one more creature
 	bool bAnchor = false;			// Abyssal Anchor: holds a crawler in place
+	float CritMultiplier = 2.0f;	// for crits rolled on the creature (Crystal Jelly's mark)
+
+	// advanced forms
+	float CritMarkTime = 0.0f;		// Crystal Jelly: +TD::CritMarkChance crit chance against the creature for this long
+	float VulnerableStep = 0.0f;	// Crossfire Pair: each hit adds this much damage taken (up to TD::CrossfireCap) for TD::CrossfireSeconds
+	float StaticTime = 0.0f;		// Static Field: +TD::StaticFieldBonus damage taken for this long
+	float ArmorShred = 0.0f;		// Shell Breaker: armor stripped for good, up to TD::ShellBreakerCap
+	float FirstHitMultiplier = 0.0f;	// Sniper Spout: the first hit from this tower on a creature deals this many times the damage
+	int32 PoisonStacks = 1;			// Sea Wasp, Devil Firefish: poison stacks this many times from one tower
+	float PinSeconds = 0.0f;		// Harpoon Spearer: holds a crawler in place (each at most once every TD::PinCooldown)
+	float CloudSeconds = 0.0f;		// Miasma: leaves a poison cloud where it hits for this long
 
 	TWeakObjectPtr<ATDTower> Source;
 };
@@ -189,13 +230,19 @@ namespace TD
 {
 	constexpr int32 StorageSlots = 40;
 	constexpr int32 SkillsPerTower = 3;
-	constexpr int32 MaxSkillRank = 7;
+	constexpr int32 MaxSkillRank = 5;
 
 	/** Item upgrades cost this many times their base price */
 	constexpr float UpgradeCostScale = 1.5f;
 
-	/** Skill rank N costs base price x N^2 x this (rank 1 0.75x, rank 7 36.75x), so full skill trees come late */
-	constexpr float SkillCostRankScale = 0.75f;
+	/**
+	 *  Skill rank N costs base price x N^2 x this, so full skill trees come late. Five ranks cost what the old seven did in all
+	 *  (base x 105): 0.75 x (1 + 4 + ... + 49) / (1 + 4 + ... + 25) = 0.75 x 140 / 55.
+	 */
+	constexpr float SkillCostRankScale = 0.75f * 140.0f / 55.0f;
+
+	/** Each rank does 1.4 times what a rank did with seven ranks, so rank 5 matches the old rank 7 */
+	constexpr float SkillRankPower = 1.4f;
 
 	// item helpers
 	FLinearColor RarityColor(ETDRarity Rarity);
@@ -311,6 +358,16 @@ namespace TD
 	int32 SkillCost(ETDTowerType Tower, int32 Index, int32 NextRank);
 	int32 SkillLevelRequirement(int32 NextRank);
 
+	/** Strength of a continuous skill at a rank, in old-rank units (rank x SkillRankPower: rank 5 = 7) */
+	inline float SkillPower(int32 Rank) { return SkillRankPower * FMath::Clamp(Rank, 0, MaxSkillRank); }
+
+	/** Whole-number skills (pierce, chain, targets) give 1, 2, 1, 2, 1 per rank: 1, 3, 4, 6 and 7 in all */
+	int32 SkillCount(int32 Rank);
+
+	/** Skill points: one when built and one on every odd level from 3 (15 by level 29, one per rank of every skill) */
+	inline bool LevelGivesSkillPoint(int32 Level) { return Level >= 3 && (Level % 2) == 1; }
+	int32 SkillPointsAtLevel(int32 Level);
+
 	// ---- specialisation (forms) ----
 
 	/** Level at which a tower picks its form (one choice, kept until it's sold) */
@@ -322,6 +379,37 @@ namespace TD
 
 	/** Badge colour of the first and second form (the same for every tower, so the board reads at a glance) */
 	FLinearColor FormColor(int32 Form);
+
+	// ---- advanced forms ----
+
+	/** Level at which a tower with a form picks one of that form's two advanced forms (one choice, kept until it's sold) */
+	constexpr int32 AdvancedFormLevel = 30;
+
+	/** Form buttons pass the form (1, 2), advanced form buttons this plus the advanced form (11, 12) */
+	constexpr int32 AdvancedFormParam = 10;
+
+	/** Advanced form 1 or 2 of a tower's form 1 or 2 (nullptr otherwise) */
+	const FTDFormDef* AdvancedForm(ETDTowerType Tower, int32 Form, int32 Advanced);
+
+	/** Which advanced form a tower has, as one value (None without one) */
+	ETDAdvForm AdvancedFormId(ETDTowerType Tower, int32 Form, int32 Advanced);
+
+	// advanced form numbers that more than one place reads (the rest live where they're used, in ATDTower and ATDEnemy)
+	constexpr float CrossfireSeconds = 3.0f;		// Crossfire Pair: how long each stack of damage taken lasts
+	constexpr float CrossfireCap = 0.30f;
+	constexpr float CritMarkChance = 0.20f;			// Crystal Jelly
+	constexpr float StaticFieldBonus = 0.10f;		// Static Field: damage taken
+	constexpr float ShellBreakerCap = 50.0f;		// armor a creature can lose to Shell Breakers in all
+	constexpr float FingernailBonus = 0.25f;		// Fingernail Jelly: damage taken from every tower while its poison lasts
+	constexpr float MethaneBonus = 0.15f;			// Methane Seep: damage taken by slowed creatures in the aura
+	constexpr float PinCooldown = 3.0f;				// Harpoon Spearer: seconds before the same crawler can be pinned again
+	constexpr float TetrodotoxinThreshold = 0.15f;	// health share below which its poison kills
+	constexpr float TetrodotoxinBossBonus = 0.5f;	// extra poison on bosses and elites instead
+	constexpr float StonefishStunChance = 0.10f;	// per poison tick
+	constexpr float StonefishStun = 0.3f;
+	constexpr float SulfurLinger = 4.0f;			// Sulfur Plume: seconds the cut armor stays off after leaving the aura
+	constexpr float BrineStun = 0.5f;				// Brine Pool: on entering the aura, once per creature
+	constexpr float ChimneyBurn = 0.015f;			// Hydrothermal Chimney: share of max health burnt per second
 
 	// ---- XP balance (all XP sources in one place) ----
 

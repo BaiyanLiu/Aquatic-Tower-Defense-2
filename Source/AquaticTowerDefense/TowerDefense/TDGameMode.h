@@ -347,6 +347,9 @@ public:
 	/** Picks a tower's specialisation (form 1 or 2, free, once, from TD::FormLevel) */
 	bool TryChooseForm(ATDTower* Tower, int32 Form);
 
+	/** Picks a tower's advanced form (1 or 2 of its form, free, once, from TD::AdvancedFormLevel) */
+	bool TryChooseAdvancedForm(ATDTower* Tower, int32 Advanced);
+
 	/** Sells a tower, returning its items to storage (refused if storage can't hold them) */
 	bool SellTower(ATDTower* Tower);
 	int32 GetSellValue(const ATDTower* Tower) const;

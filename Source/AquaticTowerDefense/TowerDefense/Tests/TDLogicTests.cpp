@@ -337,11 +337,22 @@ bool FATDXpCurveTest::RunTest(const FString& Parameters)
 	TestEqual(TEXT("Last level"), TD::XpToNextLevel(TD::MaxTowerLevel - 1), FMath::RoundToInt(TD::XpBase * FMath::Pow(TD::XpGrowth, 18.0f) * FMath::Pow(TD::XpGrowthLate, (float)(TD::MaxTowerLevel - 20))));
 	AddInfo(FString::Printf(TEXT("Total XP to level %d: %d"), TD::MaxTowerLevel, Total));
 	TestEqual(TEXT("Skill rank 1 needs level 1"), TD::SkillLevelRequirement(1), 1);
-	TestEqual(TEXT("Skill rank 2 needs level 5"), TD::SkillLevelRequirement(2), 5);
+	TestEqual(TEXT("Skill rank 2 needs level 7"), TD::SkillLevelRequirement(2), 7);
 	TestEqual(TEXT("Top skill rank reachable"), TD::SkillLevelRequirement(TD::MaxSkillRank) <= TD::MaxTowerLevel, true);
-	TestTrue(TEXT("Enough skill points for every rank"), TD::MaxTowerLevel >= TD::SkillsPerTower * TD::MaxSkillRank);
-	TestEqual(TEXT("Skill cost"), TD::SkillCost(ETDTowerType::Archerfish, 0, 7), FMath::RoundToInt(TD::Skill(ETDTowerType::Archerfish, 0)->BaseCost * 7 * 7 * TD::SkillCostRankScale));
-	TestTrue(TEXT("Skill ranks get dearer faster than linearly"), TD::SkillCost(ETDTowerType::Archerfish, 0, 7) > 7 * TD::SkillCost(ETDTowerType::Archerfish, 0, 1));
+	TestEqual(TEXT("One skill point per rank of every skill by the top level"), TD::SkillPointsAtLevel(TD::MaxTowerLevel), TD::SkillsPerTower * TD::MaxSkillRank);
+	TestEqual(TEXT("Skill cost"), TD::SkillCost(ETDTowerType::Archerfish, 0, 4), FMath::RoundToInt(TD::Skill(ETDTowerType::Archerfish, 0)->BaseCost * 4 * 4 * TD::SkillCostRankScale));
+	{
+		// five ranks cost what seven did: base x 105
+		int32 Tree = 0;
+		for (int32 Rank = 1; Rank <= TD::MaxSkillRank; ++Rank)
+		{
+			Tree += TD::SkillCost(ETDTowerType::Archerfish, 0, Rank);
+		}
+		TestEqual(TEXT("Full skill costs the same as with seven ranks"), Tree, TD::Skill(ETDTowerType::Archerfish, 0)->BaseCost * 105);
+	}
+	TestEqual(TEXT("Top rank is as strong as the old seventh"), TD::SkillPower(TD::MaxSkillRank), 7.0f, 0.001f);
+	TestEqual(TEXT("Whole-number skills reach 7 at the top rank"), TD::SkillCount(TD::MaxSkillRank), 7);
+	TestTrue(TEXT("Skill ranks get dearer faster than linearly"), TD::SkillCost(ETDTowerType::Archerfish, 0, 5) > 5 * TD::SkillCost(ETDTowerType::Archerfish, 0, 1));
 	FTDItem Item;
 	Item.Level = 95;
 	Item.Rarity = ETDRarity::Legendary;
@@ -955,6 +966,19 @@ bool FATDFormTableTest::RunTest(const FString& Parameters)
 		}
 	}
 	TestTrue(TEXT("Forms come after the first skill ranks"), TD::FormLevel > TD::SkillLevelRequirement(3) && TD::FormLevel < TD::MaxTowerLevel);
+	TestTrue(TEXT("Advanced forms come at the top level"), TD::AdvancedFormLevel > TD::FormLevel && TD::AdvancedFormLevel <= TD::MaxTowerLevel);
+	for (int32 T = (int32)ETDTowerType::Archerfish; T <= (int32)ETDTowerType::AcidVent; ++T)
+	{
+		for (int32 F = 1; F <= TD::FormsPerTower; ++F)
+		{
+			for (int32 A = 1; A <= TD::FormsPerTower; ++A)
+			{
+				TestNotNull(TEXT("Every form has two advanced forms"), TD::AdvancedForm((ETDTowerType)T, F, A));
+				TestTrue(TEXT("Advanced form ids are unique"), TD::AdvancedFormId((ETDTowerType)T, F, A) != ETDAdvForm::None);
+			}
+		}
+	}
+	TestTrue(TEXT("No advanced form without a form"), TD::AdvancedForm(ETDTowerType::Archerfish, 0, 1) == nullptr);
 	return true;
 }
 

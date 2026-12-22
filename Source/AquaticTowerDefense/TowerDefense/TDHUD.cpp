@@ -2132,34 +2132,11 @@ void ATDHUD::Meter(const FBox2D& Rect, float Fraction, const FLinearColor& Color
 		RoundFill(Bar, Color, R);
 		// lighter top half for a glassy tube
 		RoundFill(FBox2D(Bar.Min + FVector2D(2.0f * UIScale, 1.0f * UIScale), FVector2D(Bar.Max.X - 2.0f * UIScale, Bar.Min.Y + Rect.GetSize().Y * 0.45f)), FLinearColor(1.0f, 1.0f, 1.0f, 0.12f), R * 0.5f);
-		if (DetailedUI() && Fraction < 0.995f)
-		{
-			// the liquid's meniscus: a bright edge where it ends
-			const float S = UIScale;
-			Fill(FBox2D(FVector2D(Bar.Max.X - 1.5f * S, Rect.Min.Y + 1.5f * S), FVector2D(Bar.Max.X, Rect.Max.Y - 1.5f * S)), FLinearColor(1.0f, 1.0f, 1.0f, 0.35f));
-		}
-		if (DetailedUI() && FillW > 40.0f * UIScale)
-		{
-			// a few tiny bubbles drifting up through the liquid
-			const float S = UIScale;
-			for (int32 i = 0; i < 3; ++i)
-			{
-				const float Rise = (float)FMath::Fmod(Now() * (0.25 + 0.1 * i) + Hash01(i, 31), 1.0);
-				const FVector2D P(Rect.Min.X + FillW * (0.2f + 0.28f * i), Rect.Max.Y - 2.0f * S - Rise * (Rect.GetSize().Y - 4.0f * S));
-				const float BR = (1.0f + 0.4f * i) * S;
-				RoundFrame(FBox2D(P - FVector2D(BR), P + FVector2D(BR)), FLinearColor(1.0f, 1.0f, 1.0f, 0.35f * (1.0f - Rise)), BR, FMath::Max(1.0f, 0.8f * S));
-			}
-		}
 	}
 	if (DetailedUI())
 	{
-		// a glass tube: tick marks at the quarters, a highlight along the top and a dark keyline
+		// a glass tube: a highlight along the top and a dark keyline
 		const float S = UIScale;
-		for (int32 q = 1; q < 4; ++q)
-		{
-			const float X = Rect.Min.X + Rect.GetSize().X * q / 4.0f;
-			Fill(FBox2D(FVector2D(X, Rect.Max.Y - Rect.GetSize().Y * 0.35f), FVector2D(X + FMath::Max(1.0f, S), Rect.Max.Y - 1.0f * S)), FLinearColor(0.0f, 0.0f, 0.0f, 0.3f));
-		}
 		RoundFill(FBox2D(Rect.Min + FVector2D(R * 0.6f, 1.0f * S), FVector2D(Rect.Max.X - R * 0.6f, Rect.Min.Y + FMath::Max(2.0f, Rect.GetSize().Y * 0.22f))), FLinearColor(1.0f, 1.0f, 1.0f, 0.1f), R * 0.3f);
 		RoundFrame(Rect.ExpandBy(FMath::Max(1.0f, S)), FLinearColor(0.0f, 0.0f, 0.0f, 0.4f), R + S, FMath::Max(1.0f, S));
 	}
@@ -2178,6 +2155,10 @@ FVector2D ATDHUD::Text(const FString& InText, float X, float Y, const FLinearCol
 	}
 
 	const FVector2D Extent = MeasureText(InText, Size);
+	if (bMeasureOnly)
+	{
+		return Extent;
+	}
 	if (bCenterX)
 	{
 		X -= Extent.X * 0.5f;
@@ -2203,10 +2184,11 @@ FVector2D ATDHUD::Text(const FString& InText, float X, float Y, const FLinearCol
 	return Extent;
 }
 
-void ATDHUD::Button(const FBox2D& Rect, const FString& Label, EButton Id, int32 Param, const FLinearColor& Base, bool bEnabled, bool bHighlighted, float TextSize)
+void ATDHUD::Button(const FBox2D& Rect, const FString& Label, EButton Id, int32 Param, const FLinearColor& Base, bool bEnabled, bool bHighlighted, float TextSize, float Radius)
 {
 	const float S = UIScale;
-	const float R = RadiusButton * S;
+	// Radius is in unscaled units; 0 keeps the standard button corner
+	const float R = (Radius > 0.0f ? Radius : RadiusButton) * S;
 	const bool bHovered = Rect.IsInside(MousePos);
 	FLinearColor Color = bEnabled ? Base : DisabledButton;
 	if (bEnabled && bHovered)
@@ -2242,7 +2224,10 @@ void ATDHUD::Button(const FBox2D& Rect, const FString& Label, EButton Id, int32 
 		RoundFill(FBox2D(Rect.Min, FVector2D(Rect.Max.X, Rect.Min.Y + Rect.GetSize().Y * 0.5f)), FLinearColor(1.0f, 1.0f, 1.0f, IsLightFill(Base) ? 0.16f : 0.07f), R);
 	}
 	// a darker lip along the bottom gives the button some depth
-	RoundFill(FBox2D(FVector2D(Rect.Min.X, Rect.Max.Y - FMath::Max(2.0f, 3.0f * S)), Rect.Max), FLinearColor(0.0f, 0.0f, 0.0f, 0.22f), FMath::Min(R, 3.0f * S));
+	// (with a larger corner it is pulled in from the sides, so it runs along the flat bottom and stays inside the curve)
+	const float LipH = FMath::Max(2.0f, 3.0f * S);
+	const float LipInset = Radius > 0.0f ? FMath::Max(0.0f, R - LipH) : 0.0f;
+	RoundFill(FBox2D(FVector2D(Rect.Min.X + LipInset, Rect.Max.Y - LipH), FVector2D(Rect.Max.X - LipInset, Rect.Max.Y)), FLinearColor(0.0f, 0.0f, 0.0f, 0.22f), FMath::Min(R, 3.0f * S));
 	// a clickable button drawn in the disabled colour (an option that is off, like Auto-salvage) gets the disabled edge too
 	const FLinearColor Edge = (!bEnabled || (Base == DisabledButton && !bHovered)) ? DisabledEdge : (bHighlighted ? AccentColor : (bHovered ? WithAlpha(ButtonEdge, 0.5f) : ButtonEdge));
 	RoundFrame(Rect, Edge, R, (bHighlighted ? 1.5f : 1.0f) * S);
@@ -2252,6 +2237,20 @@ void ATDHUD::Button(const FBox2D& Rect, const FString& Label, EButton Id, int32 
 	Text(Label, Center.X, Center.Y, LabelColor, FitSize(Label, TextSize, Rect.GetSize().X - 14.0f * S), true, true);
 
 	Buttons.Add({ Rect, Id, Param, bEnabled });
+}
+
+float ATDHUD::PearlAmount(const FString& Amount, float X, float Y, float Size, bool bDraw, const FLinearColor& Color)
+{
+	// the icon is sized from the text, so it reads the same next to any font size
+	const float IconW = FMath::RoundToFloat(Size * 0.85f * UIScale);
+	const float Gap = 4.0f * UIScale;
+	const float TextW = MeasureText(Amount, Size).X;
+	if (bDraw && !bMeasureOnly)
+	{
+		Icon(TDIcons::Misc(ETDMiscIcon::Pearl), FBox2D(FVector2D(X, Y - IconW * 0.5f), FVector2D(X + IconW, Y + IconW * 0.5f)));
+		Text(Amount, X + IconW + Gap, Y, Color.A > 0.0f ? Color : PearlColor, Size, false, true);
+	}
+	return IconW + Gap + TextW;
 }
 
 float ATDHUD::KeyCap(const FString& Key, float X, float Y, bool bOnLight)
@@ -2490,6 +2489,7 @@ void ATDHUD::ItemTile(const FBox2D& Rect, const FTDItem* Item, EButton Id, int32
 	{
 		TooltipItem = *Item;
 		bTooltipFromStorage = (Id == EButton::StorageItem);
+		bTooltipEquipped = (Id == EButton::EquippedItem);
 	}
 }
 
@@ -2862,7 +2862,7 @@ float ATDHUD::DrawBrand(float X, float MidY, float Scale, bool bDraw)
 
 void ATDHUD::DrawTopBar(ATDGameMode* GameMode, ATDPlayerController* PC)
 {
-	// floating glass at the top: pearls and lives (left), the wave pill (centre, see DrawWavePreview), storage, speed and menu (right)
+	// floating glass at the top: pearls and lives then storage (left), the wave pill (centre, see DrawWavePreview), speed and menu (right)
 	const float S = UIScale;
 	const float W = Canvas->ClipX;
 	const float Margin = 14.0f * S;
@@ -2872,18 +2872,10 @@ void ATDHUD::DrawTopBar(ATDGameMode* GameMode, ATDPlayerController* PC)
 	const FLinearColor Glyph(0.81f, 0.93f, 1.0f, 1.0f);	// line icons drawn on the buttons
 	const float Line = FMath::Max(2.0f, FMath::RoundToFloat(2.0f * S));
 
-	// ---- right: storage (chest and slot count), speed and menu, each its own button; key names are in their tooltips ----
+	// ---- right: speed and menu, each its own button; key names are in their tooltips ----
 	{
 		const float Gap = 8.0f * S;
 		const float Pad = 14.0f * S;
-		const float ChestW = 22.0f * S;
-		const int32 Used = GameMode->GetStorage().Num();
-		const int32 Capacity = GameMode->GetStorageCapacity();
-		const FString UsedText = FString::Printf(TEXT("%d"), Used);
-		const FString CapText = FString::Printf(TEXT("/%d"), Capacity);
-		const float UsedW = MeasureText(UsedText, SizeBody).X;
-		const float CapW = MeasureText(CapText, SizeSmall).X;
-		const float StorageW = Pad + ChestW + 9.0f * S + UsedW + CapW + Pad;
 		const FString SpeedText = FString::Printf(TEXT("%dx"), GameMode->GetGameSpeed());
 		const float SpeedW = FMath::Max(ClusterH, MeasureText(SpeedText, SizeBody).X + Pad * 2.0f);
 		const float MenuW = ClusterH;
@@ -2892,37 +2884,9 @@ void ATDHUD::DrawTopBar(ATDGameMode* GameMode, ATDPlayerController* PC)
 		const FBox2D MenuRect(FVector2D(BX - MenuW, Top), FVector2D(BX, Top + ClusterH));
 		BX -= MenuW + Gap;
 		const FBox2D SpeedRect(FVector2D(BX - SpeedW, Top), FVector2D(BX, Top + ClusterH));
-		BX -= SpeedW + Gap;
-		const FBox2D StorageRect2(FVector2D(BX - StorageW, Top), FVector2D(BX, Top + ClusterH));
-		TopRightRect = FBox2D(StorageRect2.Min, MenuRect.Max);
+		TopRightRect = FBox2D(SpeedRect.Min, MenuRect.Max);
 
-		// storage: a small chest, then used / capacity
-		Button(StorageRect2, FString(), EButton::StorageToggle, 0, ButtonColor, true, PC->IsStorageOpen(), SizeBody);
-		{
-			const float GroupW = ChestW + 9.0f * S + UsedW + CapW;
-			const float GX = FMath::RoundToFloat(StorageRect2.GetCenter().X - GroupW * 0.5f);
-			const float ChestH = 17.0f * S;
-			const FBox2D Chest(FVector2D(GX, MidY - ChestH * 0.5f), FVector2D(GX + ChestW, MidY + ChestH * 0.5f));
-			RoundFrame(Chest, Glyph, 5.0f * S, Line);
-			// the lid's seam and the latch on it
-			const float SeamY = FMath::RoundToFloat(Chest.Min.Y + ChestH * 0.42f);
-			Fill(FBox2D(FVector2D(Chest.Min.X, SeamY), FVector2D(Chest.Max.X, SeamY + Line)), Glyph);
-			const float LatchW = 6.0f * S;
-			const FBox2D Latch(FVector2D(Chest.GetCenter().X - LatchW * 0.5f, SeamY - 2.0f * S), FVector2D(Chest.GetCenter().X + LatchW * 0.5f, SeamY + Line + 4.0f * S));
-			RoundFill(Latch, Glyph, 1.5f * S);
-			const float TX = Chest.Max.X + 9.0f * S;
-			Text(UsedText, TX, MidY, Used > Capacity ? LifeColor : FLinearColor::White, SizeBody, false, true);
-			// the smaller capacity sits on the count's baseline
-			const float Drop = (MeasureText(UsedText, SizeBody).Y - MeasureText(CapText, SizeSmall).Y) * 0.32f;
-			Text(CapText, TX + UsedW, MidY + Drop, DimText, SizeSmall, false, true);
-		}
-		if (StorageRect2.IsInside(MousePos))
-		{
-			SetTip({ { FString::Printf(TEXT("Storage  %d / %d"), Used, Capacity), AccentColor },
-				{ FString::Printf(TEXT("Items waiting to be equipped. Open or close it [%s]"), *GameMode->GetKeyName(ETDBind::Storage)), FLinearColor::White } });
-		}
-
-		Button(SpeedRect, SpeedText, EButton::Speed, 0, ButtonColor, true, GameMode->GetGameSpeed() > 1, SizeBody);
+		Button(SpeedRect, SpeedText, EButton::Speed, 0, ButtonColor, true, GameMode->GetGameSpeed() > 1, SizeBody, RadiusPanel);
 		if (SpeedRect.IsInside(MousePos))
 		{
 			SetTip({ { FString::Printf(TEXT("Game speed %s"), *SpeedText), AccentColor },
@@ -2930,7 +2894,7 @@ void ATDHUD::DrawTopBar(ATDGameMode* GameMode, ATDPlayerController* PC)
 		}
 
 		// menu: three bars
-		Button(MenuRect, FString(), EButton::Pause, 0, ButtonColor, true, PC->IsPaused(), SizeBody);
+		Button(MenuRect, FString(), EButton::Pause, 0, ButtonColor, true, PC->IsPaused(), SizeBody, RadiusPanel);
 		{
 			const float BarW = 18.0f * S;
 			const float CX = MenuRect.GetCenter().X;
@@ -2980,9 +2944,9 @@ void ATDHUD::DrawTopBar(ATDGameMode* GameMode, ATDPlayerController* PC)
 	{
 		LeftW += StatGap * 2.0f + MeasureText(FpsText, SizeSmall).X;
 	}
-	TopLeftRect = FBox2D(FVector2D(Margin, Top), FVector2D(Margin + LeftW, Top + ClusterH));
-	FramedPanel(TopLeftRect, PanelEdge);
-	float X = TopLeftRect.Min.X + Pad;
+	const FBox2D StatsRect(FVector2D(Margin, Top), FVector2D(Margin + LeftW, Top + ClusterH));
+	FramedPanel(StatsRect, PanelEdge);
+	float X = StatsRect.Min.X + Pad;
 
 	auto Divider = [this, &X, MidY, StatGap, S]()
 	{
@@ -3024,6 +2988,50 @@ void ATDHUD::DrawTopBar(ATDGameMode* GameMode, ATDPlayerController* PC)
 	{
 		Divider();
 		Text(FpsText, X, MidY, KelpColor, SizeSmall, false, true);
+	}
+
+	// ---- then storage (chest and slot count), just right of pearls and lives ----
+	{
+		const float ButtonPad = 14.0f * S;
+		const float ChestW = 22.0f * S;
+		const int32 Used = GameMode->GetStorage().Num();
+		const int32 Capacity = GameMode->GetStorageCapacity();
+		const FString UsedText = FString::Printf(TEXT("%d"), Used);
+		const FString CapText = FString::Printf(TEXT("/%d"), Capacity);
+		const float UsedW = MeasureText(UsedText, SizeBody).X;
+		const float CapW = MeasureText(CapText, SizeSmall).X;
+		// room for a full storage's count, so the pill beside it stays put while items come and go
+		const float CountW = FMath::Max(UsedW, MeasureText(FString::Printf(TEXT("%d"), Capacity), SizeBody).X);
+		const float StorageW = ButtonPad + ChestW + 9.0f * S + CountW + CapW + ButtonPad;
+		const float StorageX = StatsRect.Max.X + TopLeftGap * S;
+		const FBox2D ButtonRect(FVector2D(StorageX, Top), FVector2D(StorageX + StorageW, Top + ClusterH));
+		TopLeftRect = FBox2D(FVector2D(Margin, Top), ButtonRect.Max);
+
+		// storage: a small chest, then used / capacity
+		Button(ButtonRect, FString(), EButton::StorageToggle, 0, ButtonColor, true, PC->IsStorageOpen(), SizeBody, RadiusPanel);
+		{
+			const float GroupW = ChestW + 9.0f * S + UsedW + CapW;
+			const float GX = FMath::RoundToFloat(ButtonRect.GetCenter().X - GroupW * 0.5f);
+			const float ChestH = 17.0f * S;
+			const FBox2D Chest(FVector2D(GX, MidY - ChestH * 0.5f), FVector2D(GX + ChestW, MidY + ChestH * 0.5f));
+			RoundFrame(Chest, Glyph, 5.0f * S, Line);
+			// the lid's seam and the latch on it
+			const float SeamY = FMath::RoundToFloat(Chest.Min.Y + ChestH * 0.42f);
+			Fill(FBox2D(FVector2D(Chest.Min.X, SeamY), FVector2D(Chest.Max.X, SeamY + Line)), Glyph);
+			const float LatchW = 6.0f * S;
+			const FBox2D Latch(FVector2D(Chest.GetCenter().X - LatchW * 0.5f, SeamY - 2.0f * S), FVector2D(Chest.GetCenter().X + LatchW * 0.5f, SeamY + Line + 4.0f * S));
+			RoundFill(Latch, Glyph, 1.5f * S);
+			const float TX = Chest.Max.X + 9.0f * S;
+			Text(UsedText, TX, MidY, Used > Capacity ? LifeColor : FLinearColor::White, SizeBody, false, true);
+			// the smaller capacity sits on the count's baseline
+			const float Drop = (MeasureText(UsedText, SizeBody).Y - MeasureText(CapText, SizeSmall).Y) * 0.32f;
+			Text(CapText, TX + UsedW, MidY + Drop, DimText, SizeSmall, false, true);
+		}
+		if (ButtonRect.IsInside(MousePos))
+		{
+			SetTip({ { FString::Printf(TEXT("Storage  %d / %d"), Used, Capacity), AccentColor },
+				{ FString::Printf(TEXT("Items waiting to be equipped. Open or close it [%s]"), *GameMode->GetKeyName(ETDBind::Storage)), FLinearColor::White } });
+		}
 	}
 
 	// the coral sprig and bubbles that grew beside the title now sit at the pill's right end
@@ -3139,17 +3147,14 @@ void ATDHUD::DrawDock(ATDGameMode* GameMode, ATDPlayerController* PC)
 				Tip.Add({ FString::Printf(TEXT("Range %.1f tiles"), Def.Range), StatRange });
 				Tip.Add({ FString::Printf(TEXT("%.2f attacks per second"), Def.Rate), StatRate });
 			}
-			else
-			{
-				Tip.Add({ TEXT("Blocks the path"), DimText });
-			}
 			if (bBanned)
 			{
 				Tip.Add({ TEXT("No Walls: can't be built this run"), LifeColor });
 			}
 			else
 			{
-				Tip.Add({ bAffordable ? FString::Printf(TEXT("Cost: %d pearls  [%s]"), Cost, *GameMode->GetKeyName(TDBind::TowerBind(Type))) : FString::Printf(TEXT("Cost: %d pearls (need %d more)"), Cost, Cost - GameMode->GetPearls()), PearlColor });
+				Tip.Add(bAffordable ? TPair<FString, FLinearColor>(FString::Printf(TEXT("Key: %s"), *GameMode->GetKeyName(TDBind::TowerBind(Type))), DimText)
+					: TPair<FString, FLinearColor>(FString::Printf(TEXT("Need %d more pearls"), Cost - GameMode->GetPearls()), LifeColor));
 			}
 			SetTip(Tip, true);
 		}
@@ -3216,12 +3221,12 @@ void ATDHUD::DrawTooltip()
 		const ETDUnique Unique = TD::ItemUnique(TooltipItem);
 		Border = Unique != ETDUnique::None ? UniqueColor : TD::RarityColor(TooltipItem.Rarity);
 		AddRow(TooltipItem.Name, (Unique != ETDUnique::None ? UniqueColor : TD::RarityColor(TooltipItem.Rarity)) * 1.15f);
-		AddRow(FString::Printf(TEXT("%s %s  -  item level %d"), Unique != ETDUnique::None ? TEXT("UNIQUE Legendary") : TD::RarityName(TooltipItem.Rarity), TD::SlotName(TooltipItem.Slot), TooltipItem.Level), Unique != ETDUnique::None ? UniqueColor : DimText);
+		AddRow(FString::Printf(TEXT("%s %s  \u00B7  Lv %d"), Unique != ETDUnique::None ? TEXT("Unique Legendary") : TD::RarityName(TooltipItem.Rarity), TD::SlotName(TooltipItem.Slot), TooltipItem.Level), Unique != ETDUnique::None ? UniqueColor : DimText);
 		if (Unique != ETDUnique::None)
 		{
 			AddRow(TD::UniqueDescription(Unique), FLinearColor(1.0f, 0.9f, 0.7f));
 			Lines.Last().bColorize = true;	// effect words in their stat colors, like skills
-			AddRow(TEXT("Found once per run. Can be upgraded, not rerolled."), DimText);
+			AddRow(TEXT("Once per run \u00B7 can't be rerolled"), DimText);
 		}
 		const FString Flavor = TD::ItemFlavor(TooltipItem);
 		if (!Flavor.IsEmpty())
@@ -3234,7 +3239,7 @@ void ATDHUD::DrawTooltip()
 			const bool bApplies = TooltipContext == ETDTowerType::Count || TD::AffixApplies(Affix.Type, TooltipContext);
 			const FLinearColor StatColor = AffixColor(Affix.Type);
 			const FLinearColor Color = bApplies ? FLinearColor::White : FLinearColor(0.635f, 0.692f, 0.73f);
-			AddRow(TD::AffixText(Affix, TooltipContext) + (bApplies ? FString() : FString(TEXT("  (no effect on this tower)"))), Color, bApplies ? StatColor : WithAlpha(StatColor * 0.5f, 0.6f));
+			AddRow(TD::AffixText(Affix, TooltipContext) + (bApplies ? FString() : FString(TEXT("  (no effect here)"))), Color, bApplies ? StatColor : WithAlpha(StatColor * 0.5f, 0.6f));
 			Lines.Last().bColorize = bApplies;
 		}
 		const ATDTower* Tower = TooltipTower.Get();
@@ -3244,11 +3249,11 @@ void ATDHUD::DrawTooltip()
 			const FTDItem& Current = Tower->GetEquipped(TooltipItem.Slot);
 			TArray<FTDAffix> Changes;
 			TD::CompareItems(TooltipItem, Current, Tower->GetTowerType(), Changes);
-			AddRow(Current.IsValid() ? FString::Printf(TEXT("Instead of %s:"), *Current.Name) : FString::Printf(TEXT("%s slot is empty on this tower"), TD::SlotName(TooltipItem.Slot)),
+			AddRow(Current.IsValid() ? FString::Printf(TEXT("Instead of %s:"), *Current.Name) : FString::Printf(TEXT("Empty %s slot on this tower:"), TD::SlotName(TooltipItem.Slot)),
 				Current.IsValid() ? TD::RarityColor(Current.Rarity) : DimText);
 			if (Changes.Num() == 0)
 			{
-				AddRow(TEXT("No change for this tower"), DimText, FLinearColor::Transparent, true);
+				AddRow(TEXT("No change"), DimText, FLinearColor::Transparent, true);
 			}
 			for (const FTDAffix& Change : Changes)
 			{
@@ -3258,7 +3263,11 @@ void ATDHUD::DrawTooltip()
 		}
 		if (bTooltipFromStorage)
 		{
-			AddRow(FString::Printf(TEXT("Salvage value: %d pearls"), TD::SalvageValue(TooltipItem.Rarity)), PearlColor);
+			AddRow(FString::Printf(TEXT("Salvages for %d pearls"), TD::SalvageValue(TooltipItem.Rarity)), PearlColor);
+		}
+		else if (bTooltipEquipped)
+		{
+			AddRow(TEXT("Click to unequip"), DimText);
 		}
 	}
 	else if (TipLines.Num() > 0)
@@ -3428,7 +3437,7 @@ void ATDHUD::DrawWaveClearCard(ATDGameMode* GameMode)
 	TArray<FLine> Lines;
 	if (WaveCard.Pearls > 0)
 	{
-		Lines.Add({ TDIcons::Misc(ETDMiscIcon::Pearl), FString::Printf(TEXT("+%d pearls"), WaveCard.Pearls), PearlColor });
+		Lines.Add({ TDIcons::Misc(ETDMiscIcon::Pearl), FString::Printf(TEXT("+%d"), WaveCard.Pearls), PearlColor });
 	}
 	if (WaveCard.Interest > 0)
 	{
@@ -3570,6 +3579,8 @@ void ATDHUD::DrawCursorHint(ATDGameMode* GameMode, ATDPlayerController* PC)
 	}
 
 	FString Hint;
+	FString Price;	// drawn after the hint as a pearl and the number
+	FString Suffix;	// after the price
 	FLinearColor Color = PearlColor;
 	int32 Cost = TD::TowerCost(PC->GetSelectedType());
 	if (Grid->IsPreviewOnWall())
@@ -3579,7 +3590,8 @@ void ATDHUD::DrawCursorHint(ATDGameMode* GameMode, ATDPlayerController* PC)
 		{
 			Cost = FMath::Max(0, GameMode->GetBuildOnWallCost(Cell, PC->GetSelectedType()));
 		}
-		Hint = FString::Printf(TEXT("Build onto the wall: %d pearls"), Cost);
+		Hint = TEXT("Build onto the wall");
+		Price = FString::Printf(TEXT("%d"), Cost);
 	}
 	else switch (Grid->GetPreviewResult())
 	{
@@ -3597,14 +3609,16 @@ void ATDHUD::DrawCursorHint(ATDGameMode* GameMode, ATDPlayerController* PC)
 
 	if (GameMode->GetPearls() < Cost)
 	{
-		Hint += TEXT("  (not enough pearls)");
+		Suffix = TEXT("  \u00B7  not enough pearls");
 	}
 
 	{
 		const FVector2D Extent = MeasureText(Hint, 18.0f);
+		const float PriceW = Price.IsEmpty() ? 0.0f : 10.0f * UIScale + PearlAmount(Price, 0.0f, 0.0f, 18.0f, false);
+		const float SuffixW = MeasureText(Suffix, 18.0f).X;
 		const float HX = MousePos.X + 22.0f * UIScale;
 		const float HY = MousePos.Y + 16.0f * UIScale;
-		const FBox2D Pill(FVector2D(HX - 10.0f * UIScale, HY - 4.0f * UIScale), FVector2D(HX + Extent.X + 10.0f * UIScale, HY + Extent.Y + 4.0f * UIScale));
+		const FBox2D Pill(FVector2D(HX - 10.0f * UIScale, HY - 4.0f * UIScale), FVector2D(HX + Extent.X + PriceW + SuffixW + 10.0f * UIScale, HY + Extent.Y + 4.0f * UIScale));
 		RoundFill(Pill, TipColor, Pill.GetSize().Y * 0.5f);
 		if (DetailedUI())
 		{
@@ -3614,6 +3628,12 @@ void ATDHUD::DrawCursorHint(ATDGameMode* GameMode, ATDPlayerController* PC)
 		{
 			RoundFrame(Pill, WithAlpha(Color, 0.5f), Pill.GetSize().Y * 0.5f, 1.0f * UIScale);
 		}
-		Text(Hint, HX, HY, Color, 18.0f);
+		TGuardValue<bool> Plain(bPlainText, true);
+		Text(Hint, HX, Pill.GetCenter().Y, Color, 18.0f, false, true);
+		if (!Price.IsEmpty())
+		{
+			PearlAmount(Price, HX + Extent.X + 10.0f * UIScale, Pill.GetCenter().Y, 18.0f, true, Color);
+		}
+		Text(Suffix, HX + Extent.X + PriceW, Pill.GetCenter().Y, Color, 18.0f, false, true);
 	}
 }

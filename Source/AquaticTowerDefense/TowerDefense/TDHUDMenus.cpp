@@ -31,9 +31,10 @@ void ATDHUD::DrawGameOver(ATDGameMode* GameMode)
 	Panel(FBox2D(FVector2D(0, 0), FVector2D(W, H)), FLinearColor(0.0f, 0.009f, 0.023f, 0.8f));
 	DrawSeaBackdrop(0.8f);
 
-	// title, subtitle, run summary, three buttons; shrinks to fit short screens
-	const float ContentH = 30.0f + 100.0f + RunSummaryHeight + 4.0f * 62.0f + 18.0f;
+	// title, subtitle, run summary, four buttons; shrinks to fit short screens
 	const float SavedScale = UIScale;
+	const float SummaryH = MeasureRunSummary(GameMode, 620.0f);
+	const float ContentH = 30.0f + 100.0f + SummaryH + 4.0f * 62.0f + 18.0f;
 	UIScale = FMath::Min(UIScale, H * 0.97f / ContentH);
 	const float S = UIScale;
 
@@ -45,29 +46,47 @@ void ATDHUD::DrawGameOver(ATDGameMode* GameMode)
 	PanelDecor(Card, LifeColor);
 
 	float Y = Card.Min.Y + 30.0f * S;
-	Text(TEXT("The reef has fallen"), W * 0.5f, Y + 20.0f * S, FLinearColor(1.0f, 0.5f, 0.55f), 46.0f, true, true);
+	Text(TEXT("THE REEF HAS FALLEN"), W * 0.5f, Y + 20.0f * S, FLinearColor(1.0f, 0.5f, 0.55f), 38.0f, true, true);
 	Text(FString::Printf(TEXT("You held out until wave %d on %s"), GameMode->GetWave(), TD::MapName(TD::GetMap())), W * 0.5f, Y + 68.0f * S, FLinearColor::White, 20.0f, true, true);
 	Y += 100.0f * S;
 
 	Y += DrawRunSummary(GameMode, Card.Min.X + 30.0f * S, Y, CardW - 60.0f * S);
 
-	const float BtnW = 280.0f * S;
+	const float BtnW = 380.0f * S;
 	const float BtnH = 50.0f * S;
 	const bool bHasSave = GameMode->HasSaveGame();
-	Button(FBox2D(FVector2D(W * 0.5f - BtnW * 0.5f, Y), FVector2D(W * 0.5f + BtnW * 0.5f, Y + BtnH)), TEXT("Retry"), EButton::Retry, 0, ActiveButton, true, true, 20.0f);
-	if (FBox2D(FVector2D(W * 0.5f - BtnW * 0.5f, Y), FVector2D(W * 0.5f + BtnW * 0.5f, Y + BtnH)).IsInside(MousePos))
+	auto Row = [&](float RowY) { return FBox2D(FVector2D(W * 0.5f - BtnW * 0.5f, RowY), FVector2D(W * 0.5f + BtnW * 0.5f, RowY + BtnH)); };
+	Button(Row(Y), TEXT("Retry"), EButton::Retry, 0, ActiveButton, true, true, 19.0f);
+	if (Row(Y).IsInside(MousePos))
 	{
 		SetTip({ { TEXT("Retry"), AccentColor }, { FString::Printf(TEXT("A new run on %s with the same Abyss tier and mutators, in save slot %d. Boons start over."), TD::MapName(TD::GetMap()), GameMode->GetCurrentSlot() + 1), FLinearColor::White } });
 	}
 	Y += BtnH + 12.0f * S;
-	Button(FBox2D(FVector2D(W * 0.5f - BtnW * 0.5f, Y), FVector2D(W * 0.5f + BtnW * 0.5f, Y + BtnH)), bHasSave ? FString::Printf(TEXT("Load last save (slot %d)"), GameMode->GetCurrentSlot() + 1) : FString(TEXT("No save to load")),
-		EButton::MenuLoad, 1, ButtonColor, bHasSave, false, 20.0f);
+	Button(Row(Y), TEXT("Load last save"), EButton::MenuLoad, 1, ButtonColor, bHasSave, false, 19.0f);
+	if (Row(Y).IsInside(MousePos))
+	{
+		SetTip({ { TEXT("Load last save"), AccentColor }, { bHasSave ? FString::Printf(TEXT("Save slot %d"), GameMode->GetCurrentSlot() + 1) : FString(TEXT("No save to load")), FLinearColor::White } });
+	}
 	Y += BtnH + 12.0f * S;
-	Button(FBox2D(FVector2D(W * 0.5f - BtnW * 0.5f, Y), FVector2D(W * 0.5f + BtnW * 0.5f, Y + BtnH)), TEXT("New game"), EButton::Restart, 0, ButtonColor, true, false, 20.0f);
+	Button(Row(Y), TEXT("New game"), EButton::Restart, 0, ButtonColor, true, false, 19.0f);
 	Y += BtnH + 12.0f * S;
-	Button(FBox2D(FVector2D(W * 0.5f - BtnW * 0.5f, Y), FVector2D(W * 0.5f + BtnW * 0.5f, Y + BtnH)), TEXT("Main menu"), EButton::MenuMainMenu, 0, ButtonColor, true, false, 20.0f);
+	Button(Row(Y), TEXT("Main menu"), EButton::MenuMainMenu, 0, ButtonColor, true, false, 19.0f);
 
 	UIScale = SavedScale;
+}
+
+float ATDHUD::MeasureRunSummary(ATDGameMode* GameMode, float W)
+{
+	// a dry run of the layout at scale 1 (Text only measures), so a card can be sized to it
+	const float SavedScale = UIScale;
+	UIScale = 1.0f;
+	float Height = 0.0f;
+	{
+		TGuardValue<bool> Measure(bMeasureOnly, true);
+		Height = DrawRunSummary(GameMode, 0.0f, 0.0f, W);
+	}
+	UIScale = SavedScale;
+	return Height;
 }
 
 float ATDHUD::DrawRunSummary(ATDGameMode* GameMode, float X, float Y, float W)
@@ -79,8 +98,8 @@ float ATDHUD::DrawRunSummary(ATDGameMode* GameMode, float X, float Y, float W)
 	// headline: play time, waves cleared, leaks
 	const int32 Seconds = FMath::FloorToInt(GameMode->GetPlayTime());
 	const FString Time = Seconds >= 3600 ? FString::Printf(TEXT("%dh %02dm"), Seconds / 3600, (Seconds / 60) % 60) : FString::Printf(TEXT("%dm %02ds"), Seconds / 60, Seconds % 60);
-	const int32 Leaks = GameMode->GetTotalLeaks();
-	const FString Headline = FString::Printf(TEXT("%s played   |   %d waves cleared   |   %d %s reached the reef"), *Time, GameMode->GetWavesCleared(), Leaks, Leaks == 1 ? TEXT("creature") : TEXT("creatures"));
+	// (leaks have their own line below)
+	const FString Headline = FString::Printf(TEXT("%s played  \u00B7  %d waves cleared"), *Time, GameMode->GetWavesCleared());
 	Text(Headline, X + W * 0.5f, Y + 10.0f * S, PearlColor, FitSize(Headline, SizeField, W), true, true);
 	Y += 34.0f * S;
 
@@ -113,10 +132,10 @@ float ATDHUD::DrawRunSummary(ATDGameMode* GameMode, float X, float Y, float W)
 	{
 		const ATDTower* Tower = Ranked[i];
 		const FTDFormDef* Form = TD::Form(Tower->GetTowerType(), Tower->GetForm());
-		const FString Name = FString::Printf(TEXT("%d. %s%s  (level %d)"), i + 1, Form ? Form->Name : Tower->GetDef().Name, Form ? *FString::Printf(TEXT(" %s"), Tower->GetDef().Name) : TEXT(""), Tower->GetLevel());
+		const FString Name = FString::Printf(TEXT("%d. %s%s  Lv %d"), i + 1, Form ? Form->Name : Tower->GetDef().Name, Form ? *FString::Printf(TEXT(" %s"), Tower->GetDef().Name) : TEXT(""), Tower->GetLevel());
 		Text(Name, X, Y, i == 0 ? PearlColor : FLinearColor::White, FitSize(Name, SizeSmall, ColW));
 		Y += Line - 2.0f * S;
-		const FString Record = FString::Printf(TEXT("    %s damage, %d kills"), *ShortNumber(Tower->GetDamageDone()), Tower->GetKills());
+		const FString Record = FString::Printf(TEXT("    %s damage  \u00B7  %d kills"), *ShortNumber(Tower->GetDamageDone()), Tower->GetKills());
 		Text(Record, X, Y, DimText, FitSize(Record, SizeCaption + 1.0f, ColW));
 		Y += Line;
 	}
@@ -171,11 +190,11 @@ float ATDHUD::DrawRunSummary(ATDGameMode* GameMode, float X, float Y, float W)
 	// score of the run
 	{
 		const int32 Score = GameMode->GetScore();
-		FString ScoreText = FString::Printf(TEXT("Score %s  (%s)"), *FText::AsNumber(Score).ToString(), *TD::MultiplierText(GameMode->GetScoreMultiplier()));
+		FString ScoreText = FString::Printf(TEXT("Score %s  \u00B7  %s"), *FText::AsNumber(Score).ToString(), *TD::MultiplierText(GameMode->GetScoreMultiplier()));
 		const FTDRunRules& Rules = GameMode->GetRunRules();
 		if (Rules.Tier > 0)
 		{
-			ScoreText += FString::Printf(TEXT("   Abyss %d"), Rules.Tier);
+			ScoreText += FString::Printf(TEXT("  \u00B7  Abyss %d"), Rules.Tier);
 		}
 		int32 CursedCount = 0;
 		for (int32 b = 0; b < TD::BoonCount; ++b)
@@ -184,11 +203,11 @@ float ATDHUD::DrawRunSummary(ATDGameMode* GameMode, float X, float Y, float W)
 		}
 		if (CursedCount > 0)
 		{
-			ScoreText += FString::Printf(TEXT("   %d cursed"), CursedCount);
+			ScoreText += FString::Printf(TEXT("  \u00B7  %d cursed"), CursedCount);
 		}
 		if (GameMode->CountsForRecords() && Score > 0 && Score >= GameMode->GetBestScore(TD::GetMap()))
 		{
-			ScoreText += TEXT("   - best score on this map");
+			ScoreText += TEXT("  \u00B7  best on this map");
 		}
 		Text(ScoreText, X + W * 0.5f, Y + 8.0f * S, PearlColor, FitSize(ScoreText, SizeField, W), true, true);
 		Y += Line + 2.0f * S;
@@ -200,7 +219,7 @@ float ATDHUD::DrawRunSummary(ATDGameMode* GameMode, float X, float Y, float W)
 	FLinearColor RecordColor = DimText;
 	if (!GameMode->CountsForRecords())
 	{
-		RecordText = TEXT("This game used dev tools, so it doesn't count for records");
+		RecordText = TEXT("Dev tools used: no records");
 	}
 	else if (GameMode->IsNewRecord())
 	{
@@ -217,8 +236,8 @@ float ATDHUD::DrawRunSummary(ATDGameMode* GameMode, float X, float Y, float W)
 	}
 	Text(RecordText, X + W * 0.5f, Y + 8.0f * S, RecordColor, FitSize(RecordText, SizeField, W), true, true);
 
-	// keep a fixed height so the buttons below don't move between runs
-	return FMath::Max(Y + 30.0f * S - Top, RunSummaryHeight * S);
+	// as tall as what it shows: the cards measure it first (MeasureRunSummary) and fit round it
+	return Y + 30.0f * S - Top;
 }
 
 void ATDHUD::DrawMenu(ATDGameMode* GameMode)
@@ -257,8 +276,8 @@ void ATDHUD::DrawMenu(ATDGameMode* GameMode)
 	case ETDMenu::Main:		ContentH = 76.0f + 406.0f + 62.0f + 40.0f + 26.0f * TD::MapCount; break;	// 76: the logo above the title; 62: the Mastery button
 	case ETDMenu::Pause:	ContentH = 520.0f + 44.0f - 26.0f + 30.0f; break;	// +44: the brand above "PAUSED"; -26: no resume hint under it; +30: the score line
 	case ETDMenu::Settings:	ContentH = 818.0f; break;	// +54: the HD art switches (auto-salvage moved to the storage panel, the all-ranges switch and the Alt note are gone)
-	case ETDMenu::Controls:	ContentH = 30.0f + 96.0f + 30.0f + 50.0f * FMath::Max(TDBind::ActionCount + 3, (int32)ETDTowerType::Count) + 20.0f + 50.0f + 30.0f; break;	// two columns: actions, Info and the fixed mouse rows; tower keys
-	case ETDMenu::Victory:	ContentH = 30.0f + 196.0f + RunSummaryHeight + 4.0f * 62.0f + 18.0f; break;
+	case ETDMenu::Controls:	ContentH = 30.0f + 64.0f + 30.0f + 50.0f * FMath::Max(TDBind::ActionCount + 3, (int32)ETDTowerType::Count) + 20.0f + 50.0f + 30.0f; break;	// two columns: actions, Info and the fixed mouse rows; tower keys
+	case ETDMenu::Victory:	ContentH = 30.0f + 130.0f + MeasureRunSummary(GameMode, 620.0f) + 4.0f * 62.0f + 18.0f; break;	// 130: title, subtitle and lives
 	default: break;
 	}
 
@@ -357,7 +376,11 @@ void ATDHUD::DrawMenu(ATDGameMode* GameMode)
 		MenuButton(Y, TEXT("Start new game"), EButton::MenuNewGame, true, true);
 		Y += Step;
 		const bool bHasSave = GameMode->HasAnySave();
-		MenuButton(Y, bHasSave ? TEXT("Continue saved game") : TEXT("Continue (no save yet)"), EButton::MenuLoad, bHasSave, false);
+		MenuButton(Y, TEXT("Continue saved game"), EButton::MenuLoad, bHasSave, false);
+		if (!bHasSave && FBox2D(FVector2D(CX - BtnW * 0.5f, Y), FVector2D(CX + BtnW * 0.5f, Y + BtnH)).IsInside(MousePos))
+		{
+			SetTip({ { TEXT("No save yet"), DimText } });
+		}
 		Y += Step;
 		MenuButton(Y, TEXT("Tower mastery"), EButton::MenuMastery, true, false);
 		Y += Step;
@@ -375,11 +398,11 @@ void ATDHUD::DrawMenu(ATDGameMode* GameMode)
 		{
 			const int32 Best = GameMode->GetBestWave(Map);
 			const int32 WinLives = GameMode->GetBestWinLives(Map);
-			FString Value = WinLives > 0 ? FString::Printf(TEXT("Won (%d lives left)%s"), WinLives, Best > TD::FinalWave ? *FString::Printf(TEXT(", wave %d"), Best) : TEXT(""))
+			FString Value = WinLives > 0 ? FString::Printf(TEXT("Won  \u00B7  %d lives%s"), WinLives, Best > TD::FinalWave ? *FString::Printf(TEXT("  \u00B7  wave %d"), Best) : TEXT(""))
 				: (Best > 0 ? FString::Printf(TEXT("Wave %d"), Best) : FString(TEXT("-")));
 			if (GameMode->GetBestAbyss(Map) >= 1)
 			{
-				Value += FString::Printf(TEXT(", Abyss %d"), GameMode->GetBestAbyss(Map));
+				Value += FString::Printf(TEXT("  \u00B7  Abyss %d"), GameMode->GetBestAbyss(Map));
 			}
 			Field(Left, Y, RowW, TD::MapName(Map), Value, WinLives > 0 ? PearlColor : (Best > 0 ? FLinearColor::White : DimText), SizeSmall);
 			Y += 26.0f * S;
@@ -390,14 +413,22 @@ void ATDHUD::DrawMenu(ATDGameMode* GameMode)
 		Text(TEXT("THE REEF IS SAFE"), CX, Y + 16.0f * S, FLinearColor(1.0f, 0.85f, 0.4f), 38.0f, true, true);
 		Text(FString::Printf(TEXT("You beat the Abyssal Kraken and held all %d waves"), TD::FinalWave), CX, Y + 64.0f * S, FLinearColor::White, 18.0f, true, true);
 		Text(FString::Printf(TEXT("%d lives left"), GameMode->GetLives()), CX, Y + 96.0f * S, DimText, 17.0f, true, true);
-		Text(TEXT("Endless mode: the waves never stop, and every one"), CX, Y + 136.0f * S, FLinearColor(1.0f, 0.65f, 0.45f), 16.0f, true, true);
-		Text(TEXT("is much stronger and faster than the last"), CX, Y + 160.0f * S, FLinearColor(1.0f, 0.65f, 0.45f), 16.0f, true, true);
-		Y += 196.0f * S;
+		Y += 130.0f * S;
 		Y += DrawRunSummary(GameMode, CX - BoxW * 0.5f + 30.0f * S, Y, BoxW - 60.0f * S);
 
+		const FBox2D EndlessRect(FVector2D(CX - BtnW * 0.5f, Y), FVector2D(CX + BtnW * 0.5f, Y + BtnH));
 		MenuButton(Y, TEXT("Continue in endless mode"), EButton::MenuEndless, true, true);
+		if (EndlessRect.IsInside(MousePos))
+		{
+			SetTip({ { TEXT("Endless mode"), FLinearColor(1.0f, 0.65f, 0.45f) }, { TEXT("The waves never stop, and every one is much stronger and faster than the last"), FLinearColor::White } });
+		}
 		Y += Step;
-		MenuButton(Y, TEXT("Retry (same map, tier and mutators)"), EButton::Retry, true, false);
+		const FBox2D RetryRect(FVector2D(CX - BtnW * 0.5f, Y), FVector2D(CX + BtnW * 0.5f, Y + BtnH));
+		MenuButton(Y, TEXT("Retry"), EButton::Retry, true, false);
+		if (RetryRect.IsInside(MousePos))
+		{
+			SetTip({ { TEXT("Retry"), AccentColor }, { TEXT("A new run on the same map, Abyss tier and mutators"), FLinearColor::White } });
+		}
 		Y += Step;
 		MenuButton(Y, TEXT("Start new game"), EButton::MenuNewGame, true, false);
 		Y += Step;
@@ -418,15 +449,16 @@ void ATDHUD::DrawMenu(ATDGameMode* GameMode)
 			const FBox2D Pill(FVector2D(CX - Extent.X * 0.5f - 14.0f * S, PY + 30.0f * S), FVector2D(CX + Extent.X * 0.5f + 14.0f * S, PY + 30.0f * S + Extent.Y + 8.0f * S));
 			RoundFill(Pill, WithAlpha(PearlColor * 0.2f, 0.9f), Pill.GetSize().Y * 0.5f);
 			RoundFrame(Pill, WithAlpha(PearlColor, 0.6f), Pill.GetSize().Y * 0.5f, 1.0f * S);
+			TGuardValue<bool> Plain(bPlainText, true);
 			Text(TEXT("PAUSED"), CX, Pill.GetCenter().Y, PearlColor, SizeSmall, true, true);
 		}
 		// the run's score and multiplier
 		{
 			const FTDRunRules& Rules = GameMode->GetRunRules();
-			FString ScoreLine = FString::Printf(TEXT("Score %s  (%s)"), *FText::AsNumber(GameMode->GetScore()).ToString(), *TD::MultiplierText(GameMode->GetScoreMultiplier()));
+			FString ScoreLine = FString::Printf(TEXT("Score %s  \u00B7  %s"), *FText::AsNumber(GameMode->GetScore()).ToString(), *TD::MultiplierText(GameMode->GetScoreMultiplier()));
 			if (Rules.Tier > 0)
 			{
-				ScoreLine += FString::Printf(TEXT("   Abyss %d"), Rules.Tier);
+				ScoreLine += FString::Printf(TEXT("  \u00B7  Abyss %d"), Rules.Tier);
 			}
 			Text(ScoreLine, CX, PY + 82.0f * S, PearlColor, FitSize(ScoreLine, SizeField, BoxW - 60.0f * S), true, true);
 		}
@@ -435,9 +467,19 @@ void ATDHUD::DrawMenu(ATDGameMode* GameMode)
 		Y += Step;
 		FString Reason;
 		const bool bCanSave = GameMode->CanSaveGame(&Reason);
-		MenuButton(Y, bCanSave ? FString::Printf(TEXT("Save game (slot %d)"), GameMode->GetCurrentSlot() + 1) : FString::Printf(TEXT("Save game (%s)"), *Reason.ToLower()), EButton::MenuSave, bCanSave, false);
+		// the slot, or why it can't save now, and the missing save are in the tooltips
+		auto RowRect = [&](float RowY) { return FBox2D(FVector2D(CX - BtnW * 0.5f, RowY), FVector2D(CX + BtnW * 0.5f, RowY + BtnH)); };
+		MenuButton(Y, TEXT("Save game"), EButton::MenuSave, bCanSave, false);
+		if (RowRect(Y).IsInside(MousePos))
+		{
+			SetTip({ { TEXT("Save game"), AccentColor }, { bCanSave ? FString::Printf(TEXT("Save slot %d"), GameMode->GetCurrentSlot() + 1) : Reason, FLinearColor::White } });
+		}
 		Y += Step;
-		MenuButton(Y, GameMode->HasAnySave() ? TEXT("Load saved game") : TEXT("Load (no save yet)"), EButton::MenuLoad, GameMode->HasAnySave(), false);
+		MenuButton(Y, TEXT("Load saved game"), EButton::MenuLoad, GameMode->HasAnySave(), false);
+		if (!GameMode->HasAnySave() && RowRect(Y).IsInside(MousePos))
+		{
+			SetTip({ { TEXT("No save yet"), DimText } });
+		}
 		Y += Step;
 		MenuButton(Y, TEXT("Restart"), EButton::Restart, true, false);
 		Y += Step;
@@ -544,8 +586,7 @@ void ATDHUD::DrawMenu(ATDGameMode* GameMode)
 	else if (Menu == ETDMenu::Controls)
 	{
 		Text(TEXT("Controls"), CX, Y + 16.0f * S, AccentColor, 34.0f, true, true);
-		Text(TEXT("Click a key, then press the new one"), CX, Y + 58.0f * S, DimText, SizeField, true, true);
-		Y += 96.0f * S;
+		Y += 64.0f * S;
 
 		const float Left = CX - BoxW * 0.5f + 30.0f * S;
 		const float Right = CX + BoxW * 0.5f - 30.0f * S;
@@ -565,8 +606,13 @@ void ATDHUD::DrawMenu(ATDGameMode* GameMode)
 			const bool bWaiting = GameMode->GetRebinding() == Index;
 			const float KeyX = ColX + ColW - KeyW;
 			Text(Label, ColX, RowY + RowH * 0.5f, FLinearColor::White, FitSize(Label, 18.0f, KeyX - ColX - 10.0f * S), false, true);
-			Button(FBox2D(FVector2D(KeyX, RowY), FVector2D(ColX + ColW, RowY + RowH)), bWaiting ? FString(TEXT("Press a key")) : GameMode->GetKeyName((ETDBind)Index),
+			const FBox2D KeyRect(FVector2D(KeyX, RowY), FVector2D(ColX + ColW, RowY + RowH));
+			Button(KeyRect, bWaiting ? FString(TEXT("Press a key")) : GameMode->GetKeyName((ETDBind)Index),
 				EButton::BindKey, Index, bWaiting ? ActiveButton : ButtonColor, true, bWaiting, 18.0f);
+			if (!bWaiting && KeyRect.IsInside(MousePos))
+			{
+				SetTip({ { Label, AccentColor }, { TEXT("Click, then press the new key"), FLinearColor::White } });
+			}
 		};
 		int32 LeftRows = 0;
 		for (int32 i = 0; i < TDBind::ActionCount; ++i)

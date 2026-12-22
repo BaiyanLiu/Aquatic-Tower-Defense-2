@@ -15,7 +15,7 @@ namespace
 	const FTDTowerDef GTowers[] =
 	{
 		// Name					Description											Cost	Range	Damage	Rate	Damage type				Proj	Attacks	Flying	Support
-		{ TEXT("Coral Wall"),		TEXT("Cheap blocker. Shapes the maze, never attacks. Drag to build a line."),	4,		0.0f,	0.0f,	0.0f,	ETDDamageType::None,	0.0f,	false,	false,	false },
+		{ TEXT("Coral Wall"),		TEXT("Cheap blocker. Shapes the maze, never attacks."),	4,		0.0f,	0.0f,	0.0f,	ETDDamageType::None,	0.0f,	false,	false,	false },
 		{ TEXT("Archerfish"),		TEXT("Spits a long-range homing water jet. Hits swimming."),		22,		5.0f,	22.0f,	0.55f,	ETDDamageType::Normal,	12.0f,	true,	true,	false },
 		{ TEXT("Jellyfish"),			TEXT("Pulse hits everything in range and slows it."),	28,		2.3f,	3.0f,	1.1f,	ETDDamageType::Light,	0.0f,	true,	true,	false },
 		{ TEXT("Puffer Mortar"),		TEXT("Lobbed bomb with splash. Crawling only."),			40,		3.8f,	22.0f,	0.55f,	ETDDamageType::Heavy,	4.5f,	true,	false,	false },
