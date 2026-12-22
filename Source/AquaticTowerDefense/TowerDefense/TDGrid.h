@@ -195,6 +195,12 @@ protected:
 	UPROPERTY()
 	TObjectPtr<USceneComponent> SelectionPointer;
 
+	/** How high the pointer hovers over the selected tile: just above the tower's top, rising quickly and settling slowly */
+	float SelectionPointerHeight = 0.0f;
+
+	/** The top of the selected tower's visible parts, above its tile (0 when there is no tower) */
+	float GetSelectedTowerTop() const;
+
 	FIntPoint SelectedCell = FIntPoint(-1, -1);
 
 	UPROPERTY()

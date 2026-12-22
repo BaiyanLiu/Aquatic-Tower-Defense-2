@@ -280,6 +280,12 @@ protected:
 	TArray<int32> LimbPivots;
 	/** Which way each limb points at rest, which the kraken's sway keeps */
 	TArray<float> LimbYaws;
+	/** Where each limb sits on its parent at rest (the model's pivot offsets) */
+	TArray<FVector> LimbRest;
+
+	/** Poses shock eel segment Index on a sideways wave (WavePhase - Index * PhaseStep, amplitude growing towards the tail), turned
+	 *  to follow the wave's curve, and Height above its rest */
+	void PoseEelSegment(int32 Index, float WavePhase, float PhaseStep, float Amplitude, float AmplitudeGrowth, float Height);
 
 	/** Rest position of the body pivot, which the idle animation bobs around */
 	FVector BodyBase = FVector::ZeroVector;
@@ -313,6 +319,8 @@ protected:
 	FRotator DeathRotation = FRotator::ZeroRotator;
 	/** The body pivot as it was at the moment of death, which the death roll turns about its middle */
 	FTransform DeathBody = FTransform::Identity;
+	/** Each limb as it was at the moment of death, which the death pose blends out of */
+	TArray<FTransform> DeathLimbs;
 	float FlinchTime = 0.0f;
 	void TickDying(float DeltaTime);
 

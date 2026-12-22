@@ -423,6 +423,12 @@ protected:
 	float IdleBlend = 1.0f;
 	/** Whether last tick found a target: idle eases down and the next shot winds up while engaged */
 	bool bEngaged = false;
+	/** Idle loops fade out while zoomed far out (1 = full motion) */
+	float IdleLodBlend = 1.0f;
+	/** The wind-up pose as shown, easing towards what the cooldown calls for (see Tick) */
+	float WindupShown = 0.0f;
+	/** How locked forward the mantis shrimp's eyes are: follows the wind-up up, eases off after the punch */
+	float EyeLock = 0.0f;
 	/** Acid vent smoke clock, which runs faster for a moment on each aura pulse */
 	float PuffClock = 0.0f;
 	int32 ShownPips = 0;
@@ -435,7 +441,7 @@ protected:
 	UPROPERTY()
 	TArray<TObjectPtr<USceneComponent>> Clubs;
 
-	/** Sawfish snout that slashes when it fires */
+	/** The old sawfish snout pivot; the thresher shark that replaced it has nothing there and attacks with its tail instead */
 	UPROPERTY()
 	TObjectPtr<USceneComponent> Blade;
 

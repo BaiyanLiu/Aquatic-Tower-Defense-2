@@ -15,6 +15,13 @@
 namespace
 {
 	constexpr float FlyHeight = 140.0f;
+
+	/** How far out from its pivot the manta's wing bends (toward the body's edge), so the wing root stays inside the body */
+	constexpr float MantaHingeOut = 6.0f;
+	/** Degrees the kraken's arms ride above level on average, so their wave doesn't push them into the seabed */
+	constexpr float KrakenArmLift = 9.0f;
+	/** How long a dying creature's limbs take to ease out of the stride they died in and into the death pose */
+	constexpr float DeathLimbBlendSeconds = 0.15f;
 }
 
 ATDEnemy::ATDEnemy()
@@ -38,6 +45,8 @@ void ATDEnemy::InitEnemy(ETDEnemyType InType, float HealthMultiplier, int32 InWa
 	SplitsLeft = GetDef().Splits;
 	SplitHealth = SplitsLeft > 0 ? MaxHealth / SplitsLeft : 0.0f;
 	AnimTime = FMath::FRandRange(0.0f, 10.0f);
+	// each creature starts its stride at its own point, so a group (or a split's copies) doesn't step in lockstep
+	GaitTime = FMath::FRandRange(0.0f, 10.0f);
 	Lateral = GetDef().bBoss ? 0.0f : FMath::FRandRange(-17.0f, 17.0f);
 
 	CurrentCell = TD::SpawnCell();
@@ -74,6 +83,8 @@ void ATDEnemy::InitAsSplit(const ATDEnemy* Parent)
 	RewardScale = Parent->RewardScale;
 
 	AnimTime = FMath::FRandRange(0.0f, 10.0f);
+	// each creature starts its stride at its own point, so a group (or a split's copies) doesn't step in lockstep
+	GaitTime = FMath::FRandRange(0.0f, 10.0f);
 	Lateral = FMath::FRandRange(-17.0f, 17.0f);
 	CurrentCell = Parent->CurrentCell;
 	NextCell = Parent->NextCell;
@@ -163,6 +174,7 @@ void ATDEnemy::BuildVisuals()
 		{
 			LimbPivots.Add(i);
 			LimbYaws.Add(Rotation.Rotator().Yaw);
+			LimbRest.Add(FVector(P.L[0], P.L[1], P.L[2]));
 		}
 	}
 	if (BodyPivot == 0)
@@ -208,6 +220,24 @@ void ATDEnemy::BuildVisuals()
 	});
 	VisualScale = FVector(TD::SpawnPopScale(0.0f));
 	UpdateVisuals();
+}
+
+void ATDEnemy::PoseEelSegment(int32 Index, float WavePhase, float PhaseStep, float Amplitude, float AmplitudeGrowth, float Height)
+{
+	if (!LimbPivots.IsValidIndex(Index) || !LimbRest.IsValidIndex(Index))
+	{
+		return;
+	}
+	// the sideways wave at this segment, and its slope along the body (segments are evenly spaced along -X), which the
+	// segment turns to follow
+	const float Arg = WavePhase - Index * PhaseStep;
+	const float Amp = Amplitude + Index * AmplitudeGrowth;
+	const float Offset = FMath::Sin(Arg) * Amp;
+	const float Spacing = LimbRest.Num() > 1 ? FMath::Max(1.0f, FMath::Abs(LimbRest[0].X - LimbRest[1].X)) : 8.5f;
+	const float PerSegment = -PhaseStep * FMath::Cos(Arg) * Amp + FMath::Sin(Arg) * AmplitudeGrowth;
+	const float Yaw = FMath::RadiansToDegrees(FMath::Atan(-PerSegment / Spacing));
+	const FVector& Rest = LimbRest[Index];
+	PivotLocal[LimbPivots[Index]] = FTransform(FRotator(0.0f, Yaw, 0.0f), FVector(Rest.X, Rest.Y + Offset, Rest.Z + Height));
 }
 
 void ATDEnemy::UpdateVisuals()
@@ -383,16 +413,22 @@ void ATDEnemy::Tick(float DeltaTime)
 	{
 	case ETDEnemyType::Crab:
 	{
-		// crabs scuttle sideways (the body is turned 90 degrees), rocking over alternating legs; each leg lifts as it swings forward
-		const float Step = G * 14.0f;
+		// crabs scuttle sideways (the body is turned 90 degrees), rocking over alternating legs in quick steps. The legs point
+		// along the way the crab travels, so they mostly lift and plant (roll) with only a small swing across it (pitch): a big
+		// pitch swing paddled the feet across the direction of travel while the crab slid along. The legs sit a little higher
+		// than modelled, so the feet touch the seabed instead of sinking into it.
+		const float Step = G * 22.0f;
 		BodyOffset.Z = FMath::Abs(FMath::Sin(Step)) * 2.5f;
 		BodyRot = FRotator(0, 90, FMath::Sin(Step) * 4.0f);
 		for (int32 i = 0; i < LimbPivots.Num(); ++i)
 		{
-			const float Side = PivotLocal[LimbPivots[i]].GetTranslation().Y >= 0.0f ? 1.0f : -1.0f;
+			FTransform& Leg = PivotLocal[LimbPivots[i]];
+			const FVector Rest = LimbRest.IsValidIndex(i) ? LimbRest[i] : Leg.GetTranslation();
+			const float Side = Rest.Y >= 0.0f ? 1.0f : -1.0f;
 			const float Phase = Step + (((i % 4) + (Side > 0.0f ? 1 : 0)) % 2) * PI;
 			const float Lift = FMath::Max(0.0f, FMath::Cos(Phase)) * 14.0f;
-			PivotLocal[LimbPivots[i]].SetRotation(FRotator(FMath::Sin(Phase) * 20.0f, 0, -Side * Lift).Quaternion());
+			Leg.SetRotation(FRotator(FMath::Sin(Phase) * 6.0f, 0, -Side * Lift).Quaternion());
+			Leg.SetTranslation(Rest + FVector(0, 0, 3.0f));
 		}
 		break;
 	}
@@ -410,7 +446,8 @@ void ATDEnemy::Tick(float DeltaTime)
 	}
 	case ETDEnemyType::Turtle:
 	{
-		// a crawl: diagonal flippers stroke together, lifting as they reach forward, and the shell rocks and bobs with each stroke
+		// a crawl: diagonal flippers stroke together, lifting as they reach forward and pushing back while low, and the shell rocks
+		// and bobs with each stroke (a positive yaw swings a left flipper backwards, so the swing runs against the lift's phase)
 		const float Stroke = G * 3.0f;
 		BodyOffset.Z = FMath::Abs(FMath::Sin(Stroke)) * 1.5f;
 		BodyRot.Roll = FMath::Sin(Stroke) * 2.5f;
@@ -421,7 +458,7 @@ void ATDEnemy::Tick(float DeltaTime)
 			const bool bDiagonal = (Rest.X >= 0.0f) == (Side > 0.0f);
 			const float Phase = Stroke + (bDiagonal ? 0.0f : PI);
 			const float Lift = FMath::Max(0.0f, FMath::Cos(Phase)) * 10.0f;
-			PivotLocal[LimbPivots[i]].SetRotation(FRotator(0, Side * FMath::Sin(Phase) * 25.0f, -Side * Lift).Quaternion());
+			PivotLocal[LimbPivots[i]].SetRotation(FRotator(0, -Side * FMath::Sin(Phase) * 25.0f, -Side * Lift).Quaternion());
 		}
 		break;
 	}
@@ -434,7 +471,12 @@ void ATDEnemy::Tick(float DeltaTime)
 		for (int32 i = 0; i < LimbPivots.Num(); ++i)
 		{
 			const float Side = (i == 0) ? 1.0f : -1.0f;
-			PivotLocal[LimbPivots[i]].SetRotation(FRotator(FMath::Sin(Flap - 0.8f) * 4.0f, 0, Side * FMath::Sin(Flap) * 24.0f).Quaternion());
+			const FQuat Wing = FRotator(FMath::Sin(Flap - 0.8f) * 4.0f, 0, Side * FMath::Sin(Flap) * 24.0f).Quaternion();
+			// the wing bends at a hinge near the body's edge rather than at its pivot deep inside the body, so its root
+			// doesn't rise out of the manta's back as a flat plate on each upstroke
+			const FVector Rest = LimbRest.IsValidIndex(i) ? LimbRest[i] : PivotLocal[LimbPivots[i]].GetTranslation();
+			const FVector Hinge(0.0f, Rest.Y >= 0.0f ? MantaHingeOut : -MantaHingeOut, 0.0f);
+			PivotLocal[LimbPivots[i]] = FTransform(Wing, Rest + Hinge - Wing.RotateVector(Hinge));
 		}
 		break;
 	}
@@ -446,7 +488,8 @@ void ATDEnemy::Tick(float DeltaTime)
 		BodyScale = FVector(1.0f - 0.04f * Pulse, 1.0f - 0.04f * Pulse, 1.0f + 0.05f * Pulse);
 		for (int32 i = 0; i < LimbPivots.Num(); ++i)
 		{
-			PivotLocal[LimbPivots[i]].SetRotation(FRotator(FMath::Sin(G * 2.5f - i * 0.8f) * 14.0f + Pulse * 4.0f, LimbYaws[i] + FMath::Sin(G * 1.7f + i) * 6.0f, 0).Quaternion());
+			// raised a little on average, so the bottom of the wave stops at the seabed instead of 16 units into it
+			PivotLocal[LimbPivots[i]].SetRotation(FRotator(KrakenArmLift + FMath::Sin(G * 2.5f - i * 0.8f) * 10.0f + Pulse * 3.0f, LimbYaws[i] + FMath::Sin(G * 1.7f + i) * 6.0f, 0).Quaternion());
 		}
 		break;
 	}
@@ -467,11 +510,12 @@ void ATDEnemy::Tick(float DeltaTime)
 		break;
 	}
 	case ETDEnemyType::ShockEel:
-		// a wave runs down the body, growing towards the tail
+		// a wave runs down the body, growing towards the tail; each segment turns to follow the wave's curve, so the body
+		// bends as one instead of sliding sideways in steps
 		BodyOffset.Z = FMath::Sin(G * 2.0f) * 1.5f;
 		for (int32 i = 0; i < LimbPivots.Num(); ++i)
 		{
-			PivotLocal[LimbPivots[i]].SetTranslation(FVector(16 - i * 8.5f, FMath::Sin(G * 7.0f - i * 0.6f) * (2.0f + i * 0.9f), FMath::Sin(G * 3.0f - i * 0.4f) * 1.5f));
+			PoseEelSegment(i, G * 7.0f, 0.6f, 2.0f, 0.9f, FMath::Sin(G * 3.0f - i * 0.4f) * 1.5f);
 		}
 		break;
 	default:
@@ -874,6 +918,12 @@ void ATDEnemy::StartDying()
 	DeathLocation = VisualLocation;
 	DeathRotation = VisualRotation + FRotator(0, 0, Bank);
 	DeathBody = PivotLocal[BodyPivot];
+	// the limbs as they were mid-stride, which the death pose blends out of instead of snapping
+	DeathLimbs.Reset();
+	for (const int32 Limb : LimbPivots)
+	{
+		DeathLimbs.Add(PivotLocal[Limb]);
+	}
 	FlinchTime = 0.0f;
 	if (ShieldBubble)
 	{
@@ -940,10 +990,18 @@ void ATDEnemy::TickDying(float DeltaTime)
 			break;
 		case ETDEnemyType::ShockEel:
 			// a spasm runs down the body and dies away, leaving it slack
-			Limb.SetTranslation(FVector(16 - i * 8.5f, FMath::Sin(DyingTime * 22.0f - i * 0.9f) * (2.0f + i * 1.2f) * Twitch, 0.0f));
+			PoseEelSegment(i, DyingTime * 22.0f, 0.9f, 2.0f * Twitch, 1.2f * Twitch, 0.0f);
 			break;
 		default:
 			break;
+		}
+		// ease out of the stride the creature died in over the first few frames
+		if (DeathLimbs.IsValidIndex(i))
+		{
+			const float Blend = FMath::SmoothStep(0.0f, DeathLimbBlendSeconds, DyingTime);
+			const FTransform& From = DeathLimbs[i];
+			Limb.SetRotation(FQuat::Slerp(From.GetRotation(), Limb.GetRotation(), Blend));
+			Limb.SetTranslation(FMath::Lerp(From.GetTranslation(), Limb.GetTranslation(), Blend));
 		}
 	}
 	UpdateVisuals();

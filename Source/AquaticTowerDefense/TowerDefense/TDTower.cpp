@@ -86,6 +86,8 @@ namespace
 	constexpr int32 LevelsPerPip = 4;
 	constexpr int32 PipCount = TD::MaxTowerLevel / LevelsPerPip;
 	constexpr float EelJumpFalloff = 0.85f;
+	/** Share of an octopus arm's throw (0.25 s) spent swinging forward, so the arc shows before it springs back */
+	constexpr float OctopusThrowRise = 0.25f;
 	constexpr float JellySlowDuration = 1.3f;
 	constexpr float MantisStun = 0.3f;
 	constexpr float AuraPulseInterval = 3.0f;
@@ -2369,19 +2371,27 @@ void ATDTower::Tick(float DeltaTime)
 	// zoomed far out (where the models drop to their lowest detail). Only the aim turns the tower's facing, never the idle motion.
 	IdleBlend = FMath::FInterpTo(IdleBlend, bEngaged ? 0.35f : 1.0f, DeltaTime, 4.0f);
 	const bool bIdleLod = TD::ViewWidth() > TD::IdleLodViewWidth;
-	const float IdleAmp = bIdleLod ? 0.0f : IdleBlend;
+	// zoomed far out, the idle loops fade out (and back in) over a moment instead of every part jumping to rest in one frame
+	IdleLodBlend = FMath::FInterpTo(IdleLodBlend, bIdleLod ? 0.0f : 1.0f, DeltaTime, 6.0f);
+	const float IdleAmp = IdleLodBlend * IdleBlend;
 	auto IdleSin = [IdleAmp](float X) { return IdleAmp * FMath::Sin(X); };
 	auto IdleCos = [IdleAmp](float X) { return IdleAmp * FMath::Cos(X); };
 
 	// the shot: a kick that lands at once and settles back through a small overshoot
 	const float Kick = TD::RecoilCurve(1.0f - FireKick);
 	// the wind-up just before a shot while a target is held (a fast tower barely winds up at all)
-	float Windup = 0.0f;
+	// It eases towards where the cooldown says it should be, so it doesn't jump to full on the frame a target appears
+	// (an idle tower's cooldown sits at 0) or drop to nothing when the target dies mid wind-up; the shot itself releases it at once.
+	float WindupTarget = 0.0f;
 	if (bEngaged && !bGhost)
 	{
 		const float WindupTime = FMath::Min(0.2f, 0.45f / FMath::Max(0.01f, GetRate()));
-		Windup = FMath::Square(FMath::Clamp(1.0f - Cooldown / WindupTime, 0.0f, 1.0f));
+		WindupTarget = FMath::Square(FMath::Clamp(1.0f - Cooldown / WindupTime, 0.0f, 1.0f));
 	}
+	WindupShown = FMath::FInterpTo(WindupShown, WindupTarget, DeltaTime, WindupTarget > WindupShown ? 30.0f : 10.0f);
+	const float Windup = WindupShown;
+	// the mantis shrimp's eyes lock forward with the wind-up and wander off again slowly after the punch
+	EyeLock = FMath::Max(Windup, FMath::FInterpTo(EyeLock, 0.0f, DeltaTime, 5.0f));
 	// support towers swell for a moment with each aura pulse
 	const float SincePulse = AuraPulseInterval - PulseCooldown;
 	const float Swell = (bIdleLod || bGhost || !IsSupportTower() || SincePulse >= 0.6f) ? 0.0f : FMath::Sin(PI * FMath::Max(0.0f, SincePulse) / 0.6f);
@@ -2425,8 +2435,10 @@ void ATDTower::Tick(float DeltaTime)
 			PivotScale = FVector(Wide, Wide, 1.0f / Wide);
 			for (int32 i = 0; i < Tentacles.Num(); ++i)
 			{
-				// tentacles trail the bell's stroke and flare out on a pulse
+				// tentacles trail the bell's stroke and flare out on a pulse. They hang under the bell's pivot, so they undo its
+				// squash: otherwise every pulse would shorten them all at once instead of letting them trail
 				PoseRotation(Tentacles[i], FRotator(IdleSin(AnimTime * 2.2f - 0.9f + i) * 10.0f + Kick * 9.0f, 0, IdleCos(AnimTime * 2.2f + i * 1.3f) * 8.0f).Quaternion());
+				PoseLocationScale(Tentacles[i], Tentacles[i]->GetRelativeLocation(), FVector(1.0f / Wide, 1.0f / Wide, Wide));
 			}
 			break;
 		}
@@ -2532,6 +2544,23 @@ void ATDTower::Tick(float DeltaTime)
 			// a whale's fluke beats up and down, harder on a pulse
 			PoseRotation(Tail, FQuat(FVector::YAxisVector, -0.6f + IdleSin(AnimTime * 1.4f) * 0.22f - Swell * 0.15f));
 		}
+		else if (Type == ETDTowerType::Mantis)
+		{
+			// a mantis shrimp's tail fan doesn't wag like a fish's: it tilts a little as it balances, tucks in the wind-up and
+			// fans out wide on the punch
+			PoseRotation(Tail, FQuat(FVector::YAxisVector, IdleSin(AnimTime * 1.2f) * 0.06f + Windup * 0.12f - Kick * 0.22f));
+			PoseLocationScale(Tail, Tail->GetRelativeLocation(), FVector(1.0f, 1.0f + 0.25f * FMath::Max(0.0f, Kick) - 0.08f * Windup, 1.0f));
+		}
+		else if (Type == ETDTowerType::Sawfish)
+		{
+			// the thresher shark attacks with its long tail: it cocks the tail down and to the side in the wind-up, then whips
+			// it up over its back and across. The slashing forms (and the Cyclone) whip much harder.
+			const bool bSlasher = ModelForm == 2 || Adv == ETDAdvForm::Cyclone;
+			const float Whip = FMath::Max(0.0f, Kick);
+			const float Yaw = IdleSin(AnimTime * 4.0f) * 20.0f * (1.0f - Windup) - Windup * 25.0f + Kick * (bSlasher ? 40.0f : 18.0f);
+			const float Pitch = Windup * 10.0f - Whip * (bSlasher ? 55.0f : 22.0f);
+			PoseRotation(Tail, FRotator(Pitch, Yaw, 0).Quaternion());
+		}
 		else
 		{
 			// fish tails wag, and flick on a shot
@@ -2546,7 +2575,11 @@ void ATDTower::Tick(float DeltaTime)
 	{
 		// whipped forward on its throw and eased back; the next arm to throw cocks behind the head first
 		ThrowKicks[i] = FMath::Max(0.0f, ThrowKicks[i] - DeltaTime * 4.0f);
-		const float Throw = ThrowKicks[i] > 0.0f ? TD::RecoilCurve(1.0f - ThrowKicks[i]) : 0.0f;
+		// the arm swings through its throw over about 60 ms, so the arc reads, then springs back (the usual kick lands in one frame)
+		const float ThrowU = 1.0f - ThrowKicks[i];
+		const float Throw = ThrowKicks[i] <= 0.0f ? 0.0f
+			: (ThrowU < OctopusThrowRise ? FMath::InterpEaseOut(0.0f, 1.0f, ThrowU / OctopusThrowRise, 2.0f)
+				: TD::RecoilCurve(0.08f + (ThrowU - OctopusThrowRise) / (1.0f - OctopusThrowRise) * 0.92f));
 		const float Cock = i == NextThrower ? Windup * 0.4f : 0.0f;
 		// arms curl a little between throws
 		PoseRotation(Throwers[i], FQuat(FVector::YAxisVector, Throw * 1.25f - Cock + IdleSin(AnimTime * 1.7f + i * 1.9f) * 0.12f));
@@ -2560,7 +2593,7 @@ void ATDTower::Tick(float DeltaTime)
 			switch (Type)
 			{
 			case ETDTowerType::Mantis:		// stalked eyes wander independently, and lock forward before a punch
-				Sway = FQuat(FVector::XAxisVector, IdleSin(AnimTime * 1.9f + i * 2.4f) * 0.3f * (1.0f - Windup)) * FQuat(FVector::ZAxisVector, IdleSin(AnimTime * 1.3f + i * 4.0f) * 0.5f * (1.0f - Windup));
+				Sway = FQuat(FVector::XAxisVector, IdleSin(AnimTime * 1.9f + i * 2.4f) * 0.3f * (1.0f - EyeLock)) * FQuat(FVector::ZAxisVector, IdleSin(AnimTime * 1.3f + i * 4.0f) * 0.5f * (1.0f - EyeLock));
 				break;
 			case ETDTowerType::Lionfish:	// fans held out to the sides, folding in before a shot and flaring on it
 				Sway = FQuat(FVector::XAxisVector, FMath::DegreesToRadians(Side * (-14.0f + IdleSin(AnimTime * 1.5f) * 5.0f)))
@@ -2595,11 +2628,6 @@ void ATDTower::Tick(float DeltaTime)
 		// folded under the head, cocked back before a punch, whipped out by it and eased back
 		const float Whip = FMath::Clamp(Kick * 1.05f, -0.15f, 1.0f);
 		PoseRotation(Club, FQuat(FVector::YAxisVector, FMath::DegreesToRadians(-118.0f - Windup * 16.0f + Whip * 128.0f)));
-	}
-	if (Blade)
-	{
-		// the snout draws back to one side, then slashes across as a tooth flies off
-		PoseRotation(Blade, FRotator(0, Windup * 12.0f + FMath::Sin(FireKick * 2.0f * PI) * 16.0f, 0).Quaternion());
 	}
 	// smoke rises faster and fuller for a moment on each aura pulse
 	PuffClock += DeltaTime * (1.0f + 2.0f * Swell);
@@ -2677,6 +2705,7 @@ void ATDTower::Tick(float DeltaTime)
 	// carry the overshoot so fast towers keep their rate at high game speed / low frame rate
 	Cooldown = FMath::Max(Cooldown + 1.0f / FMath::Max(0.01f, GetRate()), 0.0f);
 	FireKick = 1.0f;
+	WindupShown = 0.0f;	// the shot releases the wind-up at once; the kick takes over from here
 	TDAudio::PlayShot(this, Type);
 
 	switch (Type)

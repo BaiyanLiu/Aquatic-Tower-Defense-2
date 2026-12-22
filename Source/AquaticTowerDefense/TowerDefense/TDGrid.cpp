@@ -20,6 +20,9 @@
 namespace
 {
 	constexpr int32 RingSegments = 72;
+	// the selection pointer (a 52 uu cone, tip down, centred on its pivot): its pivot this far over the tower's top leaves ~30 uu of water under the tip
+	constexpr float PointerClearance = 56.0f;
+	constexpr float MinPointerHeight = 150.0f;
 	constexpr float RangeRingWidth = 8.0f;		// uu (was 15; the user found the range border too thick)
 	constexpr float RingHeight = 4.0f;
 	constexpr float RingZ = 7.0f;
@@ -1323,7 +1326,10 @@ void ATDGrid::Tick(float DeltaTime)
 	if (SelectionMarker && TD::InBounds(SelectedCell))
 	{
 		SelectionFillMat->SetScalarParameterValue(TEXT("Opacity"), 0.35f + 0.25f * Pulse);
-		SelectionPointer->SetRelativeLocation(FVector(0, 0, 140.0f + 14.0f * Pulse));
+		// clear the tower's top (its level 30 form, upgrades and attack motion included) by a gap, never lower than the old fixed height
+		const float Target = FMath::Max(MinPointerHeight, GetSelectedTowerTop() + PointerClearance);
+		SelectionPointerHeight = FMath::FInterpTo(SelectionPointerHeight, Target, GetWorld()->GetDeltaSeconds(), Target > SelectionPointerHeight ? 12.0f : 1.5f);
+		SelectionPointer->SetRelativeLocation(FVector(0, 0, SelectionPointerHeight + 14.0f * Pulse));
 		SelectionPointer->SetRelativeRotation(FRotator(0, AnimTime * 90.0f, 0));
 	}
 	for (FRangeIndicator& Ind : Indicators)
@@ -1483,6 +1489,26 @@ void ATDGrid::ShowHiddenWall()
 	HiddenWall = nullptr;
 }
 
+float ATDGrid::GetSelectedTowerTop() const
+{
+	const ATDTower* Tower = GetTowerAt(SelectedCell);
+	if (!Tower || Tower->IsHidden())
+	{
+		return 0.0f;
+	}
+	// the drawn parts only: shadow copies are hidden in game, and badges or pips that are switched off don't count
+	float Top = -UE_BIG_NUMBER;
+	TInlineComponentArray<UPrimitiveComponent*> Comps(Tower);
+	for (const UPrimitiveComponent* Comp : Comps)
+	{
+		if (Comp && Comp->IsRegistered() && Comp->IsVisible() && !Comp->bHiddenInGame)
+		{
+			Top = FMath::Max(Top, Comp->Bounds.GetBox().Max.Z);
+		}
+	}
+	return Top > -UE_BIG_NUMBER ? Top - SelectionMarker->GetComponentLocation().Z : 0.0f;
+}
+
 void ATDGrid::SetSelectedCell(const FIntPoint& Cell)
 {
 	if (!SelectionMarker || Cell == SelectedCell)
@@ -1495,6 +1521,7 @@ void ATDGrid::SetSelectedCell(const FIntPoint& Cell)
 	if (bShow)
 	{
 		SelectionMarker->SetRelativeLocation(TD::CellToWorld(Cell));
+		SelectionPointerHeight = FMath::Max(MinPointerHeight, GetSelectedTowerTop() + PointerClearance);
 	}
 }
 
