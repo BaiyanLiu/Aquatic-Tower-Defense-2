@@ -97,6 +97,8 @@ private:
 	void LogTopTowers();
 	/** Takes the boon a typical player would from the open offer (never a cursed one) */
 	void PickBoon();
+	/** Whether towers take their forms and advanced forms (off with -ATDSimNoForms) */
+	bool bTakeForms = true;
 	/** Closest any creature of the wave in play came to the reef, as a share of its way (0 = at the spawn, 1 = leaked) */
 	void SampleDanger();
 	float WaveDanger = 0.0f;

@@ -402,6 +402,7 @@ namespace TD
 	constexpr float ShellBreakerCap = 50.0f;		// armor a creature can lose to Shell Breakers in all
 	constexpr float FingernailBonus = 0.25f;		// Fingernail Jelly: damage taken from every tower while its poison lasts
 	constexpr float MethaneBonus = 0.15f;			// Methane Seep: damage taken by slowed creatures in the aura
+	constexpr float KnockbackCooldown = 3.0f;			// Tail Whip: seconds before the same creature can be knocked back again (without it, slowed crawlers never got past)
 	constexpr float PinCooldown = 3.0f;				// Harpoon Spearer: seconds before the same crawler can be pinned again
 	constexpr float TetrodotoxinThreshold = 0.15f;	// health share below which its poison kills
 	constexpr float TetrodotoxinBossBonus = 0.5f;	// extra poison on bosses and elites instead

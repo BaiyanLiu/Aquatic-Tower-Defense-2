@@ -149,9 +149,6 @@ public:
 	/** Folds the Grand Choir songs into the aura bonuses, once all auras are in */
 	void FinishAuras() { AuraRateUp += ChoirRate; AuraDamageUp += ChoirDamage; AuraXpTrickle += ChoirXpTrickle; AuraRangeUp += ChoirRange; }
 
-	float GetAuraCritUp() const { return AuraCritUp; }
-	float GetAuraXpMultUp() const { return AuraXpMultUp; }
-
 	/** Kraken's Heart (unique) on a tower next to this one: +damage and +attack speed (the strongest one counts) */
 	void ApplyNeighbourBonus(float Bonus) { NeighbourBonus = FMath::Max(NeighbourBonus, Bonus); }
 
@@ -293,7 +290,7 @@ protected:
 	/** Launches a bolt from From, or the Muzzle when From is null */
 	void FireProjectile(ATDEnemy* Target, int32 Pierce, float DamageScale = 1.0f, const USceneComponent* From = nullptr);
 	void FireArcherfish(ATDEnemy* Target);
-	void FireSawfish(ATDEnemy* Target);
+	void FireThresher(ATDEnemy* Target);
 	void FireJelly();
 	void FirePuffer(ATDEnemy* Target);
 	void FireEel(ATDEnemy* Target);
@@ -440,10 +437,6 @@ protected:
 	/** Mantis shrimp clubs that whip forward on a punch */
 	UPROPERTY()
 	TArray<TObjectPtr<USceneComponent>> Clubs;
-
-	/** The old sawfish snout pivot; the thresher shark that replaced it has nothing there and attacks with its tail instead */
-	UPROPERTY()
-	TObjectPtr<USceneComponent> Blade;
 
 	/** Acid vent smoke puffs and where they start */
 	UPROPERTY()

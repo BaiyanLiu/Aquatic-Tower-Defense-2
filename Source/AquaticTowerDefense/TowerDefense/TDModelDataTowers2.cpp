@@ -855,17 +855,17 @@ namespace
 		{ 5, 1, 0, 0, { -9.83f, 0.f, 7.48f }, { 2.6f, 2.2f, 2.6f }, { 0.f, 0.f, 0.f, 1.f }, { 0.55f, 0.07f, 0.06f, 1.f } },
 		{ 5, 1, 0, 0, { -14.75f, 0.f, 11.21f }, { 2.6f, 2.2f, 2.6f }, { 0.f, 0.f, 0.f, 1.f }, { 0.55f, 0.07f, 0.06f, 1.f } },
 	};
-	const FTDModelPivot SawfishPivots[] =
+	const FTDModelPivot ThresherPivots[] =
 	{
 		{ TEXT("Root"), -1, { 0.f, 0.f, 0.f }, { 0.f, 0.f, 0.f, 1.f } },
 		{ TEXT("Anim"), 0, { 0.f, 0.f, 16.f }, { 0.f, 0.f, 0.f, 1.f } },
-		{ TEXT("Muzzle"), 1, { 40.f, 0.f, 8.f }, { 0.f, 0.f, 0.f, 1.f } },	// the thresher shark's mouth (Tools/sawfish_replace/build.py)
+		{ TEXT("Muzzle"), 1, { 40.f, 0.f, 8.f }, { 0.f, 0.f, 0.f, 1.f } },	// the thresher shark's mouth (Tools/thresher/build.py)
 		{ TEXT("Blade"), 1, { 32.f, 0.f, 10.f }, { 0.f, 0.f, 0.f, 1.f } },
 		{ TEXT("Tentacle"), 1, { 6.f, -15.f, 7.f }, { 0.f, 0.f, 0.f, 1.f } },
 		{ TEXT("Tentacle"), 1, { 6.f, 15.f, 7.f }, { 0.f, 0.f, 0.f, 1.f } },
-		{ TEXT("Tail"), 1, { -42.f, 0.f, 26.f }, { 0.f, 0.f, 0.f, 1.f } },	// tail joint: was -48, moved to the fin's front edge (Tools/atdm_tweaks/sawfish_tail.py)
+		{ TEXT("Tail"), 1, { -42.f, 0.f, 26.f }, { 0.f, 0.f, 0.f, 1.f } },	// tail joint: was -48, moved to the fin's front edge
 	};
-	const FTDModelPart SawfishParts[] =
+	const FTDModelPart ThresherParts[] =
 	{
 		{ 0, 1, 0, 0, { 0.f, 0.f, 5.f }, { 88.f, 88.f, 18.f }, { 0.f, 0.f, 0.f, 1.f }, { 0.72f, 0.62f, 0.42f, 1.f } },
 		{ 0, 1, 0, 0, { -4.f, 0.f, 10.f }, { 62.f, 50.f, 18.f }, { 0.f, 0.f, 0.f, 1.f }, { 0.78f, 0.68f, 0.48f, 1.f } },
@@ -2027,7 +2027,7 @@ TConstArrayView<FTDModel> TDModelData::Towers2()
 	{
 		{ OctopusPivots, UE_ARRAY_COUNT(OctopusPivots), OctopusParts, UE_ARRAY_COUNT(OctopusParts) },
 		{ LionfishPivots, UE_ARRAY_COUNT(LionfishPivots), LionfishParts, UE_ARRAY_COUNT(LionfishParts) },
-		{ SawfishPivots, UE_ARRAY_COUNT(SawfishPivots), SawfishParts, UE_ARRAY_COUNT(SawfishParts) },
+		{ ThresherPivots, UE_ARRAY_COUNT(ThresherPivots), ThresherParts, UE_ARRAY_COUNT(ThresherParts) },
 		{ HumpbackPivots, UE_ARRAY_COUNT(HumpbackPivots), HumpbackParts, UE_ARRAY_COUNT(HumpbackParts) },
 		{ AcidVentPivots, UE_ARRAY_COUNT(AcidVentPivots), AcidVentParts, UE_ARRAY_COUNT(AcidVentParts) },
 	};

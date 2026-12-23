@@ -81,7 +81,7 @@ public:
 	static constexpr float ShieldedShieldFraction = 0.5f;
 
 	/** Abyssal Kraken: health multiplier over a regular kraken of the same wave, its shield (share of max health) and extra armor */
-	static constexpr float TitanHealthFactor = 2.3f;
+	static constexpr float TitanHealthFactor = 4.0f;
 	static constexpr float TitanShieldFraction = 0.05f;
 	static constexpr float TitanArmorBonus = 20.0f;
 
@@ -345,6 +345,7 @@ protected:
 	bool bMethane = false;			// Methane Seep
 	float BurnShare = 0.0f;			// Hydrothermal Chimney
 	TWeakObjectPtr<ATDTower> BurnSource;
+	double KnockbackReadyAt = -100.0;	// Tail Whip
 	double PinReadyAt = -100.0;		// Harpoon Spearer
 	/** Towers that have hit this creature (Sniper Spout: the first hit triples) */
 	TArray<uint32, TInlineAllocator<4>> FirstHitBy;

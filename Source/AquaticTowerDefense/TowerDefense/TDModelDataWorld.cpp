@@ -528,11 +528,11 @@ namespace
 		{ 0, 3, 1, 1, { 17.f, 0.f, 0.f }, { 7.f, 7.f, 12.f }, { 0.f, 0.7071f, 0.f, 0.7071f }, { 0.4f, 1.f, 0.234f, 1.f } },
 		{ 0, 1, 0, 0, { -17.f, 0.f, 0.f }, { 7.f, 7.f, 7.f }, { 0.f, 0.f, 0.f, 1.f }, { 0.55f, 0.07f, 0.06f, 1.f } },
 	};
-	const FTDModelPivot ShotSawfishPivots[] =
+	const FTDModelPivot ShotThresherPivots[] =
 	{
 		{ TEXT("Root"), -1, { 0.f, 0.f, 0.f }, { 0.f, 0.f, 0.f, 1.f } },
 	};
-	const FTDModelPart ShotSawfishParts[] =
+	const FTDModelPart ShotThresherParts[] =
 	{
 		{ 0, 3, 0, 1, { 8.f, 0.f, 0.f }, { 7.f, 3.2f, 18.f }, { 0.f, 0.7071f, 0.f, 0.7071f }, { 0.97f, 0.94f, 0.82f, 1.f } },
 		{ 0, 3, 0, 1, { -4.f, 6.93f, 0.f }, { 7.f, 3.2f, 18.f }, { -0.6124f, -0.3536f, 0.f, 0.7071f }, { 0.97f, 0.94f, 0.82f, 1.f } },
@@ -763,7 +763,7 @@ TConstArrayView<FTDModel> TDModelData::World()
 		{ ShotArcherfishPivots, UE_ARRAY_COUNT(ShotArcherfishPivots), ShotArcherfishParts, UE_ARRAY_COUNT(ShotArcherfishParts) },
 		{ ShotRockPivots, UE_ARRAY_COUNT(ShotRockPivots), ShotRockParts, UE_ARRAY_COUNT(ShotRockParts) },
 		{ ShotLionfishPivots, UE_ARRAY_COUNT(ShotLionfishPivots), ShotLionfishParts, UE_ARRAY_COUNT(ShotLionfishParts) },
-		{ ShotSawfishPivots, UE_ARRAY_COUNT(ShotSawfishPivots), ShotSawfishParts, UE_ARRAY_COUNT(ShotSawfishParts) },
+		{ ShotThresherPivots, UE_ARRAY_COUNT(ShotThresherPivots), ShotThresherParts, UE_ARRAY_COUNT(ShotThresherParts) },
 		{ ShotBombPivots, UE_ARRAY_COUNT(ShotBombPivots), ShotBombParts, UE_ARRAY_COUNT(ShotBombParts) },
 		{ SpinesPivots, UE_ARRAY_COUNT(SpinesPivots), SpinesParts, UE_ARRAY_COUNT(SpinesParts) },
 		{ DropShellPivots, UE_ARRAY_COUNT(DropShellPivots), DropShellParts, UE_ARRAY_COUNT(DropShellParts) },

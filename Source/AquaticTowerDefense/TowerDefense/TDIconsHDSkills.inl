@@ -1071,12 +1071,6 @@
 		Glint(P, FV(0.5f, 0.2f), 0.12f, Hex(0xFFF8D0));
 	}
 
-	void HDMantisShrimp(FPainter& P)
-	{
-		// the same mantis shrimp as the tower portrait
-		HDMantisV2(P);
-	}
-
 	void HDLionfishBody(FPainter& P, bool bVenom)
 	{
 		const FLinearColor Cream = Hex(0xF8ECD8), Maroon = Hex(0x9A2A2A), Fin = Hex(0xF4E0D0);
@@ -1862,7 +1856,7 @@
 		case ETDTowerType::Mantis:		Row = 4; break;
 		case ETDTowerType::Octopus:		Row = 5; break;
 		case ETDTowerType::Lionfish:	Row = 6; break;
-		case ETDTowerType::Sawfish:		Row = 7; break;
+		case ETDTowerType::Thresher:		Row = 7; break;
 		case ETDTowerType::Humpback:	Row = 8; break;
 		case ETDTowerType::AcidVent:	Row = 9; break;
 		default:						break;

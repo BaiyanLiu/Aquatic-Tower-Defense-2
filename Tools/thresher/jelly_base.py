@@ -1,4 +1,4 @@
-"""python Tools/sawfish_replace/jelly_base.py <src dir> <dst dir>
+"""python Tools/thresher/jelly_base.py <src dir> <dst dir>
 The jellyfish towers stand on a bare raised pedestal (radius 28) with nothing round its foot, so their bases looked plainer
 than the other towers'. This sets a ring of seabed dressing round the foot (rocks, coral, a sea fan, kelp), tinted per form,
 as an extra pivot-0 mesh, using the thresher base's prop builders. It has already been applied; running it again on the current files adds a second ring."""

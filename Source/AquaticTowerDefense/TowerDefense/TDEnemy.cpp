@@ -667,7 +667,7 @@ void ATDEnemy::ApplyModifiers(uint8 InMods)
 	}
 	if (Mods & TDMod::Titan)
 	{
-		// final boss: 2.3x the health behind a shield of 5% of that, heavier armor, resists slows and bleed, immune to stuns,
+		// final boss: 4x the health behind a shield of 5% of that, heavier armor, resists slows and bleed, immune to stuns,
 		// and enrages below half health. Leaking it costs every remaining life.
 		// the wave pressure factor keeps regular waves up with the towers; the titan is tuned on its own
 		MaxHealth *= TitanHealthFactor / TD::WavePressure(Wave);
@@ -1237,10 +1237,13 @@ float ATDEnemy::GetDamageTakenBonus() const
 
 void ATDEnemy::Knockback(float Tiles)
 {
-	if (IsFlying() || !IsAlive() || !Grid)
+	// (the Abyssal Kraken can't be moved, as it can't be stunned)
+	const double Now = GetWorld()->GetTimeSeconds();
+	if (IsFlying() || IsTitan() || !IsAlive() || !Grid || Now < KnockbackReadyAt)
 	{
 		return;
 	}
+	KnockbackReadyAt = Now + TD::KnockbackCooldown;
 	// back along the way it came, but no further than the middle of the tile it's leaving, so it stays on its route
 	const FVector Back = TD::CellToWorld(CurrentCell) - PathPos;
 	PathPos += Back.GetClampedToMaxSize2D(Tiles * TD::TileSize);

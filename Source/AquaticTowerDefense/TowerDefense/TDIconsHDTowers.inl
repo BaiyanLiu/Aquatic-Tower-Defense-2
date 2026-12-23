@@ -1128,7 +1128,7 @@
 		HDEye(P, FV(0.26f, -0.018f), bSmall ? 0.03f : 0.026f, Hex(0x1A2230), FV(0.3f, 0.0f), 0.85f);
 	}
 
-	void HDTowerSawfish(FPainter& P)
+	void HDTowerThresher(FPainter& P)
 	{
 		// the Thresher Shark tower: a sandy mound with seagrass, the shark circling above it with its scythe of a tail raised
 		HDMound(P, FV(0.46f, 0.8f), 0.33f, 0.09f, Hex(0xE8D8A0), 961, false);
@@ -1384,7 +1384,7 @@
 		case ETDTowerType::Mantis:		HDTowerMantis(P); return true;
 		case ETDTowerType::Octopus:		HDTowerOctopus(P); return true;
 		case ETDTowerType::Lionfish:	HDTowerLionfish(P); return true;
-		case ETDTowerType::Sawfish:		HDTowerSawfish(P); return true;
+		case ETDTowerType::Thresher:		HDTowerThresher(P); return true;
 		case ETDTowerType::Humpback:	HDTowerHumpback(P); return true;
 		case ETDTowerType::AcidVent:	HDTowerAcidVent(P); return true;
 		default:						return false;

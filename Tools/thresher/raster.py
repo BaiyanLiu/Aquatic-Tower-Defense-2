@@ -1,4 +1,4 @@
-"""python Tools/sawfish_replace/raster.py <model.atdm> <out.png> [yaw] [pitch] [xmin] [pivots]
+"""python Tools/thresher/raster.py <model.atdm> <out.png> [yaw] [pitch] [xmin] [pivots]
 A quick software render of a baked model's LOD0 (orthographic, z-buffered, lambert plus a little rim light) from any angle,
 for close-ups the in-game gallery's high camera can't give, such as a shark's mouth from below and to the side.
 Pivots (default 1,3,4,5) are drawn at their rest pose in Anim space; xmin crops to parts in front of that x."""

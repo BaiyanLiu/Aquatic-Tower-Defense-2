@@ -59,7 +59,7 @@ ATDProjectile* ATDProjectile::LaunchBolt(UWorld* World, const FVector& InStart, 
 		{
 		case ETDTowerType::Octopus:	Model = ETDModel::ShotRock; Bolt->bSpin = true; break;
 		case ETDTowerType::Lionfish:	Model = ETDModel::ShotLionfish; break;
-		case ETDTowerType::Sawfish:	Model = ETDModel::ShotSawfish; Bolt->bSpin = true; break;
+		case ETDTowerType::Thresher:	Model = ETDModel::ShotThresher; Bolt->bSpin = true; break;
 		default:					break;
 		}
 		TD::BuildModel(Bolt, Root, Model, Options);

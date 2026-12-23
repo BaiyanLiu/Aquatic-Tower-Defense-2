@@ -208,19 +208,16 @@ void ATDHUD::DrawMapThumbnail(int32 Map, const FBox2D& Rect, float Alpha)
 {
 	const float Cell = FMath::Min(Rect.GetSize().X / TD::Cols, Rect.GetSize().Y / TD::Rows);
 	const FVector2D Origin = Rect.GetCenter() - FVector2D(Cell * TD::Cols, Cell * TD::Rows) * 0.5f;
-	if (IsDetailedUI())
+	if (UTexture2D* Painted = MapThumbnailTexture(Map))
 	{
-		if (UTexture2D* Painted = MapThumbnailTexture(Map))
-		{
-			DrawTexture(Painted, Origin.X, Origin.Y, Cell * TD::Cols, Cell * TD::Rows, 0.0f, 0.0f, 1.0f, 1.0f, FLinearColor(1.0f, 1.0f, 1.0f, Alpha), BLEND_Translucent);
-			// painted markers over the two glows, so the ends of the route read at a glance: a crab where creatures
-			// come from, a little reef where they are headed
-			const float Mark = FMath::Max(Cell * 3.2f, 14.0f * UIScale);
-			const auto MarkAt = [&](const FIntPoint& C) { const FVector2D P = Origin + FVector2D((C.X + 0.5f) * Cell, (C.Y + 0.5f) * Cell); return FBox2D(P - FVector2D(Mark, Mark) * 0.5f, P + FVector2D(Mark, Mark) * 0.5f); };
-			Icon(TDIcons::Enemy(ETDEnemyType::Crab), MarkAt(TD::MapSpawn(Map)), FLinearColor(1.0f, 1.0f, 1.0f, Alpha));
-			Icon(TDIcons::Tower(ETDTowerType::Wall), MarkAt(TD::MapGoal(Map)), FLinearColor(1.0f, 1.0f, 1.0f, Alpha));
-			return;
-		}
+		DrawTexture(Painted, Origin.X, Origin.Y, Cell * TD::Cols, Cell * TD::Rows, 0.0f, 0.0f, 1.0f, 1.0f, FLinearColor(1.0f, 1.0f, 1.0f, Alpha), BLEND_Translucent);
+		// painted markers over the two glows, so the ends of the route read at a glance: a crab where creatures
+		// come from, a little reef where they are headed
+		const float Mark = FMath::Max(Cell * 3.2f, 14.0f * UIScale);
+		const auto MarkAt = [&](const FIntPoint& C) { const FVector2D P = Origin + FVector2D((C.X + 0.5f) * Cell, (C.Y + 0.5f) * Cell); return FBox2D(P - FVector2D(Mark, Mark) * 0.5f, P + FVector2D(Mark, Mark) * 0.5f); };
+		Icon(TDIcons::Enemy(ETDEnemyType::Crab), MarkAt(TD::MapSpawn(Map)), FLinearColor(1.0f, 1.0f, 1.0f, Alpha));
+		Icon(TDIcons::Tower(ETDTowerType::Wall), MarkAt(TD::MapGoal(Map)), FLinearColor(1.0f, 1.0f, 1.0f, Alpha));
+		return;
 	}
 	const FLinearColor Tint = TD::MapTint(Map);
 	const FLinearColor Sand = FLinearColor(0.14f * Tint.R, 0.25f * Tint.G, 0.28f * Tint.B, Alpha);

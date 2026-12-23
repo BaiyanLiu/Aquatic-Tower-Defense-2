@@ -230,7 +230,7 @@ float TD::TowerDamageSpread(ETDTowerType Type)
 	case ETDTowerType::Jelly:		return 0.15f;
 	case ETDTowerType::Mantis:		return 0.15f;	// a trained punch
 	case ETDTowerType::Lionfish:	return 0.20f;	// the venom does the steady work
-	case ETDTowerType::Sawfish:		return 0.25f;
+	case ETDTowerType::Thresher:		return 0.25f;
 	case ETDTowerType::Octopus:		return 0.30f;	// thrown stones of any size
 	case ETDTowerType::Puffer:		return 0.40f;	// bombs land anywhere
 	case ETDTowerType::Eel:			return 0.50f;	// lightning is wild
@@ -324,7 +324,7 @@ float TD::WavePressureLatePart(int32 Wave)
 
 float TD::EndlessHealthFactor(int32 Wave)
 {
-	return FMath::Pow(1.08f, (float)FMath::Min(EndlessWaves(Wave), 800));	// capped well short of float overflow
+	return FMath::Pow(1.09f, (float)FMath::Min(EndlessWaves(Wave), 700));	// capped well short of float overflow
 }
 
 float TD::EndlessSpeedMultiplier(int32 Wave)

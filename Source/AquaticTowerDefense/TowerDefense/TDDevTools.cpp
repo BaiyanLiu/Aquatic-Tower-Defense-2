@@ -167,7 +167,7 @@ void ATDPlayerController::ATDExportIcons()
 {
 #if !UE_BUILD_SHIPPING
 	const FString Directory = FPaths::ProjectSavedDir() / TEXT("Icons");
-	const bool bOk = TDIcons::Export(Directory) && TDIcons::ExportCompare(Directory / TEXT("Compare"));
+	const bool bOk = TDIcons::Export(Directory);
 	UE_LOG(LogAquaticTowerDefense, Display, TEXT("ICONS exported to %s: %s"), *Directory, bOk ? TEXT("ok") : TEXT("failed"));
 #endif
 }
@@ -589,8 +589,10 @@ void FTDUITest::BuildScript()
 	Check(TEXT("FPS counter off"), [G]() { return !G()->IsShowingFps(); });
 	Do(TEXT("click VSync"), [Click]() { Click(EB::ToggleVSync, 0); });
 	Check(TEXT("VSync on"), [G]() { return G()->IsVSyncEnabled() && GEngine->GetGameUserSettings()->IsVSyncEnabled(); });
+	Check(TEXT("VSync greys out the frame rate limit"), [G, ButtonCenter]() { FVector2D Center; return !ButtonCenter(EB::SettingSlider, 2, Center) && GEngine->GetGameUserSettings()->GetFrameRateLimit() == 0.0f && G()->GetFrameRateLimit() == 240; });
 	Do(TEXT("click VSync again"), [Click]() { Click(EB::ToggleVSync, 0); });
 	Check(TEXT("VSync off"), [G]() { return !G()->IsVSyncEnabled(); });
+	Check(TEXT("VSync off brings the 240 limit back"), [ButtonCenter]() { FVector2D Center; return ButtonCenter(EB::SettingSlider, 2, Center) && FMath::IsNearlyEqual(GEngine->GetGameUserSettings()->GetFrameRateLimit(), 240.0f); });
 	Do(TEXT("restore 60 FPS"), [G]() { G()->SetFrameRateStep(TD::DefaultFrameRateStep); });
 	Do(TEXT("click Anti-aliasing"), [Click]() { Click(EB::ToggleAA, 0); });
 	Check(TEXT("sharp anti-aliasing on"), [G]() { return G()->IsSharpAA(); });
@@ -624,11 +626,11 @@ void FTDUITest::BuildScript()
 	Check(TEXT("Continue opens the slot picker (when there is a save)"), [G]() { return !G()->HasAnySave() || G()->GetMenu() == ETDMenu::Slots; });
 	Do(TEXT("slot picker: click Back"), [Click, G]() { if (G()->GetMenu() == ETDMenu::Slots) { Click(EB::SlotBack, 0); } });
 	Check(TEXT("slot picker Back returns to the main menu"), [G]() { return G()->GetMenu() == ETDMenu::Main; });
-	Do(TEXT("click Start new game"), [Click]() { Click(EB::MenuNewGame, 0); });
+	Do(TEXT("click New game"), [Click]() { Click(EB::MenuNewGame, 0); });
 	Check(TEXT("new game opens the setup screen"), [G]() { return G()->GetMenu() == ETDMenu::Setup; });
 	Do(TEXT("setup: click Back"), [Click]() { Click(EB::SetupBack, 0); });
 	Check(TEXT("setup Back returns to the main menu"), [G]() { return G()->GetMenu() == ETDMenu::Main; });
-	Do(TEXT("click Start new game again"), [Click]() { Click(EB::MenuNewGame, 0); });
+	Do(TEXT("click New game again"), [Click]() { Click(EB::MenuNewGame, 0); });
 	Do(TEXT("setup: pick the third map"), [Click]() { Click(EB::SetupMap, 2); });
 	Check(TEXT("setup: map picked"), [G]() { return G()->GetSetup().Map == 2; });
 	Do(TEXT("setup: Glass Reef on"), [Click]() { Click(EB::SetupMutator, (int32)ETDMutator::GlassReef); });
@@ -796,6 +798,23 @@ void FTDUITest::BuildScript()
 	});
 	Do(TEXT("let go of Alt, reselect the archerfish"), [P, ClickCell]() { P()->ATDHoldAlt(0); ClickCell(FIntPoint(11, 4)); });
 
+	// ---------------- advanced form: at the top level, two clicks to pick ----------------
+	Do(TEXT("level the archerfish to 30"), [TowerAt]()
+	{
+		ATDTower* T = TowerAt(FIntPoint(11, 4));
+		for (int32 Guard = 0; Guard < 200 && T->GetLevel() < TD::AdvancedFormLevel; ++Guard)
+		{
+			T->AddXp(1.0e6f);
+		}
+	});
+	Check(TEXT("archerfish can pick an advanced form"), [TowerAt]() { return TowerAt(FIntPoint(11, 4))->CanChooseAdvancedForm(); });
+	Do(TEXT("click Skills tab for the advanced form"), [Click]() { Click(EB::Tab, 2); });
+	Do(TEXT("click Archer School once"), [Click]() { Click(EB::ChooseForm, TD::AdvancedFormParam + 1); });
+	Check(TEXT("first click only arms the advanced form"), [P, TowerAt]() { return TowerAt(FIntPoint(11, 4))->GetAdvancedForm() == 0 && P()->GetArmedForm() == TD::AdvancedFormParam + 1; });
+	Do(TEXT("click Archer School again"), [Click]() { Click(EB::ChooseForm, TD::AdvancedFormParam + 1); });
+	Check(TEXT("archerfish became the Archer School"), [TowerAt]() { return TowerAt(FIntPoint(11, 4))->GetAdvancedForm() == 1 && !TowerAt(FIntPoint(11, 4))->CanChooseAdvancedForm(); });
+	Do(TEXT("back to the Stats tab"), [Click]() { Click(EB::Tab, 0); });
+
 	// ---------------- hotkeys on aura towers (they have skills and items like the attackers) ----------------
 	Do(TEXT("place a Humpback and an Acid Vent"), [G]()
 	{
@@ -956,7 +975,7 @@ void FTDUITest::BuildScript()
 	Do(TEXT("press Esc"), [WeakPC]() { WeakPC->SimMenuKey(); });
 	Do(TEXT("click Main menu"), [Click]() { Click(EB::MenuMainMenu, 0); });
 	Check(TEXT("main menu from pause"), [G]() { return G()->GetMenu() == ETDMenu::Main; });
-	Do(TEXT("click Start new game"), [Click]() { Click(EB::MenuNewGame, 0); });
+	Do(TEXT("click New game"), [Click]() { Click(EB::MenuNewGame, 0); });
 	PassSetup(TEXT("new game from the main menu"));
 
 	// ---------------- waves, creatures, preview ----------------
@@ -1101,7 +1120,7 @@ namespace
 		Column(15, 2, 12);
 		Add(10, 6, ETDTowerType::AcidVent);
 		Add(13, 8, ETDTowerType::Archerfish);
-		Add(13, 4, ETDTowerType::Sawfish);
+		Add(13, 4, ETDTowerType::Thresher);
 		Add(9, 10, ETDTowerType::Eel);
 		Add(1, 8, ETDTowerType::Lionfish);
 		Add(16, 8, ETDTowerType::Archerfish);
@@ -1109,7 +1128,7 @@ namespace
 		Add(12, 6, ETDTowerType::Humpback);
 		Add(13, 11, ETDTowerType::Eel);
 		Add(1, 4, ETDTowerType::Octopus);
-		Add(16, 4, ETDTowerType::Sawfish);
+		Add(16, 4, ETDTowerType::Thresher);
 		Add(4, 6, ETDTowerType::AcidVent);
 		Add(8, 6, ETDTowerType::Jelly);
 		Add(14, 6, ETDTowerType::Lionfish);
@@ -1130,11 +1149,11 @@ namespace
 	/** Order the adaptive builder buys towers in; it repeats after the last one */
 	const ETDTowerType BuildRotation[] = {
 		ETDTowerType::Mantis, ETDTowerType::Lionfish, ETDTowerType::Octopus, ETDTowerType::Mantis, ETDTowerType::Jelly,
-		ETDTowerType::Archerfish, ETDTowerType::Puffer, ETDTowerType::Sawfish, ETDTowerType::Eel, ETDTowerType::Lionfish,
-		ETDTowerType::Archerfish, ETDTowerType::Humpback, ETDTowerType::Puffer, ETDTowerType::Sawfish, ETDTowerType::AcidVent,
-		ETDTowerType::Eel, ETDTowerType::Mantis, ETDTowerType::Archerfish, ETDTowerType::Octopus, ETDTowerType::Sawfish,
+		ETDTowerType::Archerfish, ETDTowerType::Puffer, ETDTowerType::Thresher, ETDTowerType::Eel, ETDTowerType::Lionfish,
+		ETDTowerType::Archerfish, ETDTowerType::Humpback, ETDTowerType::Puffer, ETDTowerType::Thresher, ETDTowerType::AcidVent,
+		ETDTowerType::Eel, ETDTowerType::Mantis, ETDTowerType::Archerfish, ETDTowerType::Octopus, ETDTowerType::Thresher,
 		ETDTowerType::Eel, ETDTowerType::Humpback, ETDTowerType::Puffer, ETDTowerType::Archerfish, ETDTowerType::AcidVent,
-		ETDTowerType::Eel, ETDTowerType::Sawfish, ETDTowerType::Lionfish, ETDTowerType::Puffer, ETDTowerType::Eel,
+		ETDTowerType::Eel, ETDTowerType::Thresher, ETDTowerType::Lionfish, ETDTowerType::Puffer, ETDTowerType::Eel,
 	};
 	constexpr int32 BuildRotationCount = UE_ARRAY_COUNT(BuildRotation);
 
@@ -1256,6 +1275,7 @@ void FTDSim::Start()
 	{
 		M->DebugEnableBoons();
 	}
+	bTakeForms = !FParse::Param(FCommandLine::Get(), TEXT("ATDSimNoForms"));
 	UE_LOG(LogAquaticTowerDefense, Display, TEXT("SIM start: strategy %d, %d waves, time scale %.1f, enemy health %.0f%%"), Strategy, Waves, TimeScale, M->GetEnemyHealthPercent());
 }
 
@@ -1270,9 +1290,21 @@ void FTDSim::PickBoon()
 	ATDGameMode* M = GM(PC.Get());
 	const TArray<int32> Offer = M->GetBoonOffer();
 	int32 Pick = INDEX_NONE;
+	// -ATDSimCursed takes a cursed boon whenever one is on offer, to test what the curses do to a run
+	if (FParse::Param(FCommandLine::Get(), TEXT("ATDSimCursed")))
+	{
+		for (const int32 Boon : Offer)
+		{
+			if (TD::IsCursed((ETDBoon)Boon))
+			{
+				Pick = Boon;
+				break;
+			}
+		}
+	}
 	for (const ETDBoon Boon : Preference)
 	{
-		if (Offer.Contains((int32)Boon))
+		if (Pick == INDEX_NONE && Offer.Contains((int32)Boon))
 		{
 			Pick = (int32)Boon;
 			break;
@@ -1358,8 +1390,8 @@ void FTDSim::BuildAdaptive()
 		TSet<FIntPoint> OnRoute(Route);
 
 		ETDTowerType NextType = BuildRotation[RotationIndex % BuildRotationCount];
-		// -ATDSimNoSawfish builds Archerfish instead, to measure how much of the board's power is percentage bleed
-		if (NextType == ETDTowerType::Sawfish && FParse::Param(FCommandLine::Get(), TEXT("ATDSimNoSawfish")))
+		// -ATDSimNoThresher builds Archerfish instead, to measure how much of the board's power is percentage bleed
+		if (NextType == ETDTowerType::Thresher && FParse::Param(FCommandLine::Get(), TEXT("ATDSimNoThresher")))
 		{
 			NextType = ETDTowerType::Archerfish;
 		}
@@ -1564,6 +1596,20 @@ void FTDSim::ManageTowers()
 		if (!Tower || !Tower->CanProgress())
 		{
 			continue;
+		}
+
+		// take the free specialisation at TD::FormLevel and the advanced form at TD::AdvancedFormLevel, each picked at random,
+		// as a player would (-ATDSimNoForms plays without them)
+		if (bTakeForms)
+		{
+			if (Tower->CanChooseForm() && M->TryChooseForm(Tower, FMath::RandRange(1, 2)))
+			{
+				UE_LOG(LogAquaticTowerDefense, Display, TEXT("SIM form: %s Lv%d at wave %d takes form %d"), TD::Tower(Tower->GetTowerType()).Name, Tower->GetLevel(), M->GetWave(), Tower->GetForm());
+			}
+			if (Tower->CanChooseAdvancedForm() && M->TryChooseAdvancedForm(Tower, FMath::RandRange(1, 2)))
+			{
+				UE_LOG(LogAquaticTowerDefense, Display, TEXT("SIM form: %s Lv%d at wave %d takes advanced form %d of form %d"), TD::Tower(Tower->GetTowerType()).Name, Tower->GetLevel(), M->GetWave(), Tower->GetAdvancedForm(), Tower->GetForm());
+			}
 		}
 
 		// learn the cheapest available skill when there is spare money

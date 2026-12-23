@@ -42,7 +42,7 @@ namespace
 	constexpr uint64 PlatformKey = 1;
 	// (10-99 and 9000-9199 held the plain pips and badges before the low detail look was removed)
 	constexpr uint64 DetailedWallKeyBase = 20000;	// the walls with the detailed shapes: clear of the other merged keys, there are 256 link masks
-	constexpr uint64 SculptedWallKeyBase = 30000;	// the detailed walls with their rocks melted into one sculpted reef (atd.SculptedModels)
+	constexpr uint64 SculptedWallKeyBase = 30000;	// the detailed walls with their rocks melted into one sculpted reef
 	constexpr uint64 DetailedPipsKeyBase = 9200;	// the pips set in bezels, clear of the enemies' shadow blob (200)
 	constexpr uint64 DetailedFormBadgeKeyBase = 9300;	// + form (1 or 2) + 10 x advanced form (1 or 2)
 	constexpr uint64 DetailedMasteryKeyBase = 9400;	// + mastery rank (1-4)
@@ -75,7 +75,7 @@ namespace
 		case ETDTowerType::Mantis:		return ETDModel::Mantis;
 		case ETDTowerType::Octopus:		return ETDModel::Octopus;
 		case ETDTowerType::Lionfish:		return ETDModel::Lionfish;
-		case ETDTowerType::Sawfish:		return ETDModel::Sawfish;
+		case ETDTowerType::Thresher:		return ETDModel::Thresher;
 		case ETDTowerType::Humpback:	return ETDModel::Humpback;
 		case ETDTowerType::AcidVent:	return ETDModel::AcidVent;
 		default:						return ETDModel::Archerfish;
@@ -101,7 +101,7 @@ namespace
 	constexpr int32 MantisClubs = 0, MantisShell = 1, MantisEyes = 2;
 	constexpr int32 OctopusRough = 0, OctopusArms = 1, OctopusThrow = 2;
 	constexpr int32 LionfishVenom = 0, LionfishLingering = 1, LionfishForager = 2;
-	constexpr int32 SawfishSerrated = 0, SawfishTeeth = 1, SawfishSnout = 2;
+	constexpr int32 ThresherSerrated = 0, ThresherTeeth = 1, ThresherSnout = 2;
 	constexpr int32 HumpbackMelody = 0, HumpbackChannel = 1, HumpbackSongs = 2;
 	constexpr int32 VentAcid = 0, VentSilt = 1, VentGrowth = 2;
 }
@@ -480,6 +480,14 @@ void ATDTower::BuildTowerModel()
 	Options.Recolor = GhostRecolor(G);
 	Options.bShadows = !G;
 	const FTDModelInstance Model = TD::BuildModel(this, ModelBase, TowerModel(Type, ModelForm, ModelAdvanced), Options);
+	if (ModelForm != 0 && ModelAdvanced == 0)
+	{
+		// the two advanced forms it can take next are big models (about a third of a second each to build), so they're made ready now
+		for (int32 Next = 1; Next <= TD::FormsPerTower; ++Next)
+		{
+			TD::RequestModelAsync(TowerModel(Type, ModelForm, Next), Options.MinSize);
+		}
+	}
 	AnimPivot = Model.Find(TEXT("Anim"));
 	Spinner = Model.Find(TEXT("Spinner"));
 	Muzzle = Model.Find(TEXT("Muzzle"));
@@ -492,7 +500,6 @@ void ATDTower::BuildTowerModel()
 		Throwers.Add(Thrower);
 		ThrowKicks.Add(0.0f);
 	}
-	Blade = Model.Find(TEXT("Blade"));
 	for (USceneComponent* Tentacle : Model.FindAll(TEXT("Tentacle")))
 	{
 		Tentacles.Add(Tentacle);
@@ -576,7 +583,6 @@ void ATDTower::RebuildTowerModel()
 	Muzzle3 = nullptr;
 	Tail = nullptr;
 	Tail2 = nullptr;
-	Blade = nullptr;
 	Light = nullptr;
 	Throwers.Reset();
 	ThrowKicks.Reset();
@@ -586,7 +592,9 @@ void ATDTower::RebuildTowerModel()
 	Puffs.Reset();
 	PuffBases.Reset();
 
+	const double Start = FPlatformTime::Seconds();
 	BuildTowerModel();
+	UE_LOG(LogAquaticTowerDefense, Log, TEXT("Rebuilt the %s model for form %d / advanced %d in %.1f ms"), TD::Tower(Type).Name, Form, AdvancedForm, (FPlatformTime::Seconds() - Start) * 1000.0);
 }
 
 namespace
@@ -1135,15 +1143,14 @@ void ATDTower::ShowWallMesh()
 {
 	const uint8 Mask = WallLinks;
 	const int32 Variant = WallVariant(Cell);
-	const bool bSculpted = TD::UseSculptedModels();
-	const uint64 Key = WallMeshKey(Mask, Variant, bSculpted);
+	const uint64 Key = WallMeshKey(Mask, Variant, true);
 	const FTDMergedMesh* Merged = TD::FindMergedMesh(Key);
-	if (!Merged && bSculpted)
+	if (!Merged)
 	{
 		// melting the rocks into one reef takes 100-500 ms, far too long for a click: it's sculpted on a worker thread, and the wall
 		// shows its real mesh when that lands
 		TArray<FTDMergedPart> Parts;
-		BuildWallParts(Mask, Variant, bSculpted, Parts);
+		BuildWallParts(Mask, Variant, true, Parts);
 		TD::RequestMergedMeshAsync(Key, MoveTemp(Parts), [WeakThis = TWeakObjectPtr<ATDTower>(this), Mask]()
 		{
 			ATDTower* Tower = WeakThis.Get();
@@ -1155,14 +1162,14 @@ void ATDTower::ShowWallMesh()
 		// meanwhile it borrows a finished pattern: its straight links in its own look (the same rocks without the diagonal ridges, always
 		// there once the prewarm is done), then these links in another look, then the straight ones in another
 		const uint8 Straight = Mask & 0x0F;
-		Merged = TD::FindMergedMesh(WallMeshKey(Straight, Variant, bSculpted));
+		Merged = TD::FindMergedMesh(WallMeshKey(Straight, Variant, true));
 		for (int32 v = 1; v < WallVariants && !Merged; ++v)
 		{
-			Merged = TD::FindMergedMesh(WallMeshKey(Mask, (Variant + v) % WallVariants, bSculpted));
+			Merged = TD::FindMergedMesh(WallMeshKey(Mask, (Variant + v) % WallVariants, true));
 		}
 		for (int32 v = 1; v < WallVariants && !Merged; ++v)
 		{
-			Merged = TD::FindMergedMesh(WallMeshKey(Straight, (Variant + v) % WallVariants, bSculpted));
+			Merged = TD::FindMergedMesh(WallMeshKey(Straight, (Variant + v) % WallVariants, true));
 		}
 		if (!Merged && WallParts.Num() > 0)
 		{
@@ -1175,12 +1182,6 @@ void ATDTower::ShowWallMesh()
 			BuildWallParts(Mask, Variant, false, Plain);
 			Merged = &TD::GetMergedMesh(WallMeshKey(Mask, Variant, false), Plain);
 		}
-	}
-	if (!Merged)
-	{
-		TArray<FTDMergedPart> Parts;
-		BuildWallParts(Mask, Variant, bSculpted, Parts);
-		Merged = &TD::GetMergedMesh(Key, Parts);
 	}
 
 	if (WallParts.Num() == 1 && WallParts[0] && WallParts[0]->GetStaticMesh() == Merged->Mesh)
@@ -1201,10 +1202,6 @@ void ATDTower::ShowWallMesh()
 void ATDTower::PrewarmBoardMeshes()
 {
 	TD::PrewarmShadowMesh(PlatformMesh());
-	if (!TD::UseSculptedModels())
-	{
-		return;
-	}
 	for (int32 Straight = 0; Straight < 16; ++Straight)
 	{
 		for (int32 Variant = 0; Variant < WallVariants; ++Variant)
@@ -1311,7 +1308,7 @@ void ATDTower::RecalculateStats()
 	const bool bMantis = Type == ETDTowerType::Mantis;
 	const bool bOctopus = Type == ETDTowerType::Octopus;
 	const bool bLionfish = Type == ETDTowerType::Lionfish;
-	const bool bSawfish = Type == ETDTowerType::Sawfish;
+	const bool bThresher = Type == ETDTowerType::Thresher;
 	const bool bHumpback = Type == ETDTowerType::Humpback;
 	const bool bVent = Type == ETDTowerType::AcidVent;
 
@@ -1336,7 +1333,7 @@ void ATDTower::RecalculateStats()
 	Stats.Rate = TD::TowerRate(Type, Level) * (1.0f + Bonus.Get(ETDAffix::RatePct) + (bArcherfish ? 0.15f * R(ArcherfishQuickSpit) : 0.0f));
 
 	const float SkillRange = (bJelly ? 0.15f * R(JellyWideBloom) : 0.0f) + (bOctopus ? 0.1f * R(OctopusThrow) : 0.0f)
-		+ (bSawfish ? 0.15f * R(SawfishSnout) : 0.0f) + (bHumpback ? 0.15f * R(HumpbackChannel) : 0.0f);
+		+ (bThresher ? 0.15f * R(ThresherSnout) : 0.0f) + (bHumpback ? 0.15f * R(HumpbackChannel) : 0.0f);
 	Stats.Range = (Type != ETDTowerType::Wall)
 		? (TD::TowerRange(Type, Level) + Bonus.Get(ETDAffix::Range) + SkillRange) * (1.0f + Bonus.Get(ETDAffix::RangePct))
 		: 0.0f;
@@ -1373,9 +1370,9 @@ void ATDTower::RecalculateStats()
 	}
 
 	// bleed: sawfish (percent of current health every 0.5s), item affix
-	if (bSawfish)
+	if (bThresher)
 	{
-		Stats.BleedPercent = 1.5f + 0.1f * (Level - 1) + 0.5f * R(SawfishSerrated);
+		Stats.BleedPercent = 1.5f + 0.1f * (Level - 1) + 0.5f * R(ThresherSerrated);
 		Stats.BleedDuration = 3.0f;
 	}
 	if (Bonus.Get(ETDAffix::Bleed) > 0.0f)
@@ -1386,7 +1383,7 @@ void ATDTower::RecalculateStats()
 
 	Stats.OnHitSlow = FMath::Min(0.6f, Bonus.Get(ETDAffix::OnHitSlow));
 	Stats.ExtraSplash = bPuffer ? 0.0f : Bonus.Get(ETDAffix::Splash);
-	Stats.ExtraChain = (bEel ? 0 : FMath::RoundToInt(Bonus.Get(ETDAffix::Chain))) + (bSawfish ? TD::SkillCount(GetSkillRank(SawfishTeeth)) : 0);
+	Stats.ExtraChain = (bEel ? 0 : FMath::RoundToInt(Bonus.Get(ETDAffix::Chain))) + (bThresher ? TD::SkillCount(GetSkillRank(ThresherTeeth)) : 0);
 	Stats.StunChance = (bEel ? 0.06f * R(EelParalyze) : 0.0f) + (bPuffer ? 0.07f * R(PufferConcussion) : 0.0f) + (bMantis ? 1.0f : 0.0f)
 		+ FMath::Max(0.0f, Bonus.Get(ETDAffix::Stun));
 	Stats.ArmoredBonus = (bEel ? 0.2f * R(EelConductor) : 0.0f) + FMath::Max(0.0f, Bonus.Get(ETDAffix::ArmoredDamage));
@@ -1464,7 +1461,7 @@ void ATDTower::RecalculateStats()
 				Stats.PoisonPerTick *= 0.85f;
 			}
 			break;
-		case ETDTowerType::Sawfish:
+		case ETDTowerType::Thresher:
 			if (bFirst)		// Ripper
 			{
 				Stats.Rate *= 0.8f;
@@ -1631,7 +1628,7 @@ FString ATDTower::GetSpecialText() const
 	case ETDTowerType::Mantis:		return FString::Printf(TEXT("Punches stun for %.1fs, crawling only"), MantisStun);
 	case ETDTowerType::Octopus:		return FString::Printf(TEXT("Throws at %d enemies per volley"), 1 + TD::SkillCount(GetSkillRank(OctopusArms)));
 	case ETDTowerType::Lionfish:		return FString::Printf(TEXT("Poison: %.1f damage every 0.5s for %.1fs"), Stats.PoisonPerTick, Stats.PoisonDuration);
-	case ETDTowerType::Sawfish:		return FString::Printf(TEXT("Bleed: %.1f%% of current health every 0.5s for %.0fs"), Stats.BleedPercent, Stats.BleedDuration);
+	case ETDTowerType::Thresher:		return FString::Printf(TEXT("Bleed: %.1f%% of current health every 0.5s for %.0fs"), Stats.BleedPercent, Stats.BleedDuration);
 	case ETDTowerType::Humpback:	return FString::Printf(TEXT("Aura: +%d%% attack speed, +%d%% damage"), FMath::RoundToInt(Stats.AuraRate * 100), FMath::RoundToInt(Stats.AuraDamage * 100));
 	case ETDTowerType::AcidVent:	return FString::Printf(TEXT("Aura: strips %d armor%s"), FMath::RoundToInt(-Stats.AuraArmor),
 		Stats.AuraSlow < 1.0f ? *FString::Printf(TEXT(", slows %d%%"), FMath::RoundToInt((1.0f - Stats.AuraSlow) * 100)) : TEXT(""));
@@ -2116,8 +2113,9 @@ int32 ATDTower::GetSellValue(int32 CurrentBuildPhaseId, bool bInBuildPhase) cons
 	// the refund follows the price actually paid: a wall bought before Coral Masons or Brittle Coral keeps its old value
 	// (capped at the listed price, for saves from before skill spending was tracked)
 	const int32 Paid = TotalSpent - SkillSpent;
-	const int32 Price = Paid > 0 ? FMath::Min(Paid, GetDef().Cost) : TD::TowerCost(Type);
-	// Abyss 5 and Gilded Shackles cut every refund except the full one in the build phase the tower was bought
+	// (Gilded Shackles raises the listed price, so the cap follows whichever price is higher)
+	const int32 Price = Paid > 0 ? FMath::Min(Paid, FMath::Max(GetDef().Cost, TD::TowerCost(Type))) : TD::TowerCost(Type);
+	// Abyss 5 cuts every refund except the full one in the build phase the tower was bought
 	return TD::RunSellValue(Price, Level, Stats.SellBonus, SkillSpent, TotalSpent, bFullRefund);
 }
 
@@ -2214,7 +2212,7 @@ FTDHit ATDTower::MakeHit(float DamageScale) const
 		Hit.SlowFactor = FMath::Min(Hit.SlowFactor, 0.75f);
 		Hit.SlowDuration = FMath::Max(Hit.SlowDuration, Hit.PoisonDuration);
 	}
-	if (Type == ETDTowerType::Sawfish && Form == 1)
+	if (Type == ETDTowerType::Thresher && Form == 1)
 	{
 		Hit.BleedingBonus = 1.0f;	// Ripper
 	}
@@ -2475,7 +2473,7 @@ void ATDTower::Tick(float DeltaTime)
 
 		// turrets kick back along their aim when they fire, lean into a wind-up just before, and breathe gently while idle
 		const bool bTurret = Type == ETDTowerType::Archerfish || Type == ETDTowerType::Mantis || Type == ETDTowerType::Octopus
-			|| Type == ETDTowerType::Sawfish || Type == ETDTowerType::Puffer || Type == ETDTowerType::Lionfish || Type == ETDTowerType::Eel;
+			|| Type == ETDTowerType::Thresher || Type == ETDTowerType::Puffer || Type == ETDTowerType::Lionfish || Type == ETDTowerType::Eel;
 		if (bTurret)
 		{
 			const FRotator Rot = PivotRotation;
@@ -2488,7 +2486,7 @@ void ATDTower::Tick(float DeltaTime)
 			case ETDTowerType::Mantis:	KickBack = -5.0f; WindBack = 3.0f; break;
 			case ETDTowerType::Puffer:	KickBack = 4.0f; break;
 			case ETDTowerType::Octopus:	KickBack = 1.5f; WindBack = 1.0f; break;
-			case ETDTowerType::Sawfish:	WindBack = 2.0f; break;
+			case ETDTowerType::Thresher:	WindBack = 2.0f; break;
 			case ETDTowerType::Eel:		WindBack = 2.0f; break;
 			default:					break;
 			}
@@ -2551,7 +2549,7 @@ void ATDTower::Tick(float DeltaTime)
 			PoseRotation(Tail, FQuat(FVector::YAxisVector, IdleSin(AnimTime * 1.2f) * 0.06f + Windup * 0.12f - Kick * 0.22f));
 			PoseLocationScale(Tail, Tail->GetRelativeLocation(), FVector(1.0f, 1.0f + 0.25f * FMath::Max(0.0f, Kick) - 0.08f * Windup, 1.0f));
 		}
-		else if (Type == ETDTowerType::Sawfish)
+		else if (Type == ETDTowerType::Thresher)
 		{
 			// the thresher shark attacks with its long tail: it cocks the tail down and to the side in the wind-up, then whips
 			// it up over its back and across. The slashing forms (and the Cyclone) whip much harder.
@@ -2599,7 +2597,7 @@ void ATDTower::Tick(float DeltaTime)
 				Sway = FQuat(FVector::XAxisVector, FMath::DegreesToRadians(Side * (-14.0f + IdleSin(AnimTime * 1.5f) * 5.0f)))
 					* FQuat(FVector::ZAxisVector, FMath::DegreesToRadians(Side * (-58.0f - Kick * 16.0f + Windup * 12.0f + IdleSin(AnimTime * 1.5f + 1.0f) * 5.0f)));
 				break;
-			case ETDTowerType::Sawfish:
+			case ETDTowerType::Thresher:
 				Sway = FQuat(FVector::XAxisVector, Side * (IdleSin(AnimTime * 1.3f) * 0.12f + Kick * 0.1f));
 				break;
 			case ETDTowerType::Archerfish:	// pectoral fins paddle, in pairs (left, right) for each fish, and flare on a shot
@@ -2711,7 +2709,7 @@ void ATDTower::Tick(float DeltaTime)
 	switch (Type)
 	{
 	case ETDTowerType::Archerfish:	FireArcherfish(Target); break;
-	case ETDTowerType::Sawfish:	FireSawfish(Target); break;
+	case ETDTowerType::Thresher:	FireThresher(Target); break;
 	case ETDTowerType::Jelly:	FireJelly(); break;
 	case ETDTowerType::Puffer:	FirePuffer(Target); break;
 	case ETDTowerType::Eel:		FireEel(Target); break;
@@ -2808,7 +2806,7 @@ void ATDTower::FireArcherfish(ATDEnemy* Target)
 	FireProjectile(Target, Pierce + (Form == 2 ? 2 : 0));
 }
 
-void ATDTower::FireSawfish(ATDEnemy* Target)
+void ATDTower::FireThresher(ATDEnemy* Target)
 {
 	if (Adv == ETDAdvForm::Cyclone)
 	{

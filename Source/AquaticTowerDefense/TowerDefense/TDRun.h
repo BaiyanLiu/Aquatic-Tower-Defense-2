@@ -49,12 +49,12 @@ enum class ETDBoon : uint8
 	// cursed boons: a strong upside, a lasting drawback, and extra score multiplier
 	BloodTide,			// towers +30% damage; leaks cost +1 life each
 	KrakensPact,		// another normal boon offer right away; lose 5 lives now
-	GildedShackles,		// +60% pearls from kills; sell refunds halved
-	FrenziedCurrents,	// towers +25% attack speed; creatures 10% faster
+	GildedShackles,		// +60% pearls from kills; towers (not walls) cost 25% more
+	FrenziedCurrents,	// towers +25% attack speed; creatures have 15% more health
 	BrittleCoral,		// Coral Walls cost 1 pearl; towers can't be built onto walls
-	HungryDeep,			// drops roll one rarity higher; storage holds 15 fewer items
+	HungryDeep,			// drops come 15 item levels higher; storage holds 15 fewer items
 	SirensDebt,			// +3 skill points on every tower (now and built later); skill ranks cost 25% more
-	Eclipse,			// towers +20% range; the next-wave preview is hidden
+	Eclipse,			// towers +20% range; towers attack 10% slower
 	Count
 };
 
@@ -80,8 +80,8 @@ struct FTDRunRules
 	bool AddsFlyerGroups() const { return Tier >= 3; }
 	/** A4 or Poor Waters: no pearls for clearing a wave */
 	bool HasWaveClearPearls() const { return Tier < 4 && !Has(ETDMutator::PoorWaters); }
-	/** A5 and Gilded Shackles: sell refunds halved, a quarter with both (the full refund in the build phase a tower was bought stays) */
-	float SellRefundScale() const { return (Tier >= 5 ? 0.5f : 1.0f) * (Has(ETDBoon::GildedShackles) ? 0.5f : 1.0f); }
+	/** A5: sell refunds halved (the full refund in the build phase a tower was bought stays) */
+	float SellRefundScale() const { return Tier >= 5 ? 0.5f : 1.0f; }
 
 	// ---- mutators ----
 
@@ -90,8 +90,8 @@ struct FTDRunRules
 	/** Swarm: creature count factor of a regular group (and the health share of each creature) */
 	bool IsSwarm() const { return Has(ETDMutator::Swarm); }
 	float ArmorScale() const { return Has(ETDMutator::ArmoredTide) ? 1.5f : 1.0f; }
-	/** Frenzied Currents: creatures move faster */
-	float EnemySpeedScale() const { return Has(ETDBoon::FrenziedCurrents) ? 1.1f : 1.0f; }
+	/** Frenzied Currents: creatures have more health */
+	float EnemyHealthScale() const { return Has(ETDBoon::FrenziedCurrents) ? 1.15f : 1.0f; }
 	/** Rising Tide: creatures of wave N move 1 + 0.01 N times as fast, at most twice as fast */
 	float RisingTideScale(int32 Wave) const { return Has(ETDMutator::RisingTide) ? 1.0f + FMath::Min(1.0f, 0.01f * FMath::Max(0, Wave)) : 1.0f; }
 	/** Fixed Towers: no selling after the build phase a tower was bought in */
@@ -103,7 +103,7 @@ struct FTDRunRules
 	// ---- boons ----
 
 	float DamageScale() const { return (Has(ETDBoon::SharpenedReef) ? 1.15f : 1.0f) * (Has(ETDBoon::BloodTide) ? 1.3f : 1.0f); }
-	float RateScale() const { return (Has(ETDBoon::TidalFury) ? 1.12f : 1.0f) * (Has(ETDBoon::FrenziedCurrents) ? 1.25f : 1.0f); }
+	float RateScale() const { return (Has(ETDBoon::TidalFury) ? 1.12f : 1.0f) * (Has(ETDBoon::FrenziedCurrents) ? 1.25f : 1.0f) * (Has(ETDBoon::Eclipse) ? 0.9f : 1.0f); }
 	float RangeScale() const { return (Has(ETDBoon::LongSight) ? 1.08f : 1.0f) * (Has(ETDBoon::Eclipse) ? 1.2f : 1.0f); }
 	float XpBonus() const { return Has(ETDBoon::ScholarsTide) ? 0.30f : 0.0f; }
 	float KillPearlScale() const { return (Has(ETDBoon::BountyHunters) ? 1.25f : 1.0f) * (Has(ETDBoon::GildedShackles) ? 1.6f : 1.0f); }
@@ -111,16 +111,20 @@ struct FTDRunRules
 	float UpgradeCostScale() const { return Has(ETDBoon::CheapUpgrades) ? 0.85f : 1.0f; }
 	/** Skill ranks (Cheap Upgrades, Siren's Debt) */
 	float SkillCostScale() const { return UpgradeCostScale() * (Has(ETDBoon::SirensDebt) ? 1.25f : 1.0f); }
-	/** Rarity steps added to every drop (Lucky Find, Hungry Deep) */
-	int32 DropRarityBonus() const { return (Has(ETDBoon::LuckyFind) ? 1 : 0) + (Has(ETDBoon::HungryDeep) ? 1 : 0); }
+	/** Rarity steps added to every drop (Lucky Find) */
+	int32 DropRarityBonus() const { return Has(ETDBoon::LuckyFind) ? 1 : 0; }
+	/** Item levels added to every drop (Hungry Deep) */
+	int32 DropLevelBonus() const { return Has(ETDBoon::HungryDeep) ? 15 : 0; }
+	/** Gilded Shackles: price factor of every tower but the Coral Wall */
+	float TowerCostScale() const { return Has(ETDBoon::GildedShackles) ? 1.25f : 1.0f; }
 	/** Storage slots taken away (Hungry Deep) */
 	int32 StorageCut() const { return Has(ETDBoon::HungryDeep) ? 15 : 0; }
 	/** Brittle Coral: towers can't replace a Coral Wall */
 	bool CanBuildOntoWalls() const { return !Has(ETDBoon::BrittleCoral); }
 	/** Siren's Debt: free skill points for every tower */
 	int32 FreeSkillPoints() const { return Has(ETDBoon::SirensDebt) ? 3 : 0; }
-	/** Eclipse (cursed boon) and Murky Water (mutator): the next-wave preview is hidden */
-	bool ShowsWavePreview() const { return !Has(ETDBoon::Eclipse) && !Has(ETDMutator::MurkyWater); }
+	/** Murky Water (mutator): the next-wave preview is hidden */
+	bool ShowsWavePreview() const { return !Has(ETDMutator::MurkyWater); }
 	float DropChanceScale() const { return (Has(ETDBoon::TreasureCurrents) ? 1.4f : 1.0f) * (Has(ETDBoon::LuckyFind) ? 0.7f : 1.0f); }
 	float BossDamageBonus() const { return Has(ETDBoon::GiantSlayer) ? 0.40f : 0.0f; }
 	float DotScale() const { return Has(ETDBoon::VenomBloom) ? 1.30f : 1.0f; }

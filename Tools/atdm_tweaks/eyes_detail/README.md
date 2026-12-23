@@ -1,6 +1,6 @@
 # Archerfish-style eyes and finer detail for the creature towers
 
-`python run.py ../../../Content/ATDModels out` (needs numpy and scipy) rewrites the Jelly, Puffer, Eel, Mantis, Octopus, Lionfish, Sawfish,
+`python run.py ../../../Content/ATDModels out` (needs numpy and scipy) rewrites the Jelly, Puffer, Eel, Mantis, Octopus, Lionfish,
 Humpback and Acid Vent towers and their forms:
 
 - `apply.py` / `eyes.py`: takes out each old cartoon eye (every part lying wholly inside a sphere round it, on every level of detail) and adds an

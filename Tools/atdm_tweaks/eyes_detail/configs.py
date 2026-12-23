@@ -13,15 +13,14 @@ FAM = {
  'Eel': mirror(pivot=1, C=(20.5, 9.5, 119), R=6.0, maxsize=10, r=4.6, H=(14, 0, 118)),
  'Octopus': mirror(pivot=1, C=(20.5, 16.8, 39.5), R=7.6, maxsize=13, r=5.0, H=(12, 0, 38), slit=True, sink=0.0),
  'Lionfish': mirror(pivot=1, C=(22, 10, 10), R=7.2, maxsize=11, r=4.6, H=(10, 0, 10)),
- 'Sawfish': mirror(pivot=1, C=(19.5, 12.8, 21.8), R=3.6, maxsize=6, r=3.4, H=(10, 0, 14)),
  'Humpback': mirror(pivot=1, C=(10.5, 21, 68.2), R=4.6, maxsize=8, r=3.9, H=(8, 0, 66), iris=0x4a2e1c),
 }
 MANTIS = [dict(pivot=p, C=(1, 0, 16), R=9.6, maxsize=17, r=6.0, S=(2.5, 0, 16.5), N=(1, 0, 0.15), sink=0.0, cap=0x7fd8cc, socket=0x3c6c98) for p in (4, 5)]
 FAM['Mantis'] = MANTIS
 FORMS = {'Puffer': ['PufferCluster', 'PufferLobber'], 'Eel': ['EelStorm', 'EelOverload'], 'Mantis': ['MantisSmasher', 'MantisSpearer'],
- 'Octopus': ['OctopusJuggler', 'OctopusBlueRinged'], 'Lionfish': ['LionfishCloud', 'LionfishParalytic'], 'Sawfish': ['SawfishRipper', 'SawfishSweeper'],
+ 'Octopus': ['OctopusJuggler', 'OctopusBlueRinged'], 'Lionfish': ['LionfishCloud', 'LionfishParalytic'],
  'Humpback': ['HumpbackSonar', 'HumpbackChorus']}
-OVR = {'PufferLobber': {'dC': (3.5, 1.3, 3.4)}, 'SawfishRipper': {'iris': 0xe0481c}, 'EelStorm': {'iris': 0x58c8e8}, 'EelOverload': {'iris': 0xf08a28}}
+OVR = {'PufferLobber': {'dC': (3.5, 1.3, 3.4)}, 'EelStorm': {'iris': 0x58c8e8}, 'EelOverload': {'iris': 0xf08a28}}
 def for_model(fam, n):
     E = [dict(e) for e in FAM[fam]]; o = OVR.get(n, {})
     for e in E:

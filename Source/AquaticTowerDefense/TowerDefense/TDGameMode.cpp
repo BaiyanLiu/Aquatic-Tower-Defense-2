@@ -426,9 +426,10 @@ void ATDGameMode::SpawnEnemy(const FPendingSpawn& Spawn, FWaveRun& Run)
 	ATDEnemy* Enemy = GetWorld()->SpawnActor<ATDEnemy>(ATDEnemy::StaticClass(), TD::CellToWorld(TD::SpawnCell()), FRotator::ZeroRotator, Params);
 	if (Enemy)
 	{
-		Enemy->InitEnemy(Type, Run.HealthMultiplier * EnemyHealthPercent / 100.0f * Spawn.HealthScale, Run.Number, Grid);
-		// Frenzied Currents (cursed boon) and Rising Tide (mutator)
-		const float SpeedScale = TD::Run().EnemySpeedScale() * TD::Run().RisingTideScale(Run.Number);
+		// (Frenzied Currents, a cursed boon: more health)
+		Enemy->InitEnemy(Type, Run.HealthMultiplier * EnemyHealthPercent / 100.0f * Spawn.HealthScale * TD::Run().EnemyHealthScale(), Run.Number, Grid);
+		// Rising Tide (mutator)
+		const float SpeedScale = TD::Run().RisingTideScale(Run.Number);
 		if (SpeedScale != 1.0f)
 		{
 			Enemy->ScaleSpeed(SpeedScale);
@@ -711,7 +712,7 @@ void ATDGameMode::OnEnemyKilled(ATDEnemy* Enemy, ATDTower* Killer)
 		if (FMath::FRand() < FMath::Min(1.0f, DropChance))
 		{
 			ETDRarity Rarity = TD::RollRarity(ItemLevel, (Def.bBoss && Dropped == 0) ? ETDRarity::Epic : ETDRarity::Common);
-			// Lucky Find and Hungry Deep roll better drops
+			// Lucky Find rolls better drops
 			Rarity = (ETDRarity)FMath::Min((int32)ETDRarity::Legendary, (int32)Rarity + Rules.DropRarityBonus());
 			const FVector Offset = FRotator(0, Dropped * 120.0f, 0).RotateVector(FVector(Dropped > 0 ? 40.0f : 0.0f, 0, 0));
 
@@ -727,7 +728,8 @@ void ATDGameMode::OnEnemyKilled(ATDEnemy* Enemy, ATDTower* Killer)
 				continue;
 			}
 
-			const FTDItem Item = MakeDropItem(ItemLevel, Rarity, false);
+			// (Hungry Deep: drops come at a higher item level)
+			const FTDItem Item = MakeDropItem(ItemLevel + Rules.DropLevelBonus(), Rarity, false);
 			ATDPickup::Spawn(GetWorld(), Enemy->GetActorLocation() + Offset, Item);
 			TDAudio::Play(this, ETDSound::ItemDrop);
 			UE_LOG(LogAquaticTowerDefense, Log, TEXT("Drop from %s (wave %d): %s %s (item level %d)"), Def.Name, Enemy->GetWave(), TD::RarityName(Rarity), *Item.Name, Item.Level);
@@ -1286,12 +1288,12 @@ void ATDGameMode::SetupDemo(int32 Waves)
 	ATDTower* Mantis = TryPlaceTower(FIntPoint(2, 3), ETDTowerType::Mantis, true);
 	ATDTower* Octopus = TryPlaceTower(FIntPoint(9, 8), ETDTowerType::Octopus, true);
 	ATDTower* Lionfish = TryPlaceTower(FIntPoint(6, 6), ETDTowerType::Lionfish, true);
-	ATDTower* Sawfish = TryPlaceTower(FIntPoint(10, 3), ETDTowerType::Sawfish, true);
+	ATDTower* Thresher = TryPlaceTower(FIntPoint(10, 3), ETDTowerType::Thresher, true);
 	TryPlaceTower(FIntPoint(6, 8), ETDTowerType::Humpback, true);
 	TryPlaceTower(FIntPoint(4, 6), ETDTowerType::AcidVent, true);
 	TryPlaceTower(FIntPoint(14, 5), ETDTowerType::AcidVent, true);
 	TryPlaceTower(FIntPoint(12, 7), ETDTowerType::Lionfish, true);
-	TryPlaceTower(FIntPoint(16, 4), ETDTowerType::Sawfish, true);
+	TryPlaceTower(FIntPoint(16, 4), ETDTowerType::Thresher, true);
 	if (Octopus)
 	{
 		TryLearnSkill(Octopus, 1);
@@ -1300,9 +1302,9 @@ void ATDGameMode::SetupDemo(int32 Waves)
 	{
 		TryLearnSkill(Lionfish, 2);
 	}
-	if (Sawfish)
+	if (Thresher)
 	{
-		TryLearnSkill(Sawfish, 0);
+		TryLearnSkill(Thresher, 0);
 	}
 	if (Mantis)
 	{
@@ -2257,34 +2259,6 @@ void ATDGameMode::SetSharpAA(bool bSharp)
 	SaveSettings();
 }
 
-void ATDGameMode::SetHDIcons(bool bOn)
-{
-	bHDIcons = bOn;
-	ApplyArtSettings();
-	SaveSettings();
-}
-
-void ATDGameMode::SetHDInterface(bool bOn)
-{
-	bHDInterface = bOn;
-	ApplyArtSettings();
-	SaveSettings();
-}
-
-void ATDGameMode::ApplyArtSettings() const
-{
-	auto SetIfDifferent = [](const TCHAR* Name, int32 Value)
-	{
-		IConsoleVariable* Var = IConsoleManager::Get().FindConsoleVariable(Name);
-		if (Var && Var->GetInt() != Value)
-		{
-			Var->Set(Value, ECVF_SetByGameSetting);
-		}
-	};
-	SetIfDifferent(TEXT("atd.DetailedIcons"), bHDIcons ? 2 : 1);
-	SetIfDifferent(TEXT("atd.DetailedUI"), bHDInterface ? 1 : 0);
-}
-
 void ATDGameMode::ApplyAntiAliasing() const
 {
 	if (IConsoleVariable* AA = IConsoleManager::Get().FindConsoleVariable(TEXT("r.AntiAliasingMethod")))
@@ -2370,8 +2344,6 @@ void ATDGameMode::LoadSettings()
 		FrameRateStep = FMath::Clamp(Loaded->FrameRateStep, 0, TD::FrameRateStepCount - 1);
 		bShowFps = Loaded->bShowFps;
 		bVSync = Loaded->bVSync;
-		bHDIcons = Loaded->bHDIcons;
-		bHDInterface = Loaded->bHDInterface;
 		// (the saved all-ranges switch is ignored: the setting was removed, ranges show for the selection and while Alt is held)
 		SfxVolume = FMath::Clamp(Loaded->SfxVolume, 0.0f, 100.0f);
 		MusicVolume = FMath::Clamp(Loaded->MusicVolume, 0.0f, 100.0f);
@@ -2403,14 +2375,14 @@ void ATDGameMode::LoadSettings()
 	++BindingsVersion;
 	ApplyDisplaySettings();
 	ApplyAntiAliasing();
-	ApplyArtSettings();
 }
 
 void ATDGameMode::ApplyDisplaySettings()
 {
 	if (UGameUserSettings* UserSettings = GEngine ? GEngine->GetGameUserSettings() : nullptr)
 	{
-		UserSettings->SetFrameRateLimit((float)GetFrameRateLimit());
+		// VSync paces the frames itself: the chosen limit is kept but only applies with VSync off (the settings grey it out)
+		UserSettings->SetFrameRateLimit(bVSync ? 0.0f : (float)GetFrameRateLimit());
 		UserSettings->SetVSyncEnabled(bVSync);
 		UserSettings->ApplyNonResolutionSettings();
 		UserSettings->SaveSettings();
@@ -2471,8 +2443,6 @@ void ATDGameMode::SaveSettings()
 		Save->bVSync = bVSync;
 		Save->bShowAllRanges = false;	// kept in the save format only so old settings files still load
 		Save->bSharpAA = bSharpAA;
-		Save->bHDIcons = bHDIcons;
-		Save->bHDInterface = bHDInterface;
 		Save->SfxVolume = SfxVolume;
 		Save->MusicVolume = MusicVolume;
 		Save->AutoSalvage = 0;	// kept in the save format only so old settings files still load

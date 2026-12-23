@@ -228,7 +228,7 @@ public:
 	UFUNCTION(Exec)
 	void ATDExportIcons();
 
-	/** Console helper: writes one icon family (ETDIcon number) at the current atd.DetailedIcons level to Saved/Icons/Family_<Kind>.png, then quits with -ATDIconQuit */
+	/** Console helper: writes one icon family (ETDIcon number) to Saved/Icons/Family_<Kind>.png, then quits with -ATDIconQuit */
 	UFUNCTION(Exec)
 	void ATDIconSheet(int32 Kind = 6, int32 Cell = 256, int32 Columns = 5);
 

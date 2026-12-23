@@ -221,17 +221,7 @@ namespace
 		return Slot;
 	}
 
-	// ---------------------------------------------------------------- detailed look (atd.DetailedUI): painted rims and lips
-
-	TAutoConsoleVariable<int32> CVarDetailedUI(
-		TEXT("atd.DetailedUI"),
-		1,
-		TEXT("1 draws the interface with the detailed look: nacre rims, glass buttons and meters, recessed item wells tinted by rarity; 0 the plain shapes."));
-
-	bool DetailedUI()
-	{
-		return CVarDetailedUI.GetValueOnGameThread() != 0;
-	}
+	// ---------------------------------------------------------------- painted rims and lips
 
 	/** A per-point function (linear colour, straight alpha) 4x supersampled into premultiplied texels, so filtering never darkens edges */
 	TArray<FLinearColor> PaintPremultiplied(int32 Size, TFunctionRef<FLinearColor(float X, float Y)> Paint)
@@ -1055,8 +1045,6 @@ bool ATDHUD::HandleClick(const FVector2D& ScreenPos)
 		case EButton::ToggleShowFps:	GameMode->SetShowFps(!GameMode->IsShowingFps()); break;
 		case EButton::ToggleVSync:		GameMode->SetVSync(!GameMode->IsVSyncEnabled()); break;
 		case EButton::ToggleAA:			GameMode->SetSharpAA(!GameMode->IsSharpAA()); break;
-		case EButton::ToggleHDIcons:	GameMode->SetHDIcons(!GameMode->IsHDIcons()); break;
-		case EButton::ToggleHDInterface:	GameMode->SetHDInterface(!GameMode->IsHDInterface()); break;
 
 		case EButton::MenuControls:		GameMode->OpenControls(); break;
 		case EButton::BindKey:			GameMode->StartRebinding(Btn.Param); break;
@@ -1319,12 +1307,9 @@ void ATDHUD::Panel(const FBox2D& Rect, const FLinearColor& Color, bool bBlocksMo
 			const float C = FMath::Min(FMath::RoundToFloat(R), FMath::FloorToFloat((float)FMath::Min(Sheen.GetSize().X, Sheen.GetSize().Y) * 0.5f));
 			WaveStrip((float)Sheen.Min.X + C, (float)Sheen.Max.X - C, (float)Sheen.Max.Y, RippleH, true, SheenColor, (float)FMath::Fmod(Now() * 0.015, 1.0));
 		}
-		if (DetailedUI())
-		{
-			// the glass's lit inner lip and a thin nacre rim (framed panels draw a slightly wider one over it)
-			InnerLip(Rect, R, 3.5f * UIScale, 0.35f);
-			NacreRim(Rect, PanelEdge, R, 1.8f * UIScale);
-		}
+		// the glass's lit inner lip and a thin nacre rim (framed panels draw a slightly wider one over it)
+		InnerLip(Rect, R, 3.5f * UIScale, 0.35f);
+		NacreRim(Rect, PanelEdge, R, 1.8f * UIScale);
 	}
 	if (bBlocksMouse)
 	{
@@ -1339,16 +1324,9 @@ void ATDHUD::FramedPanel(const FBox2D& Rect, const FLinearColor& Edge)
 	Panel(Rect, PanelColor);
 	// the panel's own colour washes faintly up from the bottom (no accent bar on top: the user removed it)
 	RoundFill(FBox2D(FVector2D(Rect.Min.X, Rect.Max.Y - FMath::Min((float)Rect.GetSize().Y, 110.0f * S)), Rect.Max), WithAlpha(Edge, 0.1f), R);
-	if (DetailedUI())
-	{
-		// a nacre rim and light caught just inside the edge (no corner pearls: the user removed them)
-		NacreRim(Rect, Edge, R, 2.4f * S);
-		RoundFrame(Rect.ExpandBy(-3.0f * S), WithAlpha(FMath::Lerp(Edge, FLinearColor::White, 0.3f), 0.06f), FMath::Max(1.0f, R - 3.0f * S), 6.0f * S);
-	}
-	else
-	{
-		RoundFrame(Rect, WithAlpha(Edge, FMath::Max(0.7f, FMath::Min(Edge.A, 0.85f))), R, 2.0f * S);
-	}
+	// a nacre rim and light caught just inside the edge (no corner pearls: the user removed them)
+	NacreRim(Rect, Edge, R, 2.4f * S);
+	RoundFrame(Rect.ExpandBy(-3.0f * S), WithAlpha(FMath::Lerp(Edge, FLinearColor::White, 0.3f), 0.06f), FMath::Max(1.0f, R - 3.0f * S), 6.0f * S);
 	PanelDecor(Rect, Edge);
 }
 
@@ -1421,7 +1399,6 @@ void ATDHUD::Bubble(const FVector2D& Center, float Radius, const FLinearColor& T
 	{
 		return;
 	}
-	if (DetailedUI())
 	{
 		FBox2f Cell;
 		if (Canvas && HUDAtlas().Cell(AtlasBubble, Cell))
@@ -1449,16 +1426,13 @@ void ATDHUD::Bubble(const FVector2D& Center, float Radius, const FLinearColor& T
 
 void ATDHUD::Starfish(const FVector2D& Center, float Radius, float AngleDeg, const FLinearColor& Color)
 {
-	if (DetailedUI())
+	if (UTexture2D* Texture = TDIcons::Decor(ETDDecorIcon::Starfish))
 	{
-		if (UTexture2D* Texture = TDIcons::Decor(ETDDecorIcon::Starfish))
-		{
-			// the painted sea star fills about 0.86 of its tile
-			const float Size = Radius * 2.3f;
-			DrawTexture(Texture, Center.X - Size * 0.5f, Center.Y - Size * 0.5f, Size, Size, 0.0f, 0.0f, 1.0f, 1.0f, FLinearColor(1.0f, 1.0f, 1.0f, Color.A), BLEND_Translucent,
-				1.0f, false, AngleDeg, FVector2D(0.5f, 0.5f));
-			return;
-		}
+		// the painted sea star fills about 0.86 of its tile
+		const float Size = Radius * 2.3f;
+		DrawTexture(Texture, Center.X - Size * 0.5f, Center.Y - Size * 0.5f, Size, Size, 0.0f, 0.0f, 1.0f, 1.0f, FLinearColor(1.0f, 1.0f, 1.0f, Color.A), BLEND_Translucent,
+			1.0f, false, AngleDeg, FVector2D(0.5f, 0.5f));
+		return;
 	}
 	for (int32 i = 0; i < 5; ++i)
 	{
@@ -1471,16 +1445,13 @@ void ATDHUD::Starfish(const FVector2D& Center, float Radius, float AngleDeg, con
 
 void ATDHUD::Scallop(const FVector2D& Center, float Radius, const FLinearColor& Color)
 {
-	if (DetailedUI())
+	if (UTexture2D* Texture = TDIcons::Decor(ETDDecorIcon::Scallop))
 	{
-		if (UTexture2D* Texture = TDIcons::Decor(ETDDecorIcon::Scallop))
-		{
-			// the painted shell is wider than tall and fills its tile's width; centred where the plain one's ribs are
-			const float Size = Radius * 2.0f;
-			const FVector2D Mid = Center - FVector2D(0.0f, Radius * 0.42f);
-			DrawTexture(Texture, Mid.X - Size * 0.5f, Mid.Y - Size * 0.5f, Size, Size, 0.0f, 0.0f, 1.0f, 1.0f, FLinearColor(1.0f, 1.0f, 1.0f, Color.A), BLEND_Translucent);
-			return;
-		}
+		// the painted shell is wider than tall and fills its tile's width; centred where the plain one's ribs are
+		const float Size = Radius * 2.0f;
+		const FVector2D Mid = Center - FVector2D(0.0f, Radius * 0.42f);
+		DrawTexture(Texture, Mid.X - Size * 0.5f, Mid.Y - Size * 0.5f, Size, Size, 0.0f, 0.0f, 1.0f, 1.0f, FLinearColor(1.0f, 1.0f, 1.0f, Color.A), BLEND_Translucent);
+		return;
 	}
 	// ribs fanning up from the hinge, a faint body behind them and the hinge's little ears
 	Blob(Center - FVector2D(0.0f, Radius * 0.5f), FVector2D(Radius * 1.7f, Radius * 1.1f), 0.0f, WithAlpha(Color, Color.A * 0.35f));
@@ -1495,15 +1466,12 @@ void ATDHUD::Scallop(const FVector2D& Center, float Radius, const FLinearColor& 
 
 void ATDHUD::CoralSprig(const FVector2D& Base, float Height, const FLinearColor& Color)
 {
-	if (DetailedUI())
+	if (UTexture2D* Texture = TDIcons::Decor(ETDDecorIcon::Coral))
 	{
-		if (UTexture2D* Texture = TDIcons::Decor(ETDDecorIcon::Coral))
-		{
-			// the painted sprig is taller than wide, so its height spans 0.86 of the tile and its foot sits at 0.93
-			const float Size = Height * 1.25f / 0.86f;
-			DrawTexture(Texture, Base.X - Size * 0.5f, Base.Y - Size * 0.93f, Size, Size, 0.0f, 0.0f, 1.0f, 1.0f, FLinearColor(1.0f, 1.0f, 1.0f, Color.A), BLEND_Translucent);
-			return;
-		}
+		// the painted sprig is taller than wide, so its height spans 0.86 of the tile and its foot sits at 0.93
+		const float Size = Height * 1.25f / 0.86f;
+		DrawTexture(Texture, Base.X - Size * 0.5f, Base.Y - Size * 0.93f, Size, Size, 0.0f, 0.0f, 1.0f, 1.0f, FLinearColor(1.0f, 1.0f, 1.0f, Color.A), BLEND_Translucent);
+		return;
 	}
 	// a stem with two side branches, each ending in a round tip
 	const float Thick = FMath::Max(1.5f, Height * 0.16f);
@@ -1658,18 +1626,14 @@ void ATDHUD::PanelDecor(const FBox2D& Rect, const FLinearColor& Tint)
 	// bottom-right corner, where a few bubbles rise from its end
 	const bool bBubbles = Height >= 150.0f * S;
 	const bool bCorals = Height >= 260.0f * S && Rect.GetSize().X >= 240.0f * S;
-	const bool bDetailed = DetailedUI();
 	{
-		// the detailed look draws a finer line with a pale crest above it
-		const float StripH = (bDetailed ? 8.0f : 13.0f) * S;
-		const float WaveX0 = Rect.Min.X + R + (bCorals ? (bDetailed ? 36.0f : 24.0f) * S : 0.0f);
+		// a fine wave line with a pale crest above it
+		const float StripH = 8.0f * S;
+		const float WaveX0 = Rect.Min.X + R + (bCorals ? 36.0f * S : 0.0f);
 		const float WaveX1 = Rect.Max.X - R - (bBubbles ? 30.0f * S : 0.0f);
 		const float Drift = (float)FMath::Fmod(Now() * 0.02, 1.0);
-		WaveStrip(WaveX0, WaveX1, Rect.Max.Y - (bDetailed ? 12.0f : 15.0f) * S, StripH, false, WithAlpha(Tint, bDetailed ? 0.32f : 0.3f), Drift);
-		if (bDetailed)
-		{
-			WaveStrip(WaveX0, WaveX1, Rect.Max.Y - 12.0f * S - FMath::Max(1.0f, S), StripH, false, FLinearColor(0.829f, 0.955f, 1.0f, 0.12f), Drift);
-		}
+		WaveStrip(WaveX0, WaveX1, Rect.Max.Y - 12.0f * S, StripH, false, WithAlpha(Tint, 0.32f), Drift);
+		WaveStrip(WaveX0, WaveX1, Rect.Max.Y - 12.0f * S - FMath::Max(1.0f, S), StripH, false, FLinearColor(0.829f, 0.955f, 1.0f, 0.12f), Drift);
 	}
 
 	// a starfish resting on the bottom-left corner of tall panels and a scallop beside it on the rim, both straddling
@@ -1679,11 +1643,8 @@ void ATDHUD::PanelDecor(const FBox2D& Rect, const FLinearColor& Tint)
 		const float Sway = (float)FMath::Sin(Now() * 0.22 + Rect.Min.X * 0.01) * 5.0f;
 		Starfish(FVector2D(Rect.Min.X + 5.0f * S, Rect.Max.Y - 3.0f * S), 9.0f * S, -14.0f + Sway, FLinearColor(1.0f, 0.5f, 0.34f, 0.92f));
 		Scallop(FVector2D(Rect.Min.X + 22.0f * S, Rect.Max.Y + 4.0f * S), 7.0f * S, FLinearColor(1.0f, 0.78f, 0.58f, 0.9f));
-		if (bDetailed)
-		{
-			// a coral sprig growing up beside them, as in the painted preview
-			CoralSprig(FVector2D(Rect.Min.X + 34.0f * S, Rect.Max.Y + 1.0f * S), 15.0f * S, FLinearColor(1.0f, 0.45f, 0.55f, 0.95f));
-		}
+		// a coral sprig growing up beside them, as in the painted preview
+		CoralSprig(FVector2D(Rect.Min.X + 34.0f * S, Rect.Max.Y + 1.0f * S), 15.0f * S, FLinearColor(1.0f, 0.45f, 0.55f, 0.95f));
 	}
 
 	// three small bubbles in the bottom padding, clear of the content above it
@@ -1697,16 +1658,7 @@ void ATDHUD::PanelDecor(const FBox2D& Rect, const FLinearColor& Tint)
 	{
 		const float Radius = Bubble.Diameter * 0.5f * S;
 		const FVector2D Center(Rect.Max.X - Bubble.X * S, Rect.Max.Y - Bubble.Y * S);
-		if (bDetailed)
-		{
-			ATDHUD::Bubble(Center, Radius * 1.15f, Tint, 0.95f);
-			continue;
-		}
-		const FBox2D Box(Center - FVector2D(Radius, Radius), Center + FVector2D(Radius, Radius));
-		RoundFill(Box, WithAlpha(Tint, 0.1f), Radius);
-		RoundFrame(Box, WithAlpha(Tint, 0.5f), Radius, 1.5f * S);
-		// a tiny glint in each bubble
-		Blob(Center + FVector2D(-0.35f, -0.35f) * Radius, FVector2D(Radius * 0.35f, Radius * 0.35f), 0.0f, FLinearColor(1.0f, 1.0f, 1.0f, 0.45f));
+		ATDHUD::Bubble(Center, Radius * 1.15f, Tint, 0.95f);
 	}
 }
 
@@ -1716,101 +1668,7 @@ void ATDHUD::DrawSeaBackdrop(float Strength)
 	{
 		return;
 	}
-	if (DetailedUI())
-	{
-		DrawSeaBackdropDetailed(Strength);
-		return;
-	}
-	// everything moves on periods of tens of seconds, and stays dim, so it reads as a picture and not as motion
-	const float W = Canvas->ClipX;
-	const float H = Canvas->ClipY;
-	const float S = UIScale;
-	const double T = Now();
-
-	// light shafts from the surface, leaning and breathing slowly
-	for (int32 i = 0; i < 5; ++i)
-	{
-		const float Seed = i * 1.37f;
-		const float X = W * (0.1f + 0.2f * i) + (float)FMath::Sin(T * 0.07 + Seed) * 40.0f * S;
-		const float Angle = 20.0f + 4.0f * (float)FMath::Sin(T * 0.05 + Seed * 2.0f);
-		const float BeamW = (70.0f + 60.0f * Hash01(i, 1)) * S;
-		const float Pulse = 0.5f + 0.5f * (float)FMath::Sin(T * 0.11 + Seed * 4.0f);
-		Blob(FVector2D(X, H * 0.2f), FVector2D(BeamW, H * 1.4f), Angle, FLinearColor(0.389f, 0.738f, 1.0f, (0.02f + 0.02f * Pulse) * Strength), true);
-	}
-
-	// two small schools of fish crossing far away, one each way
-	for (int32 School = 0; School < 2; ++School)
-	{
-		const float Dir = School == 0 ? 1.0f : -1.0f;
-		const float FishScale = (School == 0 ? 1.0f : 0.75f) * S;
-		const float Travel = W + 400.0f * S;
-		const float Speed = (School == 0 ? 22.0f : 15.0f) * S;
-		const float Lead = (float)FMath::Fmod(T * Speed + School * Travel * 0.5f, (double)Travel) - 200.0f * S;
-		const float LeadX = Dir > 0.0f ? Lead : W - Lead;
-		const float BaseY = H * (School == 0 ? 0.3f : 0.18f) + (float)FMath::Sin(T * 0.13 + School) * 20.0f * S;
-		const FLinearColor FishColor(0.02f, 0.1f, 0.14f, 0.5f * Strength);
-		for (int32 i = 0; i < 6; ++i)
-		{
-			const FVector2D Pos(LeadX - Dir * (20.0f + 26.0f * i + 14.0f * Hash01(i, School + 3)) * FishScale,
-				BaseY + (Hash01(i, School + 7) - 0.5f) * 50.0f * FishScale + (float)FMath::Sin(T * 0.8 + i * 1.9) * 3.0f * FishScale);
-			const float Wiggle = (float)FMath::Sin(T * 3.0 + i * 2.3) * 12.0f;
-			Blob(Pos, FVector2D(18.0f, 7.0f) * FishScale, 0.0f, FishColor);
-			// forked tail behind the body
-			const FVector2D Tail = Pos - FVector2D(Dir * 10.0f * FishScale, 0.0f);
-			Blob(Tail + FVector2D(0.0f, -2.0f * FishScale), FVector2D(7.0f, 3.0f) * FishScale, Dir * (-30.0f + Wiggle), FishColor);
-			Blob(Tail + FVector2D(0.0f, 2.0f * FishScale), FVector2D(7.0f, 3.0f) * FishScale, Dir * (30.0f + Wiggle), FishColor);
-		}
-	}
-
-	// kelp swaying in the bottom corners
-	struct FKelp { float X; float Height; float Phase; };
-	static const FKelp Kelp[] = { { 0.025f, 0.36f, 0.0f }, { 0.065f, 0.25f, 1.7f }, { 0.105f, 0.31f, 3.1f }, { 0.9f, 0.28f, 0.9f }, { 0.94f, 0.4f, 2.4f }, { 0.975f, 0.23f, 4.0f } };
-	const FLinearColor KelpShade(0.03f, 0.22f, 0.1f, 0.65f * Strength);
-	for (const FKelp& Stalk : Kelp)
-	{
-		constexpr int32 Segments = 16;
-		const float StalkH = Stalk.Height * H;
-		const float SegLen = StalkH / Segments;
-		auto PointAt = [&](float F)
-		{
-			const float Sway = (float)FMath::Sin(T * 0.35 + Stalk.Phase + F * 2.2f) * F * F * 30.0f * S;
-			return FVector2D(Stalk.X * W + Sway, H + 8.0f * S - F * StalkH);
-		};
-		for (int32 Seg = 0; Seg < Segments; ++Seg)
-		{
-			const float F0 = (float)Seg / Segments;
-			const FVector2D A = PointAt(F0);
-			const FVector2D B = PointAt(F0 + 1.0f / Segments);
-			const FVector2D Mid = (A + B) * 0.5f;
-			const float Angle = FMath::RadiansToDegrees(FMath::Atan2((float)(B.X - A.X), (float)(A.Y - B.Y)));
-			const float Thick = FMath::Lerp(9.0f, 4.0f, F0) * S;
-			Blob(Mid, FVector2D(Thick, SegLen * 1.5f), Angle, KelpShade);
-			// a leaf on alternating sides every few segments
-			if (Seg % 3 == 1)
-			{
-				const float Side = (Seg / 3) % 2 == 0 ? 1.0f : -1.0f;
-				const float LeafLen = FMath::Lerp(34.0f, 18.0f, F0) * S;
-				const float LeafAngle = Angle + Side * 38.0f;
-				const FVector2D Out(FMath::Sin(FMath::DegreesToRadians(LeafAngle)), -FMath::Cos(FMath::DegreesToRadians(LeafAngle)));
-				Blob(Mid + Out * LeafLen * 0.5f, FVector2D(LeafLen * 0.32f, LeafLen), LeafAngle, KelpShade);
-			}
-		}
-	}
-
-	// bubbles drifting up, fading out toward the surface
-	for (int32 i = 0; i < 26; ++i)
-	{
-		const float Speed = (14.0f + 22.0f * Hash01(i, 2)) * S;
-		const float Span = H + 40.0f * S;
-		const float Age = (float)FMath::Fmod(T * Speed + Hash01(i, 3) * Span, (double)Span);
-		const float Y = H + 20.0f * S - Age;
-		const float X = Hash01(i, 1) * W + (float)FMath::Sin(T * 0.6 + i) * 10.0f * S * Hash01(i, 4);
-		const float Radius = (1.5f + 3.5f * Hash01(i, 5)) * S;
-		const float Fade = FMath::Clamp(Y / (0.3f * H), 0.0f, 1.0f) * Strength;
-		const FBox2D Box(FVector2D(X - Radius, Y - Radius), FVector2D(X + Radius, Y + Radius));
-		RoundFill(Box, FLinearColor(0.55f, 0.846f, 1.0f, 0.04f * Fade), Radius);
-		RoundFrame(Box, FLinearColor(0.55f, 0.846f, 1.0f, 0.2f * Fade), Radius, 1.0f * S);
-	}
+	DrawSeaBackdropDetailed(Strength);
 }
 
 void ATDHUD::DrawSeaBackdropDetailed(float Strength)
@@ -1948,11 +1806,6 @@ void ATDHUD::DrawSeaBackdropDetailed(float Strength)
 	}
 }
 
-bool ATDHUD::IsDetailedUI()
-{
-	return DetailedUI();
-}
-
 UTexture2D* ATDHUD::MapThumbnailTexture(int32 Map)
 {
 	static TMap<int32, UTexture2D*> Cache;
@@ -2088,17 +1941,9 @@ void ATDHUD::PanelHeader(UTexture2D* Texture, float X, float Y, float W, const F
 	const float IconSize = HeaderIcon * UIScale;
 	const float CenterY = Y + IconSize * 0.5f;
 	const FBox2D Plate(FVector2D(X, Y), FVector2D(X + IconSize, Y + IconSize));
-	if (DetailedUI())
-	{
-		// a porthole: a dark glass window in a thin nacre ring
-		RoundFill(Plate, FLinearColor(0.0f, 0.027f, 0.069f, 0.85f), IconSize * 0.5f);
-		NacreRim(Plate, TitleColor, IconSize * 0.5f, 2.4f * UIScale);
-	}
-	else
-	{
-		RoundFill(Plate, InsetColor, IconSize * 0.5f);
-		RoundFrame(Plate, WithAlpha(TitleColor, 0.7f), IconSize * 0.5f, 1.5f * UIScale);
-	}
+	// a porthole: a dark glass window in a thin nacre ring
+	RoundFill(Plate, FLinearColor(0.0f, 0.027f, 0.069f, 0.85f), IconSize * 0.5f);
+	NacreRim(Plate, TitleColor, IconSize * 0.5f, 2.4f * UIScale);
 	Icon(Texture, Plate.ExpandBy(-5.0f * UIScale));
 
 	const float NoteW = MeasureText(Note, SizeSmall).X;
@@ -2143,7 +1988,6 @@ void ATDHUD::Meter(const FBox2D& Rect, float Fraction, const FLinearColor& Color
 		// lighter top half for a glassy tube
 		RoundFill(FBox2D(Bar.Min + FVector2D(2.0f * UIScale, 1.0f * UIScale), FVector2D(Bar.Max.X - 2.0f * UIScale, Bar.Min.Y + Rect.GetSize().Y * 0.45f)), FLinearColor(1.0f, 1.0f, 1.0f, 0.12f), R * 0.5f);
 	}
-	if (DetailedUI())
 	{
 		// a glass tube: a highlight along the top and a dark keyline
 		const float S = UIScale;
@@ -2211,28 +2055,16 @@ void ATDHUD::Button(const FBox2D& Rect, const FString& Label, EButton Id, int32 
 	{
 		Glow(Rect, WithAlpha(IsLightFill(Base) ? Base : AccentColor, bHovered ? 0.4f : 0.28f), R, 10.0f * S);
 	}
-	const bool bDetailed = DetailedUI();
-	if (bDetailed)
-	{
-		// a dark keyline round the sea glass
-		RoundFrame(Rect.ExpandBy(FMath::Max(1.0f, S)), FLinearColor(0.0f, 0.0f, 0.0f, 0.45f), R + S, FMath::Max(1.0f, S));
-	}
+	// a dark keyline round the sea glass
+	RoundFrame(Rect.ExpandBy(FMath::Max(1.0f, S)), FLinearColor(0.0f, 0.0f, 0.0f, 0.45f), R + S, FMath::Max(1.0f, S));
 	RoundFill(Rect, Color, R);
-	if (bDetailed)
+	// sea glass: a soft gloss over the upper part, inset from the edge (a disabled button stays matte), and the lit inner lip
+	if (bEnabled)
 	{
-		// sea glass: a soft gloss over the upper part, inset from the edge (a disabled button stays matte), and the lit inner lip
-		if (bEnabled)
-		{
-			const FBox2D Gloss(Rect.Min + FVector2D(2.0f * S, 2.0f * S), FVector2D(Rect.Max.X - 2.0f * S, Rect.Min.Y + Rect.GetSize().Y * 0.46f));
-			RoundFill(Gloss, FLinearColor(1.0f, 1.0f, 1.0f, IsLightFill(Base) ? 0.2f : 0.1f), FMath::Max(1.0f, R - 2.0f * S));
-		}
-		InnerLip(Rect, R, 3.0f * S, bEnabled ? 0.5f : 0.2f);
+		const FBox2D Gloss(Rect.Min + FVector2D(2.0f * S, 2.0f * S), FVector2D(Rect.Max.X - 2.0f * S, Rect.Min.Y + Rect.GetSize().Y * 0.46f));
+		RoundFill(Gloss, FLinearColor(1.0f, 1.0f, 1.0f, IsLightFill(Base) ? 0.2f : 0.1f), FMath::Max(1.0f, R - 2.0f * S));
 	}
-	else
-	{
-		// top sheen
-		RoundFill(FBox2D(Rect.Min, FVector2D(Rect.Max.X, Rect.Min.Y + Rect.GetSize().Y * 0.5f)), FLinearColor(1.0f, 1.0f, 1.0f, IsLightFill(Base) ? 0.16f : 0.07f), R);
-	}
+	InnerLip(Rect, R, 3.0f * S, bEnabled ? 0.5f : 0.2f);
 	// a darker lip along the bottom gives the button some depth
 	// (with a larger corner it is pulled in from the sides, so it runs along the flat bottom and stays inside the curve)
 	const float LipH = FMath::Max(2.0f, 3.0f * S);
@@ -2292,14 +2124,7 @@ void ATDHUD::Switch(const FBox2D& Rect, bool bOn)
 	{
 		Glow(KnobRect, WithAlpha(AccentColor, 0.5f), Knob * 0.5f, 4.0f * UIScale);
 	}
-	if (DetailedUI())
-	{
-		Pearl(KnobRect.GetCenter(), Knob * 0.5f, bOn ? FLinearColor::White : FLinearColor(0.505f, 0.619f, 0.706f, 1.0f));
-	}
-	else
-	{
-		RoundFill(KnobRect, bOn ? FLinearColor::White : DisabledText, Knob * 0.5f);
-	}
+	Pearl(KnobRect.GetCenter(), Knob * 0.5f, bOn ? FLinearColor::White : FLinearColor(0.505f, 0.619f, 0.706f, 1.0f));
 }
 
 void ATDHUD::Icon(UTexture2D* Texture, const FBox2D& Rect, const FLinearColor& Tint)
@@ -2317,22 +2142,14 @@ void ATDHUD::ItemTile(const FBox2D& Rect, const FTDItem* Item, EButton Id, int32
 {
 	const float R = RadiusTile * UIScale;
 	const bool bHovered = Rect.IsInside(MousePos);
-	const bool bDetailed = DetailedUI();
 	const float TileW = (float)Rect.GetSize().X, TileH = (float)Rect.GetSize().Y;
 	if (!Item || !Item->IsValid())
 	{
 		RoundFill(Rect, InsetColor, R);
-		if (bDetailed)
-		{
-			// a recessed glass well: shadowed under its top edge, a faint cool light along its bottom
-			RoundFill(Rect, FLinearColor(0.0f, 0.017f, 0.04f, 0.25f), R);
-			Blob(FVector2D(Rect.GetCenter().X, Rect.Min.Y + TileH * 0.14f), FVector2D(TileW * 0.92f, TileH * 0.34f), 0.0f, FLinearColor(0.0f, 0.0f, 0.0f, 0.35f), true);
-			RoundFrame(Rect, FLinearColor(0.442f, 0.783f, 1.0f, 0.12f), R, 1.0f);
-		}
-		else
-		{
-			RoundFrame(Rect, WithAlpha(PanelEdge, 0.1f), R, 1.0f);
-		}
+		// a recessed glass well: shadowed under its top edge, a faint cool light along its bottom
+		RoundFill(Rect, FLinearColor(0.0f, 0.017f, 0.04f, 0.25f), R);
+		Blob(FVector2D(Rect.GetCenter().X, Rect.Min.Y + TileH * 0.14f), FVector2D(TileW * 0.92f, TileH * 0.34f), 0.0f, FLinearColor(0.0f, 0.0f, 0.0f, 0.35f), true);
+		RoundFrame(Rect, FLinearColor(0.442f, 0.783f, 1.0f, 0.12f), R, 1.0f);
 		if (Id == EButton::EquippedItem)
 		{
 			// faded silhouette of the slot's item kind
@@ -2387,7 +2204,6 @@ void ATDHUD::ItemTile(const FBox2D& Rect, const FTDItem* Item, EButton Id, int32
 		{
 			Glow(Rect, WithAlpha(Color, 0.45f), R, 8.0f * UIScale);
 		}
-		if (bDetailed)
 		{
 			// a recessed well: dark at the rim, the rarity colour glowing up from the bottom like light through deep water, a soft
 			// bloom behind the icon and a shadow under the top edge; then a bevelled rim in the rarity colour
@@ -2400,12 +2216,6 @@ void ATDHUD::ItemTile(const FBox2D& Rect, const FTDItem* Item, EButton Id, int32
 			Blob(Mid, FVector2D(TileH * 0.66f, TileH * 0.66f), 0.0f, WithAlpha(FMath::Lerp(Color, FLinearColor::White, 0.3f), 0.16f), true);
 			Blob(FVector2D(Mid.X, Rect.Min.Y + TileH * 0.12f), FVector2D(TileW * 0.92f, TileH * 0.3f), 0.0f, FLinearColor(0.0f, 0.0f, 0.0f, 0.4f), true);
 			NacreRim(Rect, FMath::Lerp(Color, FLinearColor::White, 0.1f), R, 2.0f * S);
-		}
-		else
-		{
-			RoundFill(Rect, InsetColor, R);
-			RoundFill(Rect.ExpandBy(-1.0f * UIScale), WithAlpha(Color * (bHovered ? 0.5f : 0.3f), 0.85f), R);
-			RoundFrame(Rect, WithAlpha(Color, bHovered ? 1.0f : 0.8f), R, 1.5f * UIScale);
 		}
 	}
 	Icon(TDIcons::ForItem(*Item), Rect.ExpandBy(-5.0f * UIScale));
@@ -2473,11 +2283,8 @@ void ATDHUD::ItemTile(const FBox2D& Rect, const FTDItem* Item, EButton Id, int32
 			break;
 		}
 		}
-		if (bDetailed)
-		{
-			// an enamel cabochon: a glint on its upper left
-			Blob(C + FVector2D(-B * 0.13f, -B * 0.13f), FVector2D(B * 0.24f, B * 0.17f), -35.0f, FLinearColor(1.0f, 1.0f, 1.0f, 0.5f), true);
-		}
+		// an enamel cabochon: a glint on its upper left
+		Blob(C + FVector2D(-B * 0.13f, -B * 0.13f), FVector2D(B * 0.24f, B * 0.17f), -35.0f, FLinearColor(1.0f, 1.0f, 1.0f, 0.5f), true);
 	}
 
 	// locked: a small padlock badge in the top right corner
@@ -2599,7 +2406,6 @@ void ATDHUD::DrawWorldOverlays(ATDGameMode* GameMode)
 		FBox2D Rect;
 	};
 	TArray<FChipRow, TInlineAllocator<64>> ChipRows;
-	const bool bDetailedUI = DetailedUI();
 
 	for (const ATDEnemy* Enemy : GameMode->GetEnemies())
 	{
@@ -2623,7 +2429,7 @@ void ATDHUD::DrawWorldOverlays(ATDGameMode* GameMode)
 		const float Y = Screen.Y - H * 0.5f;
 
 		// rounded health pill on damaged enemies: coral when low, kelp green when healthy
-		if (bDamaged && bDetailedUI)
+		if (bDamaged)
 		{
 			const float Fraction = FMath::Clamp(Enemy->GetHealth() / Enemy->GetMaxHealth(), 0.0f, 1.0f);
 			GlassBar(FBox2D(FVector2D(X, Y), FVector2D(X + W, Y + H)), Fraction, FMath::Lerp(LifeColor, KelpColor, Fraction), bBoss);
@@ -2642,19 +2448,7 @@ void ATDHUD::DrawWorldOverlays(ATDGameMode* GameMode)
 		if (Enemy->GetShield() > 0.0f)
 		{
 			const float ShieldFraction = FMath::Clamp(Enemy->GetShield() / FMath::Max(1.0f, Enemy->GetMaxShield()), 0.0f, 1.0f);
-			if (bDetailedUI)
-			{
-				GlassBar(FBox2D(FVector2D(X, Y - H - 2), FVector2D(X + W, Y - 3)), ShieldFraction, AccentColor, false);
-			}
-			else
-			{
-				const FBox2D Track(FVector2D(X - 1, Y - H - 2), FVector2D(X + W + 1, Y - 1));
-				RoundFill(Track, FLinearColor(0, 0, 0, 0.7f), Track.GetSize().Y * 0.5f);
-				if (ShieldFraction > 0.0f)
-				{
-					RoundFill(FBox2D(FVector2D(X, Y - H - 1), FVector2D(X + FMath::Max(H, W * ShieldFraction), Y - 2)), AccentColor, (H - 1) * 0.5f);
-				}
-			}
+			GlassBar(FBox2D(FVector2D(X, Y - H - 2), FVector2D(X + W, Y - 3)), ShieldFraction, AccentColor, false);
 		}
 
 		// remember where this creature's effect dots would sit; they are laid out together below
@@ -2707,15 +2501,8 @@ void ATDHUD::DrawWorldOverlays(ATDGameMode* GameMode)
 		{
 			const FBox2D Dot(FVector2D(CX, CY), FVector2D(CX + Chip, CY + Chip));
 			RoundFill(Dot.ExpandBy(1.0f), FLinearColor(0, 0, 0, 0.75f), Chip);
-			if (bDetailedUI)
-			{
-				// a lit gem in the effect's colour
-				Pearl(Dot.GetCenter(), Chip * 0.5f, TD::StatusColor(Status));
-			}
-			else
-			{
-				RoundFill(Dot, TD::StatusColor(Status), Chip);
-			}
+			// a lit gem in the effect's colour
+			Pearl(Dot.GetCenter(), Chip * 0.5f, TD::StatusColor(Status));
 			CX += Chip + Gap;
 		}
 	}
@@ -2741,24 +2528,17 @@ void ATDHUD::DrawWorldOverlays(ATDGameMode* GameMode)
 				// pill badge, gold rimmed when the tower has skill points to spend
 				const bool bPoints = Tower->GetSkillPoints() > 0;
 				RoundFill(Badge, TipColor, H * 0.5f);
-				if (bDetailedUI)
+				// dark glass with light along its top and a brighter rim; a twinkle on the corner when there are points to spend
+				RoundFill(FBox2D(Badge.Min + FVector2D(H * 0.3f, 1.5f * S), FVector2D(Badge.Max.X - H * 0.3f, Badge.Min.Y + H * 0.42f)), FLinearColor(1.0f, 1.0f, 1.0f, 0.1f), H * 0.2f);
+				RoundFrame(Badge.ExpandBy(1.0f), FLinearColor(0.0f, 0.0f, 0.0f, 0.5f), H * 0.5f + 1.0f, 1.0f);
+				RoundFrame(Badge, bPoints ? PearlColor : WithAlpha(AccentColor, 0.85f), H * 0.5f, 1.5f * S);
+				if (bPoints)
 				{
-					// dark glass with light along its top and a brighter rim; a twinkle on the corner when there are points to spend
-					RoundFill(FBox2D(Badge.Min + FVector2D(H * 0.3f, 1.5f * S), FVector2D(Badge.Max.X - H * 0.3f, Badge.Min.Y + H * 0.42f)), FLinearColor(1.0f, 1.0f, 1.0f, 0.1f), H * 0.2f);
-					RoundFrame(Badge.ExpandBy(1.0f), FLinearColor(0.0f, 0.0f, 0.0f, 0.5f), H * 0.5f + 1.0f, 1.0f);
-					RoundFrame(Badge, bPoints ? PearlColor : WithAlpha(AccentColor, 0.85f), H * 0.5f, 1.5f * S);
-					if (bPoints)
-					{
-						const FVector2D Star(Badge.Max.X - H * 0.3f, Badge.Min.Y + 1.0f * S);
-						const float Pulse = 0.75f + 0.25f * (float)FMath::Sin(Now() * 3.0 + Tower->GetActorLocation().X * 0.01);
-						Blob(Star, FVector2D(2.0f, 11.0f) * S * Pulse, 0.0f, FLinearColor(1.0f, 0.97f, 0.85f, 0.95f));
-						Blob(Star, FVector2D(11.0f, 2.0f) * S * Pulse, 0.0f, FLinearColor(1.0f, 0.97f, 0.85f, 0.95f));
-						Blob(Star, FVector2D(5.0f, 5.0f) * S, 0.0f, WithAlpha(PearlColor, 0.6f), true);
-					}
-				}
-				else
-				{
-					RoundFrame(Badge, bPoints ? PearlColor : WithAlpha(AccentColor, 0.6f), H * 0.5f, 1.0f * S);
+					const FVector2D Star(Badge.Max.X - H * 0.3f, Badge.Min.Y + 1.0f * S);
+					const float Pulse = 0.75f + 0.25f * (float)FMath::Sin(Now() * 3.0 + Tower->GetActorLocation().X * 0.01);
+					Blob(Star, FVector2D(2.0f, 11.0f) * S * Pulse, 0.0f, FLinearColor(1.0f, 0.97f, 0.85f, 0.95f));
+					Blob(Star, FVector2D(11.0f, 2.0f) * S * Pulse, 0.0f, FLinearColor(1.0f, 0.97f, 0.85f, 0.95f));
+					Blob(Star, FVector2D(5.0f, 5.0f) * S, 0.0f, WithAlpha(PearlColor, 0.6f), true);
 				}
 				Text(Label, Screen.X, Screen.Y, Tower->GetSkillPoints() > 0 ? PearlColor : AccentColor, 16.0f, true, true);
 			}
@@ -2769,7 +2549,7 @@ void ATDHUD::DrawWorldOverlays(ATDGameMode* GameMode)
 	const double Time = Now();
 	Floaters.RemoveAll([Time](const FFloater& F) { return (float)(Time - F.Start) > FloaterDuration; });
 	// all the halos first, then all the texts: alternating glow and text would start two draws per floater
-	for (int32 Pass = bDetailedUI ? 0 : 1; Pass < 2; ++Pass)
+	for (int32 Pass = 0; Pass < 2; ++Pass)
 	{
 		for (int32 i = Floaters.Num() - 1; i >= 0; --i)
 		{
@@ -3378,14 +3158,7 @@ void ATDHUD::DrawTooltip()
 	Glow(FBox2D(Card.Min + FVector2D(0, 6.0f * S), Card.Max + FVector2D(0, 6.0f * S)), ShadowColor, R, 14.0f * S);
 	RoundFill(Card, TipColor, R);
 	RoundFill(FBox2D(Card.Min, FVector2D(Card.Max.X, Y + Pad + Line + TitleGap * 0.5f)), WithAlpha(Border, 0.12f), R);
-	if (DetailedUI())
-	{
-		DetailedCardEdge(Card, Border, R, 1.0f);
-	}
-	else
-	{
-		RoundFrame(Card, WithAlpha(Border, 0.85f), R, 1.5f * S);
-	}
+	DetailedCardEdge(Card, Border, R, 1.0f);
 	// a thin wave under the title band instead of a straight edge
 	if (Lines.Num() > 1)
 	{
@@ -3491,14 +3264,7 @@ void ATDHUD::DrawWaveClearCard(ATDGameMode* GameMode)
 
 	const FBox2D Card(FVector2D(X, Y), FVector2D(X + CardW, Y + CardH));
 	RoundFill(Card, WithAlpha(PanelColor, PanelColor.A * Alpha), RadiusButton * S);
-	if (DetailedUI())
-	{
-		DetailedCardEdge(Card, KelpColor, RadiusButton * S, Alpha);
-	}
-	else
-	{
-		RoundFrame(Card, WithAlpha(KelpColor, 0.55f * Alpha), RadiusButton * S, 1.0f * S);
-	}
+	DetailedCardEdge(Card, KelpColor, RadiusButton * S, Alpha);
 	float LY = Y + Pad + 10.0f * S;
 	Text(Title, X + Pad, LY, WithAlpha(KelpColor, Alpha), SizeField, false, true);
 	LY += 22.0f * S;
@@ -3545,26 +3311,11 @@ void ATDHUD::DrawToasts()
 		// pill with a rim and a dot in the message color
 		const FBox2D Pill(FVector2D(X, Y + Slide), FVector2D(X + W, Y + Slide + H));
 		RoundFill(Pill, WithAlpha(TipColor, 0.88f * Alpha), H * 0.5f);
-		const bool bDetailedToast = DetailedUI();
-		if (bDetailedToast)
-		{
-			DetailedCardEdge(Pill, Toast.Color, H * 0.5f, Alpha);
-		}
-		else
-		{
-			RoundFrame(Pill, WithAlpha(Toast.Color, 0.45f * Alpha), H * 0.5f, 1.0f * S);
-		}
+		DetailedCardEdge(Pill, Toast.Color, H * 0.5f, Alpha);
 		const float Dot = 7.0f * S;
 		const FBox2D DotRect(FVector2D(X + 14.0f * S, Pill.GetCenter().Y - Dot * 0.5f), FVector2D(X + 14.0f * S + Dot, Pill.GetCenter().Y + Dot * 0.5f));
 		Glow(DotRect, WithAlpha(Toast.Color, 0.4f * Alpha), Dot * 0.5f, 4.0f * S);
-		if (bDetailedToast)
-		{
-			Pearl(DotRect.GetCenter(), Dot * 0.6f, WithAlpha(Toast.Color, Alpha));
-		}
-		else
-		{
-			RoundFill(DotRect, WithAlpha(Toast.Color, Alpha), Dot * 0.5f);
-		}
+		Pearl(DotRect.GetCenter(), Dot * 0.6f, WithAlpha(Toast.Color, Alpha));
 		Text(Toast.Text, Canvas->ClipX * 0.5f + 8.0f * S, Pill.GetCenter().Y, WithAlpha(Toast.Color, Alpha), 18.0f, true, true);
 		// two tiny bubbles drifting up past the pill's right end
 		for (int32 b = 0; b < 2; ++b)
@@ -3627,14 +3378,7 @@ void ATDHUD::DrawCursorHint(ATDGameMode* GameMode, ATDPlayerController* PC)
 		const float HY = MousePos.Y + 16.0f * UIScale;
 		const FBox2D Pill(FVector2D(HX - 10.0f * UIScale, HY - 4.0f * UIScale), FVector2D(HX + Extent.X + PriceW + SuffixW + 10.0f * UIScale, HY + Extent.Y + 4.0f * UIScale));
 		RoundFill(Pill, TipColor, Pill.GetSize().Y * 0.5f);
-		if (DetailedUI())
-		{
-			DetailedCardEdge(Pill, Color, Pill.GetSize().Y * 0.5f, 1.0f);
-		}
-		else
-		{
-			RoundFrame(Pill, WithAlpha(Color, 0.5f), Pill.GetSize().Y * 0.5f, 1.0f * UIScale);
-		}
+		DetailedCardEdge(Pill, Color, Pill.GetSize().Y * 0.5f, 1.0f);
 		TGuardValue<bool> Plain(bPlainText, true);
 		Text(Hint, HX, Pill.GetCenter().Y, Color, 18.0f, false, true);
 		if (!Price.IsEmpty())

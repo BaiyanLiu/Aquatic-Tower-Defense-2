@@ -165,12 +165,6 @@ namespace TDHUDStyle
 		return (Kind >= 0 && Kind < (int32)UE_ARRAY_COUNT(Colors)) ? Colors[Kind] : FLinearColor::Transparent;
 	}
 
-	/** Stat color of an effect word in a description, or transparent for any other word */
-	inline FLinearColor EffectWordColor(const FString& InWord)
-	{
-		return EffectKindColor(EffectWordKind(InWord));
-	}
-
 	/**
 	 *  Splits a description into colored pieces so every effect reads the same way wherever it is shown
 	 *  (skills, specialisations, tower stats, tooltips). Only effect words are colored, never numbers:

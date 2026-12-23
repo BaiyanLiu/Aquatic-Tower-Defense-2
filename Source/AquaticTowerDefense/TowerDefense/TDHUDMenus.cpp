@@ -275,7 +275,7 @@ void ATDHUD::DrawMenu(ATDGameMode* GameMode)
 	{
 	case ETDMenu::Main:		ContentH = 112.0f + 446.0f + 62.0f + 40.0f + 26.0f * TD::MapCount; break;	// 112: the logo above the title; +40: the two-line title; 62: the Mastery button
 	case ETDMenu::Pause:	ContentH = 520.0f + 44.0f - 26.0f + 30.0f; break;	// +44: the brand above "PAUSED"; -26: no resume hint under it; +30: the score line
-	case ETDMenu::Settings:	ContentH = 818.0f; break;	// +54: the HD art switches (auto-salvage moved to the storage panel, the all-ranges switch and the Alt note are gone)
+	case ETDMenu::Settings:	ContentH = 764.0f; break;	// auto-salvage moved to the storage panel; the all-ranges switch, the Alt note and the HD art switches are gone
 	case ETDMenu::Controls:	ContentH = 30.0f + 64.0f + 30.0f + 50.0f * FMath::Max(TDBind::ActionCount + 3, (int32)ETDTowerType::Count) + 20.0f + 50.0f + 30.0f; break;	// two columns: actions, Info and the fixed mouse rows; tower keys
 	case ETDMenu::Victory:	ContentH = 30.0f + 130.0f + MeasureRunSummary(GameMode, 620.0f) + 4.0f * 62.0f + 18.0f; break;	// 130: title, subtitle and lives
 	default: break;
@@ -388,10 +388,10 @@ void ATDHUD::DrawMenu(ATDGameMode* GameMode)
 		}
 		Y += 110.0f * S;
 
-		MenuButton(Y, TEXT("Start new game"), EButton::MenuNewGame, true, true);
+		MenuButton(Y, TEXT("New game"), EButton::MenuNewGame, true, true);
 		Y += Step;
 		const bool bHasSave = GameMode->HasAnySave();
-		MenuButton(Y, TEXT("Continue saved game"), EButton::MenuLoad, bHasSave, false);
+		MenuButton(Y, TEXT("Load game"), EButton::MenuLoad, bHasSave, false);
 		if (!bHasSave && FBox2D(FVector2D(CX - BtnW * 0.5f, Y), FVector2D(CX + BtnW * 0.5f, Y + BtnH)).IsInside(MousePos))
 		{
 			SetTip({ { TEXT("No save yet"), DimText } });
@@ -445,7 +445,7 @@ void ATDHUD::DrawMenu(ATDGameMode* GameMode)
 			SetTip({ { TEXT("Retry"), AccentColor }, { TEXT("A new run on the same map, Abyss tier and mutators"), FLinearColor::White } });
 		}
 		Y += Step;
-		MenuButton(Y, TEXT("Start new game"), EButton::MenuNewGame, true, false);
+		MenuButton(Y, TEXT("New game"), EButton::MenuNewGame, true, false);
 		Y += Step;
 		MenuButton(Y, TEXT("Main menu"), EButton::MenuMainMenu, true, false);
 	}
@@ -490,13 +490,13 @@ void ATDHUD::DrawMenu(ATDGameMode* GameMode)
 			SetTip({ { TEXT("Save game"), AccentColor }, { bCanSave ? FString::Printf(TEXT("Save slot %d"), GameMode->GetCurrentSlot() + 1) : Reason, FLinearColor::White } });
 		}
 		Y += Step;
-		MenuButton(Y, TEXT("Load saved game"), EButton::MenuLoad, GameMode->HasAnySave(), false);
+		MenuButton(Y, TEXT("Load game"), EButton::MenuLoad, GameMode->HasAnySave(), false);
 		if (!GameMode->HasAnySave() && RowRect(Y).IsInside(MousePos))
 		{
 			SetTip({ { TEXT("No save yet"), DimText } });
 		}
 		Y += Step;
-		MenuButton(Y, TEXT("Restart"), EButton::Restart, true, false);
+		MenuButton(Y, TEXT("New game"), EButton::Restart, true, false);
 		Y += Step;
 		MenuButton(Y, TEXT("Settings"), EButton::MenuSettings, true, false);
 		Y += Step;
@@ -507,22 +507,28 @@ void ATDHUD::DrawMenu(ATDGameMode* GameMode)
 		Text(TEXT("Settings"), CX, Y + 16.0f * S, AccentColor, 34.0f, true, true);
 		Y += 80.0f * S;
 
-		auto SettingRow = [this, &Y, CX, BoxW, S](const FString& Label, const FString& ValueText, float Value, float Min, float Max, int32 Index)
+		// bEnabled false greys the row out: dim text, disabled buttons, no slider hit box
+		auto SettingRow = [this, &Y, CX, BoxW, S](const FString& Label, const FString& ValueText, float Value, float Min, float Max, int32 Index, bool bEnabled = true)
 		{
 			const float Left = CX - BoxW * 0.5f + 30.0f * S;
 			const float Right = CX + BoxW * 0.5f - 30.0f * S;
-			Field(Left, Y, Right - Left, Label, ValueText, FLinearColor::White, 18.0f);
+			Field(Left, Y, Right - Left, Label, ValueText, bEnabled ? FLinearColor::White : DimText, 18.0f);
 			Y += 30.0f * S;
 
 			const float Btn = 40.0f * S;
-			Button(FBox2D(FVector2D(Left, Y), FVector2D(Left + Btn, Y + Btn)), TEXT("-"), EButton::SettingAdjust, Index * 2, ButtonColor, Value > Min, false, 22.0f);
-			Button(FBox2D(FVector2D(Right - Btn, Y), FVector2D(Right, Y + Btn)), TEXT("+"), EButton::SettingAdjust, Index * 2 + 1, ButtonColor, Value < Max, false, 22.0f);
+			Button(FBox2D(FVector2D(Left, Y), FVector2D(Left + Btn, Y + Btn)), TEXT("-"), EButton::SettingAdjust, Index * 2, ButtonColor, bEnabled && Value > Min, false, 22.0f);
+			Button(FBox2D(FVector2D(Right - Btn, Y), FVector2D(Right, Y + Btn)), TEXT("+"), EButton::SettingAdjust, Index * 2 + 1, ButtonColor, bEnabled && Value < Max, false, 22.0f);
 
 			// clickable slider bar between the buttons
 			const FBox2D Bar(FVector2D(Left + Btn + 16.0f * S, Y + Btn * 0.5f - 4.0f * S), FVector2D(Right - Btn - 16.0f * S, Y + Btn * 0.5f + 4.0f * S));
 			const float Fraction = FMath::Clamp((Value - Min) / (Max - Min), 0.0f, 1.0f);
 			// thin rounded track, cyan fill and a round glowing knob
 			RoundFill(Bar, TrackColor, 4.0f * S);
+			if (!bEnabled)
+			{
+				Y += Btn + 22.0f * S;
+				return;
+			}
 			RoundFill(FBox2D(Bar.Min, FVector2D(Bar.Min.X + FMath::Max(8.0f * S, Bar.GetSize().X * Fraction), Bar.Max.Y)), AccentColor * 0.85f, 4.0f * S);
 			const float Knob = 20.0f * S;
 			const FVector2D KnobCenter(Bar.Min.X + Bar.GetSize().X * Fraction, Bar.GetCenter().Y);
@@ -536,9 +542,16 @@ void ATDHUD::DrawMenu(ATDGameMode* GameMode)
 		auto Percent = [](float Value) { return FString::Printf(TEXT("%d%%"), FMath::RoundToInt(Value)); };
 		SettingRow(TEXT("Interface size"), Percent(GameMode->GetUIScalePercent()), GameMode->GetUIScalePercent(), 80.0f, 150.0f, 1);
 
+		// VSync sets the pace itself, so the limit is greyed out while it's on (the chosen limit is kept for when it's off)
+		const bool bLimitActive = !GameMode->IsVSyncEnabled();
 		const int32 Limit = GameMode->GetFrameRateLimit();
-		const FString FpsText = Limit > 0 ? FString::Printf(TEXT("%d FPS"), Limit) : FString(TEXT("Unlimited"));
-		SettingRow(TEXT("Frame rate limit"), FpsText, (float)GameMode->GetFrameRateStep(), 0.0f, (float)(TD::FrameRateStepCount - 1), 2);
+		const FString FpsText = !bLimitActive ? FString(TEXT("Set by VSync")) : (Limit > 0 ? FString::Printf(TEXT("%d FPS"), Limit) : FString(TEXT("Unlimited")));
+		const float LimitRowY = Y;
+		SettingRow(TEXT("Frame rate limit"), FpsText, (float)GameMode->GetFrameRateStep(), 0.0f, (float)(TD::FrameRateStepCount - 1), 2, bLimitActive);
+		if (!bLimitActive && MousePos.Y >= LimitRowY && MousePos.Y < Y && FMath::Abs(MousePos.X - CX) < BoxW * 0.5f)
+		{
+			SetTip({ { TEXT("Frame rate limit"), AccentColor }, { TEXT("VSync is on, so the frame rate follows your monitor. Turn VSync off to set a limit."), FLinearColor::White } });
+		}
 		const int32 Quality = GameMode->GetGraphicsQuality();
 		SettingRow(TEXT("Lighting quality"), ATDGameMode::GraphicsQualityName(Quality), (float)Quality, 0.0f, (float)(ATDGameMode::GraphicsQualityLevels - 1), 5);
 		SettingRow(TEXT("Effects volume"), Percent(GameMode->GetSfxVolume()), GameMode->GetSfxVolume(), 0.0f, 100.0f, 3);
@@ -567,22 +580,6 @@ void ATDHUD::DrawMenu(ATDGameMode* GameMode)
 			Toggle(FBox2D(FVector2D(Left + ToggleW + Gap, Y), FVector2D(Right, Y + ToggleH)), TEXT("VSync"), EButton::ToggleVSync, bVSync);
 			Y += ToggleH + 12.0f * S;
 
-			// the HD art: icons and interface each on their own switch
-			const FBox2D IconsRect(FVector2D(Left, Y), FVector2D(Left + ToggleW, Y + ToggleH));
-			const FBox2D InterfaceRect(FVector2D(Left + ToggleW + Gap, Y), FVector2D(Right, Y + ToggleH));
-			Toggle(IconsRect, TEXT("HD icons"), EButton::ToggleHDIcons, GameMode->IsHDIcons());
-			Toggle(InterfaceRect, TEXT("HD interface"), EButton::ToggleHDInterface, GameMode->IsHDInterface());
-			if (IconsRect.IsInside(MousePos))
-			{
-				SetTip({ { TEXT("HD icons"), AccentColor }, { TEXT("On: hand-drawn icons for towers, creatures, skills, items and boons"), FLinearColor::White },
-					{ TEXT("Off: the simpler detailed icons"), FLinearColor::White }, { TEXT("Switching paints every icon once, which takes a few seconds the first time"), DimText } });
-			}
-			if (InterfaceRect.IsInside(MousePos))
-			{
-				SetTip({ { TEXT("HD interface"), AccentColor }, { TEXT("On: nacre panel rims, glass buttons and bars, painted decorations and backdrop"), FLinearColor::White },
-					{ TEXT("Off: the plain panels and controls"), FLinearColor::White } });
-			}
-			Y += ToggleH + 12.0f * S;
 
 			// anti-aliasing and the controls share the last row
 			const bool bSharp = GameMode->IsSharpAA();

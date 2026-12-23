@@ -43,7 +43,7 @@ namespace
 			{ TEXT("Lingering Venom"),		TEXT("Poison lasts +1.4s per rank"),						25 },
 			{ TEXT("Reef Forager"),					TEXT("+21% item drop chance per rank"),							15 },
 		},
-		{	// Sawfish (the Thresher Shark tower)
+		{	// Thresher Shark
 			{ TEXT("Serrated Teeth"),		TEXT("Bleed: +0.7% current health per tick, per rank"),		25 },
 			{ TEXT("Tooth Spray"),		TEXT("Hits 1 or 2 more nearby enemies (50% damage) per rank (7 at rank 5)"),				30 },
 			{ TEXT("Electric Sense"),	TEXT("+0.21 tiles range per rank"),								15 },
@@ -91,7 +91,7 @@ namespace
 			{ TEXT("Venom Cloud"),		TEXT("Poison spreads within 1 tile"),			TEXT("Spread deals no hit damage") },
 			{ TEXT("Paralytic Venom"),	TEXT("Poisoned enemies are slowed by 25%"),				TEXT("-15% poison damage") },
 		},
-		{	// Sawfish (the Thresher Shark tower)
+		{	// Thresher Shark
 			{ TEXT("Ripper"),			TEXT("+100% damage to bleeding enemies, bleed lasts 5s"),	TEXT("-20% attack speed") },
 			{ TEXT("Sweeper"),			TEXT("Throws also slash all enemies within 1.2 tiles"),	TEXT("Slash only bleeds") },
 		},
@@ -178,13 +178,13 @@ namespace
 				{ TEXT("Devil Firefish"),		TEXT("Its poison stacks up to 4 times on one enemy"),								TEXT("Slow drops to 15%") },
 			},
 		},
-		{	// Sawfish (the Thresher Shark tower)
+		{	// Thresher Shark
 			{	// Ripper
 				{ TEXT("Frenzy"),				TEXT("+10% attack speed for each bleeding enemy in range, up to +60%"),			TEXT("-15% range") },
 				{ TEXT("Hemorrhage"),			TEXT("Bleed ticks twice as hard; a bleeding enemy that dies sprays bleed within 1 tile"),	TEXT("Bleed lasts 3s") },
 			},
 			{	// Sweeper
-				{ TEXT("Tail Whip"),			TEXT("Slash reaches 2 tiles and knocks enemies back 0.5 tiles"),					TEXT("-20% damage") },
+				{ TEXT("Tail Whip"),			TEXT("Slash reaches 2 tiles and knocks enemies back 0.5 tiles (once per 3 s each)"),					TEXT("-20% damage") },
 				{ TEXT("Cyclone"),				TEXT("Every attack is a slash that hits and bleeds everything in range"),			TEXT("No thrown attack; -40% damage to the main target") },
 			},
 		},

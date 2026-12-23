@@ -988,16 +988,16 @@ namespace
 
 	/** File names under Content/ATDModels, in ETDModel order */
 	const TCHAR* const BakedModelFiles[] = {
-		TEXT("Archerfish"), TEXT("Jelly"), TEXT("Puffer"), TEXT("Eel"), TEXT("Mantis"), TEXT("Octopus"), TEXT("Lionfish"), TEXT("Sawfish"),
+		TEXT("Archerfish"), TEXT("Jelly"), TEXT("Puffer"), TEXT("Eel"), TEXT("Mantis"), TEXT("Octopus"), TEXT("Lionfish"), TEXT("Thresher"),
 		TEXT("Humpback"), TEXT("AcidVent"), TEXT("Crab"), TEXT("Piranha"), TEXT("Turtle"), TEXT("Manta"), TEXT("Kraken"), TEXT("SeaStar"),
 		TEXT("Cuttlefish"), TEXT("ShockEel"), TEXT("Boulders"), TEXT("Trench"), TEXT("Goal"), TEXT("KelpShort"), TEXT("KelpMid"), TEXT("KelpTall"),
-		TEXT("ShotArcherfish"), TEXT("ShotRock"), TEXT("ShotLionfish"), TEXT("ShotSawfish"), TEXT("ShotBomb"), TEXT("Spines"),
+		TEXT("ShotArcherfish"), TEXT("ShotRock"), TEXT("ShotLionfish"), TEXT("ShotThresher"), TEXT("ShotBomb"), TEXT("Spines"),
 		TEXT("DropShell"), TEXT("DropPearl"), TEXT("DropCharm"),
 		TEXT("ArcherfishTwin"), TEXT("ArcherfishDeadeye"), TEXT("JellyBox"), TEXT("JellyMoon"), TEXT("PufferCluster"), TEXT("PufferLobber"),
 		TEXT("EelStorm"), TEXT("EelOverload"), TEXT("MantisSmasher"), TEXT("MantisSpearer"), TEXT("OctopusJuggler"), TEXT("OctopusBlueRinged"),
-		TEXT("LionfishCloud"), TEXT("LionfishParalytic"), TEXT("SawfishRipper"), TEXT("SawfishSweeper"), TEXT("HumpbackSonar"), TEXT("HumpbackChorus"),
+		TEXT("LionfishCloud"), TEXT("LionfishParalytic"), TEXT("ThresherRipper"), TEXT("ThresherSweeper"), TEXT("HumpbackSonar"), TEXT("HumpbackChorus"),
 		TEXT("AcidVentCold"), TEXT("AcidVentBlack"),
-		TEXT("ArcherfishSchool"), TEXT("ArcherfishCrossfire"), TEXT("ArcherfishSniper"), TEXT("ArcherfishLance"), TEXT("JellySeaWasp"), TEXT("JellyFingernail"), TEXT("JellyCrystal"), TEXT("JellyLionsMane"), TEXT("PufferUrchin"), TEXT("PufferChainBurst"), TEXT("PufferDepthCharge"), TEXT("PufferBarrage"), TEXT("EelThunderhead"), TEXT("EelStatic"), TEXT("EelCapacitor"), TEXT("EelArcWelder"), TEXT("MantisCavitation"), TEXT("MantisShellBreaker"), TEXT("MantisHarpoon"), TEXT("MantisTwinSpear"), TEXT("OctopusManyArmed"), TEXT("OctopusInk"), TEXT("OctopusTetrodotoxin"), TEXT("OctopusMimic"), TEXT("LionfishMiasma"), TEXT("LionfishContagion"), TEXT("LionfishStonefish"), TEXT("LionfishFirefish"), TEXT("SawfishFrenzy"), TEXT("SawfishHemorrhage"), TEXT("SawfishTailWhip"), TEXT("SawfishCyclone"), TEXT("HumpbackEcholocator"), TEXT("HumpbackSpotter"), TEXT("HumpbackGrandChoir"), TEXT("HumpbackSongOfTides"), TEXT("AcidVentBrine"), TEXT("AcidVentMethane"), TEXT("AcidVentChimney"), TEXT("AcidVentSulfur") };
+		TEXT("ArcherfishSchool"), TEXT("ArcherfishCrossfire"), TEXT("ArcherfishSniper"), TEXT("ArcherfishLance"), TEXT("JellySeaWasp"), TEXT("JellyFingernail"), TEXT("JellyCrystal"), TEXT("JellyLionsMane"), TEXT("PufferUrchin"), TEXT("PufferChainBurst"), TEXT("PufferDepthCharge"), TEXT("PufferBarrage"), TEXT("EelThunderhead"), TEXT("EelStatic"), TEXT("EelCapacitor"), TEXT("EelArcWelder"), TEXT("MantisCavitation"), TEXT("MantisShellBreaker"), TEXT("MantisHarpoon"), TEXT("MantisTwinSpear"), TEXT("OctopusManyArmed"), TEXT("OctopusInk"), TEXT("OctopusTetrodotoxin"), TEXT("OctopusMimic"), TEXT("LionfishMiasma"), TEXT("LionfishContagion"), TEXT("LionfishStonefish"), TEXT("LionfishFirefish"), TEXT("ThresherFrenzy"), TEXT("ThresherHemorrhage"), TEXT("ThresherTailWhip"), TEXT("ThresherCyclone"), TEXT("HumpbackEcholocator"), TEXT("HumpbackSpotter"), TEXT("HumpbackGrandChoir"), TEXT("HumpbackSongOfTides"), TEXT("AcidVentBrine"), TEXT("AcidVentMethane"), TEXT("AcidVentChimney"), TEXT("AcidVentSulfur") };
 	static_assert(UE_ARRAY_COUNT(BakedModelFiles) == (int32)ETDModel::Count, "one file name per model");
 
 	struct FBakedLook
@@ -1358,7 +1358,7 @@ namespace
 		// the Archerfish towers (ETDModel::Archerfish*): a stone and mangrove-root base like the other creature towers
 		case ETDModel::Archerfish: case ETDModel::ArcherfishTwin: case ETDModel::ArcherfishDeadeye:
 		case ETDModel::Jelly: case ETDModel::JellyBox: case ETDModel::JellyMoon:
-		case ETDModel::Sawfish: case ETDModel::SawfishRipper: case ETDModel::SawfishSweeper:
+		case ETDModel::Thresher: case ETDModel::ThresherRipper: case ETDModel::ThresherSweeper:
 		case ETDModel::Humpback: case ETDModel::HumpbackSonar: case ETDModel::HumpbackChorus:
 		// the Blue-ringed Octopus keeps a clean yellow-tan skin: the octopus mottling turned it muddy behind its blue rings
 		case ETDModel::OctopusBlueRinged:
@@ -1384,7 +1384,7 @@ namespace
 		case ETDModel::Cuttlefish:	return ETDSurface::Mottle;
 		case ETDModel::ShockEel:	return ETDSurface::Net;
 		case ETDModel::Trench: case ETDModel::Goal:
-		case ETDModel::ShotArcherfish: case ETDModel::ShotRock: case ETDModel::ShotLionfish: case ETDModel::ShotSawfish: case ETDModel::ShotBomb:
+		case ETDModel::ShotArcherfish: case ETDModel::ShotRock: case ETDModel::ShotLionfish: case ETDModel::ShotThresher: case ETDModel::ShotBomb:
 		case ETDModel::Spines: case ETDModel::DropShell: case ETDModel::DropPearl: case ETDModel::DropCharm:
 			return ETDSurface::Plain;
 		default:
@@ -1680,14 +1680,14 @@ namespace
 		FString BakedProp;	// a baked seafloor prop's file instead (read when it is prepared)
 	};
 
-	/** The pivot meshes of models First to Last as BuildModel makes them (unscaled, at MinSize). Safe on a worker thread: the console
-	 *  variable comes in as bSculptOn, and the baked model files load under their own lock. */
-	void GatherModelRequests(ETDModel First, ETDModel Last, float MinSize, bool bSculptOn, TArray<FPrewarmRequest>& Requests)
+	/** The pivot meshes of models First to Last as BuildModel makes them (unscaled, at MinSize). Safe on a worker thread: the baked
+	 *  model files load under their own lock. */
+	void GatherModelRequests(ETDModel First, ETDModel Last, float MinSize, TArray<FPrewarmRequest>& Requests)
 	{
 		for (int32 Id = (int32)First; Id <= (int32)Last; ++Id)
 		{
 			// as ShowSculpted at an unscaled spread
-			const bool bSculpted = bSculptOn && GetBakedModel((ETDModel)Id).Meshes.Num() > 0;
+			const bool bSculpted = GetBakedModel((ETDModel)Id).Meshes.Num() > 0;
 			for (int32 Pivot = 0; Pivot < TD::GetModel((ETDModel)Id).NumPivots; ++Pivot)
 			{
 				for (const bool bSolid : { false, true })
@@ -1805,12 +1805,12 @@ namespace
 		return true;
 	}
 
-	void StartModelPrewarm(bool bSculptOn, bool bVertexMaterial)
+	void StartModelPrewarm(bool bVertexMaterial)
 	{
 		FModelPrewarm& Prewarm = ModelPrewarm();
 		// once per look (play-in-editor sessions keep the merged meshes)
 		static int32 PrewarmedLook = -1;
-		const int32 Look = (bSculptOn ? 2 : 0) | (bVertexMaterial ? 4 : 0);
+		const int32 Look = bVertexMaterial ? 1 : 0;
 		if (PrewarmedLook == Look)
 		{
 			return;
@@ -1829,16 +1829,16 @@ namespace
 		}
 		Prewarm.bActive = true;
 		Prewarm.Start = FPlatformTime::Seconds();
-		Prewarm.Task = UE::Tasks::Launch(UE_SOURCE_LOCATION, [bSculptOn, bVertexMaterial]()
+		Prewarm.Task = UE::Tasks::Launch(UE_SOURCE_LOCATION, [bVertexMaterial]()
 		{
 			FModelPrewarm& Prewarm = ModelPrewarm();
 			// the towers first (the dock and the first builds), then the creatures, shots and drops, with the minimum part sizes they build with
 			TArray<FPrewarmRequest> Requests;
-			GatherModelRequests(ETDModel::Archerfish, ETDModel::AcidVent, 2.5f, bSculptOn, Requests);
-			GatherModelRequests(ETDModel::ArcherfishTwin, ETDModel::AcidVentBlack, 2.5f, bSculptOn, Requests);
-			GatherModelRequests(ETDModel::Crab, ETDModel::ShockEel, 3.0f, bSculptOn, Requests);
-			GatherModelRequests(ETDModel::ShotArcherfish, ETDModel::ShotBomb, 0.0f, bSculptOn, Requests);
-			GatherModelRequests(ETDModel::DropShell, ETDModel::DropCharm, 0.0f, bSculptOn, Requests);
+			GatherModelRequests(ETDModel::Archerfish, ETDModel::AcidVent, 2.5f, Requests);
+			GatherModelRequests(ETDModel::ArcherfishTwin, ETDModel::AcidVentBlack, 2.5f, Requests);
+			GatherModelRequests(ETDModel::Crab, ETDModel::ShockEel, 3.0f, Requests);
+			GatherModelRequests(ETDModel::ShotArcherfish, ETDModel::ShotBomb, 0.0f, Requests);
+			GatherModelRequests(ETDModel::DropShell, ETDModel::DropCharm, 0.0f, Requests);
 			Prewarm.NumRequests = Requests.Num();
 			// a batch at a time: prepared meshes are large
 			constexpr int32 Batch = 48;
@@ -1910,21 +1910,12 @@ namespace
 		1,
 		TEXT("1 casts model shadows from plainer one-section copies (fewer triangles and draws in the shadow pass); 0 from the full meshes. Takes effect for models built afterwards."));
 
-	TAutoConsoleVariable<int32> CVarSculptedModels(
-		TEXT("atd.SculptedModels"),
-		1,
-		TEXT("1 loads the sculpted models baked from the way-more-detail preview (Content/ATDModels) in place of the detailed shapes, where a model has one; 0 always builds from the shapes. Takes effect for models built afterwards."));
 
 	/** Whether a model shows as its sculpted mesh: at the normal spread (the spike field at any), and when its file loaded */
 	bool ShowSculpted(ETDModel Id, const FVector& RootSpread)
 	{
-		return TD::UseSculptedModels() && (RootSpread.Equals(FVector::OneVector) || Id == ETDModel::Spines) && GetBakedModel(Id).Meshes.Num() > 0;
+		return (RootSpread.Equals(FVector::OneVector) || Id == ETDModel::Spines) && GetBakedModel(Id).Meshes.Num() > 0;
 	}
-}
-
-bool TD::UseSculptedModels()
-{
-	return CVarSculptedModels.GetValueOnGameThread() != 0;
 }
 
 int32 TD::MergedLodForViewWidth(float OrthoWidth)
@@ -1986,14 +1977,9 @@ namespace
 
 	/** Requests waiting for a worker: only a few build at once, so a burst of sculpted walls (each a few hundred ms of work)
 	 *  never takes every core from the frame's own work. Game thread only. */
-	struct FWaitingMergedMesh
+	TArray<FPrewarmRequest>& WaitingMergedMeshes()
 	{
-		uint64 Key = 0;
-		TArray<FTDMergedPart> Parts;
-	};
-	TArray<FWaitingMergedMesh>& WaitingMergedMeshes()
-	{
-		static TArray<FWaitingMergedMesh> Waiting;
+		static TArray<FPrewarmRequest> Waiting;
 		return Waiting;
 	}
 	int32 RunningMergedMeshes = 0;
@@ -2012,19 +1998,18 @@ namespace
 
 	void LaunchMergedMeshes()
 	{
-		TArray<FWaitingMergedMesh>& Waiting = WaitingMergedMeshes();
+		TArray<FPrewarmRequest>& Waiting = WaitingMergedMeshes();
 		while (Waiting.Num() > 0 && RunningMergedMeshes < MaxRunningMergedMeshes())
 		{
-			FWaitingMergedMesh Next = MoveTemp(Waiting[0]);
+			FPrewarmRequest Next = MoveTemp(Waiting[0]);
 			Waiting.RemoveAt(0);
 			++RunningMergedMeshes;
 			MergedMeshTasks().RemoveAll([](const UE::Tasks::FTask& Task) { return Task.IsCompleted(); });
-			MergedMeshTasks().Add(UE::Tasks::Launch(UE_SOURCE_LOCATION, [Key = Next.Key, Parts = MoveTemp(Next.Parts)]()
+			MergedMeshTasks().Add(UE::Tasks::Launch(UE_SOURCE_LOCATION, [Request = MoveTemp(Next), bVertexMaterial = HasDetailMaterial()]()
 			{
 				TSharedPtr<FPreparedMesh> Prepared = MakeShared<FPreparedMesh>();
-				PrepareMergedMesh(Parts, *Prepared);
-				PrebuildRenderData(*Prepared);
-				AsyncTask(ENamedThreads::GameThread, [Key, Prepared]()
+				PrepareRequest(Request, bVertexMaterial, *Prepared);
+				AsyncTask(ENamedThreads::GameThread, [Key = Request.Key, Prepared]()
 				{
 					--RunningMergedMeshes;
 					if (FAsyncMergedMesh* Found = AsyncMergedMeshes().Find(Key))
@@ -2065,6 +2050,57 @@ namespace
 		}
 		return true;
 	}
+
+	/** Before the first background mesh: its ticker, and what the workers read but only the game thread may make */
+	void SetUpAsyncMergedMeshes()
+	{
+		static bool bTickerAdded = false;
+		if (!bTickerAdded)
+		{
+			bTickerAdded = true;
+			FTSTicker::GetCoreTicker().AddTicker(FTickerDelegate::CreateStatic(&FinishOneAsyncMergedMesh));
+			FCoreDelegates::OnPreExit.AddLambda([]()
+			{
+				// drop what hasn't started and let the running ones finish (each well under a second)
+				WaitingMergedMeshes().Empty();
+				UE::Tasks::Wait(MergedMeshTasks());
+				MergedMeshTasks().Empty();
+			});
+		}
+		TD::SharedDetailMaterial(FLinearColor::White, ETDSurface::Plain);	// settles HasDetailMaterial
+		MakeSlotTemplates();
+	}
+}
+
+void TD::RequestModelAsync(ETDModel Id, float MinSize)
+{
+	check(IsInGameThread());
+	static TSet<ETDModel> Requested;
+	bool bAlready = false;
+	Requested.Add(Id, &bAlready);
+	if (bAlready)
+	{
+		return;
+	}
+	SetUpAsyncMergedMeshes();
+	// the model's file is read on the worker too; its meshes then queue up like any other background mesh
+	MergedMeshTasks().Add(UE::Tasks::Launch(UE_SOURCE_LOCATION, [Id, MinSize]()
+	{
+		TArray<FPrewarmRequest> Requests;
+		GatherModelRequests(Id, Id, MinSize, Requests);
+		AsyncTask(ENamedThreads::GameThread, [Requests = MoveTemp(Requests)]() mutable
+		{
+			for (FPrewarmRequest& Request : Requests)
+			{
+				if (!MergedMeshes().Contains(Request.Key) && !AsyncMergedMeshes().Contains(Request.Key))
+				{
+					AsyncMergedMeshes().Add(Request.Key);
+					WaitingMergedMeshes().Add(MoveTemp(Request));
+				}
+			}
+			LaunchMergedMeshes();
+		});
+	}, UE::Tasks::ETaskPriority::BackgroundLow));
 }
 
 void TD::RequestMergedMeshAsync(uint64 Key, TArray<FTDMergedPart>&& Parts, TFunction<void()> OnReady)
@@ -2083,11 +2119,11 @@ void TD::RequestMergedMeshAsync(uint64 Key, TArray<FTDMergedPart>&& Parts, TFunc
 		if (OnReady)
 		{
 			// now someone is waiting for it: build it next
-			TArray<FWaitingMergedMesh>& Waiting = WaitingMergedMeshes();
-			const int32 Index = Waiting.IndexOfByPredicate([Key](const FWaitingMergedMesh& W) { return W.Key == Key; });
+			TArray<FPrewarmRequest>& Waiting = WaitingMergedMeshes();
+			const int32 Index = Waiting.IndexOfByPredicate([Key](const FPrewarmRequest& W) { return W.Key == Key; });
 			if (Index > 0)
 			{
-				FWaitingMergedMesh Moved = MoveTemp(Waiting[Index]);
+				FPrewarmRequest Moved = MoveTemp(Waiting[Index]);
 				Waiting.RemoveAt(Index);
 				Waiting.Insert(MoveTemp(Moved), 0);
 			}
@@ -2096,26 +2132,14 @@ void TD::RequestMergedMeshAsync(uint64 Key, TArray<FTDMergedPart>&& Parts, TFunc
 		return;
 	}
 
-	static bool bTickerAdded = false;
-	if (!bTickerAdded)
-	{
-		bTickerAdded = true;
-		FTSTicker::GetCoreTicker().AddTicker(FTickerDelegate::CreateStatic(&FinishOneAsyncMergedMesh));
-		FCoreDelegates::OnPreExit.AddLambda([]()
-		{
-			// drop what hasn't started and let the running ones finish (each well under a second)
-			WaitingMergedMeshes().Empty();
-			UE::Tasks::Wait(MergedMeshTasks());
-			MergedMeshTasks().Empty();
-		});
-	}
-
-	SharedDetailMaterial(FLinearColor::White, ETDSurface::Plain);	// settles HasDetailMaterial on the game thread before the worker reads it
-	MakeSlotTemplates();
+	SetUpAsyncMergedMeshes();
 	// a mesh someone is waiting to show (a wall just placed) goes ahead of the prewarm batch
 	const int32 At = OnReady ? 0 : WaitingMergedMeshes().Num();
 	AsyncMergedMeshes().Add(Key).OnReady.Add(MoveTemp(OnReady));
-	WaitingMergedMeshes().Insert(FWaitingMergedMesh{ Key, MoveTemp(Parts) }, At);
+	FPrewarmRequest Request;
+	Request.Key = Key;
+	Request.Parts = MoveTemp(Parts);
+	WaitingMergedMeshes().Insert(MoveTemp(Request), At);
 	LaunchMergedMeshes();
 }
 
@@ -2133,10 +2157,6 @@ const FTDMergedMesh& TD::GetDetailedMergedMesh(uint64 Id, const TArray<FTDMerged
 
 const FTDMergedMesh* TD::GetBakedPropMesh(const TCHAR* Name)
 {
-	if (!UseSculptedModels())
-	{
-		return nullptr;
-	}
 	const uint64 Key = BakedPropKey(FString(Name));
 	if (const FTDMergedMesh* Found = MergedMeshes().Find(Key))
 	{
@@ -2292,22 +2312,18 @@ void TD::PrewarmModels(const FTDPrewarmExtras& Extras)
 {
 	SharedDetailMaterial(FLinearColor::White, ETDSurface::Plain);	// settles HasDetailMaterial before the worker threads prepare meshes
 	MakeSlotTemplates();
-	const bool bSculptOn = UseSculptedModels();
 	const bool bVertexMaterial = HasDetailMaterial();
 	FinishModelPrewarm();	// (a second prewarm after a first one)
 
 	// what the first board shows, now: its rocks, trench, clam and kelp (with ATDGrid's PropOptions minimum part size), the baked
 	// seafloor props and the painted surfaces
 	TArray<FPrewarmRequest> Board;
-	GatherModelRequests(ETDModel::Boulders, ETDModel::KelpTall, 2.5f, bSculptOn, Board);
-	if (bSculptOn)
+	GatherModelRequests(ETDModel::Boulders, ETDModel::KelpTall, 2.5f, Board);
+	for (const FString& Name : Extras.BakedProps)
 	{
-		for (const FString& Name : Extras.BakedProps)
-		{
-			FPrewarmRequest& Request = Board.AddDefaulted_GetRef();
-			Request.Key = BakedPropKey(Name);
-			Request.BakedProp = Name;
-		}
+		FPrewarmRequest& Request = Board.AddDefaulted_GetRef();
+		Request.Key = BakedPropKey(Name);
+		Request.BakedProp = Name;
 	}
 	Board.RemoveAll([](const FPrewarmRequest& Request) { return MergedMeshes().Contains(Request.Key); });
 
@@ -2325,7 +2341,7 @@ void TD::PrewarmModels(const FTDPrewarmExtras& Extras)
 	FinishSurfaces(Extras.Surfaces, PreparedSurfaces);
 
 	// the towers, creatures, shots and drops aren't needed behind the main menu: they're merged in the background
-	StartModelPrewarm(bSculptOn, bVertexMaterial);
+	StartModelPrewarm(bVertexMaterial);
 }
 
 void TD::FinishModelPrewarm()

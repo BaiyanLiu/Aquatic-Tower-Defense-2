@@ -1,8 +1,10 @@
-﻿"""python Tools/sawfish_replace/build.py <outDir>
+﻿"""python Tools/thresher/build.py <outDir> [--game]
 Preview models for a tower to replace the Sawfish (same pivots, so the same animation code and stats): a blue surgeonfish (its
 scalpel spines cut), a thresher shark (its scythe tail whips) and a barracuda (its fangs tear). Each sits on the Sawfish's own
 stone base (pivot 0 of Content/ATDModels/Sawfish.atdm) and gets archerfish-style eyes (Tools/atdm_tweaks/eyes_detail).
-Writes <outDir>/<Name>.atdm in the Sawfish's pivot layout: 1 Anim (body), 3 Blade, 4/5 the pectoral fins (Tentacle), 6 Tail."""
+Writes <outDir>/<Name>.atdm in the Sawfish's pivot layout: 1 Anim (body), 3 Blade, 4/5 the pectoral fins (Tentacle), 6 Tail.
+With --game it writes Thresher, ThresherRipper and ThresherSweeper.atdm, each on its old sawfish base from bases/ (copy them into
+Content/ATDModels)."""
 import os, sys, numpy as np
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE); sys.path.insert(0, os.path.join(HERE, '..', 'atdm_tweaks')); sys.path.insert(0, os.path.join(HERE, '..', 'atdm_tweaks', 'eyes_detail'))
@@ -367,7 +369,7 @@ def strip_spike(m):
 	return m
 
 
-FORMS = {'Sawfish': 0, 'SawfishRipper': 1, 'SawfishSweeper': 2}	# the thresher shark in each of the Sawfish's model slots
+FORMS = {'Thresher': 0, 'ThresherRipper': 1, 'ThresherSweeper': 2}	# the thresher shark in each of its tower's model slots
 CREATURES = {'SawfishPreviewSurgeon': surgeonfish, 'SawfishPreviewThresher': thresher, 'SawfishPreviewBarracuda': barracuda}
 
 
@@ -540,7 +542,7 @@ if __name__ == '__main__':
 	if sys.argv[2:3] == ['--game']:
 		# the thresher in the game's slots, each on its own form's base: python build.py <outDir> --game
 		for n, f in FORMS.items():
-			base = [strip_spike(m) for m in atdm.read(os.path.join(HERE, 'bases', n + '.atdm')) if m.pivot == 0]
+			base = [strip_spike(m) for m in atdm.read(os.path.join(HERE, 'bases', n.replace('Thresher', 'Sawfish') + '.atdm')) if m.pivot == 0]
 			base.append(dress_base(base[0], f))
 			# no pebbly detail pass (a shark's skin is smooth): the budget goes into a finer body instead
 			build(n, lambda q, f=f: thresher(q, f), base, outdir, res=(2.0, 0.55, 0.3), detail_pass=False)

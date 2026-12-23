@@ -1329,15 +1329,17 @@ bool FATDCursedBoonTest::RunTest(const FString& Parameters)
 	BloodTide.Tier = 2;
 	TestEqual(TEXT("Blood Tide at Abyss 2: a turtle leak costs 2 x 2 + 1"), BloodTide.LeakLives(2), 5);
 
-	// Gilded Shackles: half the refund, a quarter with Abyss 5; the build-phase full refund stays
+	// Gilded Shackles: towers cost 25% more (walls don't), refunds stay whole; Abyss 5 halves refunds on its own
 	const int32 Plain = TD::SellValue(40, 1, 0.0f, 0, 40, false);
 	FTDRunRules Gilded;
 	Gilded.Boons = Bit(ETDBoon::GildedShackles);
 	TD::SetRun(Gilded);
-	TestEqual(TEXT("Gilded Shackles halves the refund"), TD::RunSellValue(40, 1, 0.0f, 0, 40, false), FMath::FloorToInt(Plain * 0.5f));
+	TestEqual(TEXT("Gilded Shackles: towers cost 25% more"), TD::TowerCost(ETDTowerType::Archerfish), FMath::RoundToInt(TD::Tower(ETDTowerType::Archerfish).Cost * 1.25f));
+	TestEqual(TEXT("Gilded Shackles: walls keep their price"), TD::TowerCost(ETDTowerType::Wall), TD::Tower(ETDTowerType::Wall).Cost);
+	TestEqual(TEXT("Gilded Shackles keeps the refund"), TD::RunSellValue(40, 1, 0.0f, 0, 40, false), Plain);
 	Gilded.Tier = 5;
 	TD::SetRun(Gilded);
-	TestEqual(TEXT("Gilded Shackles with Abyss 5: a quarter"), TD::RunSellValue(40, 1, 0.0f, 0, 40, false), FMath::FloorToInt(Plain * 0.25f));
+	TestEqual(TEXT("Abyss 5 halves the refund"), TD::RunSellValue(40, 1, 0.0f, 0, 40, false), FMath::FloorToInt(Plain * 0.5f));
 	TestEqual(TEXT("The build-phase full refund stays"), TD::RunSellValue(40, 1, 0.0f, 0, 40, true), 40);
 	TestEqual(TEXT("Gilded Shackles: +60% kill pearls"), Gilded.KillPearlScale(), 1.6f);
 
@@ -1349,14 +1351,15 @@ bool FATDCursedBoonTest::RunTest(const FString& Parameters)
 	TD::SetRun(Rest);
 	TestEqual(TEXT("Brittle Coral: walls cost 1"), TD::TowerCost(ETDTowerType::Wall), TD::BrittleWallCost);
 	TestFalse(TEXT("Brittle Coral: no building onto walls"), Rest.CanBuildOntoWalls());
-	TestEqual(TEXT("Hungry Deep: one rarity higher"), Rest.DropRarityBonus(), 1);
+	TestEqual(TEXT("Hungry Deep: no rarity step"), Rest.DropRarityBonus(), 0);
+	TestEqual(TEXT("Hungry Deep: 15 item levels higher"), Rest.DropLevelBonus(), 15);
 	TestEqual(TEXT("Hungry Deep: 15 fewer storage slots"), Rest.StorageCut(), 15);
 	TestEqual(TEXT("Siren's Debt: 3 free skill points"), Rest.FreeSkillPoints(), 3);
 	TestTrue(TEXT("Siren's Debt: skill ranks cost 25% more"), FMath::Abs(TD::SkillCost(ETDTowerType::Archerfish, 0, 4) - FMath::RoundToInt(SkillCost * 1.25f)) <= 1);
-	TestFalse(TEXT("Eclipse hides the wave preview"), Rest.ShowsWavePreview());
+	TestTrue(TEXT("Eclipse keeps the wave preview"), Rest.ShowsWavePreview());
 	TestEqual(TEXT("Eclipse: +20% range"), Rest.RangeScale(), 1.2f);
-	TestEqual(TEXT("Frenzied Currents: +25% attack speed"), Rest.RateScale(), 1.25f);
-	TestEqual(TEXT("Frenzied Currents: creatures 10% faster"), Rest.EnemySpeedScale(), 1.1f);
+	TestEqual(TEXT("Frenzied Currents +25% and Eclipse -10% attack speed"), Rest.RateScale(), 1.25f * 0.9f, 0.0001f);
+	TestEqual(TEXT("Frenzied Currents: creatures have 15% more health"), Rest.EnemyHealthScale(), 1.15f);
 	return true;
 }
 
@@ -1372,8 +1375,7 @@ bool FATDLaterMutatorsTest::RunTest(const FString& Parameters)
 	FTDRunRules Murky;
 	Murky.Mutators = Bit(ETDMutator::MurkyWater);
 	TestFalse(TEXT("Murky Water hides the preview"), Murky.ShowsWavePreview());
-	TestFalse(TEXT("Eclipse isn't offered under Murky Water"), TD::BoonFits(ETDBoon::Eclipse, Murky));
-	TestTrue(TEXT("Eclipse is offered otherwise"), TD::BoonFits(ETDBoon::Eclipse, Plain));
+	TestTrue(TEXT("Eclipse is offered under Murky Water (it no longer hides the preview)"), TD::BoonFits(ETDBoon::Eclipse, Murky));
 
 	// Rising Tide: 1 + 0.01 x wave, at most twice as fast
 	FTDRunRules Tide;
@@ -1387,7 +1389,7 @@ bool FATDLaterMutatorsTest::RunTest(const FString& Parameters)
 	FTDRunRules Fixed;
 	Fixed.Mutators = Bit(ETDMutator::FixedTowers);
 	TestFalse(TEXT("Fixed Towers: no selling later"), Fixed.CanSellLater());
-	TestFalse(TEXT("Gilded Shackles isn't offered under Fixed Towers"), TD::BoonFits(ETDBoon::GildedShackles, Fixed));
+	TestTrue(TEXT("Gilded Shackles is offered under Fixed Towers (its drawback is the price now)"), TD::BoonFits(ETDBoon::GildedShackles, Fixed));
 
 	FTDRunRules Lean;
 	Lean.Mutators = Bit(ETDMutator::LeanReef);

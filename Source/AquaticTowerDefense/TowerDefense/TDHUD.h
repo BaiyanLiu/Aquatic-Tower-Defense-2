@@ -89,8 +89,6 @@ public:
 		ToggleShowFps,
 		ToggleVSync,
 		ToggleAA,
-		ToggleHDIcons,
-		ToggleHDInterface,
 
 		MenuControls,
 		BindKey,
@@ -245,11 +243,8 @@ protected:
 	/** Slowly animated sea behind the full-screen menus: light shafts, swaying kelp, passing fish and rising bubbles */
 	void DrawSeaBackdrop(float Strength);
 
-	/** The detailed look's backdrop (atd.DetailedUI): layered light shafts, reef ridges, shaded kelp, fish with pale bellies, painted bubbles and marine snow */
+	/** The menu backdrop: layered light shafts, reef ridges, shaded kelp, fish with pale bellies, painted bubbles and marine snow */
 	void DrawSeaBackdropDetailed(float Strength);
-
-	/** atd.DetailedUI is on */
-	static bool IsDetailedUI();
 
 	/** Detailed look: a painted map preview (sand cells, boulders, the trench and the reef), cached per map */
 	UTexture2D* MapThumbnailTexture(int32 Map);

@@ -21,7 +21,7 @@ enum class ETDTowerType : uint8
 	Mantis,			// close-range heavy punch that stuns
 	Octopus,		// very fast, low damage
 	Lionfish,		// poison
-	Sawfish,		// bleed
+	Thresher,		// bleed (named Sawfish before the thresher shark replaced it; it keeps value 8, so saved towers still load)
 	Humpback,		// aura: attack speed / damage to towers
 	AcidVent,		// aura: armor reduction / slow to enemies
 	Count
@@ -228,12 +228,12 @@ namespace TD
 	 *  WavePressureLateFrom and x WavePressureFinal more per wave after WavePressureFinalFrom, held at the final wave's
 	 *  value in endless mode. The Abyssal Kraken leaves it out, and flyers leave out the late part (both late stages):
 	 *  they skip the maze, so the board has far less to spare against them.
-	 *  (1.008 / 1.038 from 38 / 1.008 from 50: wave 30 x1.2, wave 50 x2.15, wave 80 x10.6, wave 100 x31) */
+	 *  (1.008 / 1.038 from 38 / 1.034 from 50: wave 30 x1.2, wave 50 x2.15, wave 80 x22.8, wave 100 x110) */
 	constexpr float WavePressureMid = 1.008f;
 	constexpr int32 WavePressureMidFrom = 10;
 	constexpr float WavePressureLate = 1.038f;
 	constexpr int32 WavePressureLateFrom = 38;
-	constexpr float WavePressureFinal = 1.008f;
+	constexpr float WavePressureFinal = 1.034f;
 	constexpr int32 WavePressureFinalFrom = 50;
 	float WavePressure(int32 Wave);
 	float WavePressureLatePart(int32 Wave);
@@ -249,7 +249,7 @@ namespace TD
 	/** Waves past the final one (0 before endless mode) */
 	inline int32 EndlessWaves(int32 Wave) { return FMath::Max(0, Wave - FinalWave); }
 
-	/** Extra HP factor on top of the normal curve: +8% compounding per endless wave */
+	/** Extra HP factor on top of the normal curve: +9% compounding per endless wave (keeps endless steeper than the climb to the final wave) */
 	float EndlessHealthFactor(int32 Wave);
 
 	/** Speed multiplier for endless creatures: +1.5% per endless wave, up to +75% */

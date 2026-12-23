@@ -18,7 +18,7 @@ enum class ETDModel : uint8
 	Mantis,
 	Octopus,
 	Lionfish,
-	Sawfish,
+	Thresher,
 	Humpback,
 	AcidVent,
 	Crab,
@@ -38,7 +38,7 @@ enum class ETDModel : uint8
 	ShotArcherfish,
 	ShotRock,
 	ShotLionfish,
-	ShotSawfish,
+	ShotThresher,
 	ShotBomb,
 	Spines,
 	DropShell,
@@ -59,8 +59,8 @@ enum class ETDModel : uint8
 	OctopusBlueRinged,
 	LionfishCloud,
 	LionfishParalytic,
-	SawfishRipper,
-	SawfishSweeper,
+	ThresherRipper,
+	ThresherSweeper,
 	HumpbackSonar,
 	HumpbackChorus,
 	AcidVentCold,
@@ -94,10 +94,10 @@ enum class ETDModel : uint8
 	LionfishContagion,
 	LionfishStonefish,
 	LionfishFirefish,
-	SawfishFrenzy,
-	SawfishHemorrhage,
-	SawfishTailWhip,
-	SawfishCyclone,
+	ThresherFrenzy,
+	ThresherHemorrhage,
+	ThresherTailWhip,
+	ThresherCyclone,
 	HumpbackEcholocator,
 	HumpbackSpotter,
 	HumpbackGrandChoir,
@@ -196,7 +196,7 @@ enum class ETDSurface : uint8
 	Polyps,			// decor coral
 	Speckle,		// smooth skin with fine speckles (manta)
 	SpeckleSmall,	// decor anemone
-	TowerSpeckle,	// Jellyfish, Sawfish and Humpback towers
+	TowerSpeckle,	// Jellyfish, Thresher and Humpback towers
 	PufferSkin,		// the Puffer towers
 	Net,			// shock eel reticulation
 	TowerNet,		// Electric Eel towers
@@ -313,10 +313,6 @@ namespace TD
 	/** Visits each merged mesh of a model with its pivot's index and whether it is the pivot's solid mesh. BuildModel makes a component of each. */
 	void ForEachModelMesh(ETDModel Id, float MinSize, const FVector& RootSpread, TFunctionRef<void(int32 PivotIndex, bool bSolid, const FTDMergedMesh& Merged)> Visit);
 
-	/** Whether models load the sculpted meshes baked from the way-more-detail preview (atd.SculptedModels, Content/ATDModels) where one exists.
-	 *  They replace the detailed shapes. */
-	bool UseSculptedModels();
-
 	/** Name of a model for labels and logs */
 	const TCHAR* ModelName(ETDModel Id);
 
@@ -344,6 +340,9 @@ namespace TD
 	 *  (at once when it already is). A second request for a key on its way only adds its OnReady. */
 	void RequestMergedMeshAsync(uint64 Key, TArray<FTDMergedPart>&& Parts, TFunction<void()> OnReady = nullptr);
 
+	/** Prepares all of a model's meshes (unscaled, at MinSize) in the background, once, so a later BuildModel doesn't stop the game for them */
+	void RequestModelAsync(ETDModel Id, float MinSize);
+
 	/** Builds a merged mesh's shadow copy now instead of when the first shadow-casting component shows it */
 	void PrewarmShadowMesh(const FTDMergedMesh& Merged);
 
@@ -352,7 +351,7 @@ namespace TD
 	const FTDMergedMesh& GetDetailedMergedMesh(uint64 Id, const TArray<FTDMergedPart>& Parts);
 
 	/** A seafloor prop sculpted as one connected surface and baked under Content/ATDModels (e.g. "DecorRocks0" for DecorRocks0.atdm),
-	 *  while atd.SculptedModels is on; null when it is off or the file is missing, so the caller builds its shapes */
+	 *  null when the file is missing, so the caller builds its shapes */
 	const FTDMergedMesh* GetBakedPropMesh(const TCHAR* Name);
 
 	/** A static mesh of a vertex-coloured surface (TDSculpt's layout: colours already decoded for the mesh build) on the detail material

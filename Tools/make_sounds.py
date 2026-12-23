@@ -107,7 +107,7 @@ def make_all(out):
     S = {}
 
     # tower shots
-    S['Shot_Harpoon'] = water_spit()  # Archerfish: a wet pressurized spit with a bubbly tail (asset name kept)
+    S['Shot_Archerfish'] = water_spit()  # Archerfish: a wet pressurized spit with a bubbly tail
     S['Shot_Mantis'] = mix(gain(noise(0.05, 0.008, 4500, seed=3), 0.8), gain(sweep(260, 70, 0.14, 0.04), 1.0))  # sharp snap and a low thump
     S['Shot_Rock'] = mix(gain(noise(0.08, 0.015, 5000, seed=4), 0.8), gain(sweep(900, 600, 0.08, 0.02), 0.4))
     S['Shot_Toxin'] = gain(lowpass(sweep(220, 300, 0.1, 0.035, attack=0.012), 1000), 0.8)  # soft low plip: it fires constantly

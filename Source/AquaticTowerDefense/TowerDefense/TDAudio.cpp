@@ -36,14 +36,14 @@ namespace
 	{
 		switch (Tower)
 		{
-		case ETDTowerType::Archerfish:	return TEXT("S_Shot_Harpoon");
+		case ETDTowerType::Archerfish:	return TEXT("S_Shot_Archerfish");
 		case ETDTowerType::Jelly:	return TEXT("S_Shot_Jelly");
 		case ETDTowerType::Puffer:	return TEXT("S_Shot_Puffer");
 		case ETDTowerType::Eel:		return TEXT("S_Shot_Eel");
 		case ETDTowerType::Mantis:	return TEXT("S_Shot_Mantis");
 		case ETDTowerType::Octopus:	return TEXT("S_Shot_Rock");
 		case ETDTowerType::Lionfish:	return TEXT("S_Shot_Toxin");
-		case ETDTowerType::Sawfish:	return TEXT("S_Shot_Razor");
+		case ETDTowerType::Thresher:	return TEXT("S_Shot_Razor");
 		default:					return nullptr;
 		}
 	}
@@ -206,7 +206,7 @@ TArray<FString> TDAudio::AllSoundNames()
 void TDAudio::PlayShot(const UObject* WorldContext, ETDTowerType Tower)
 {
 	// lionfish and sawfish fire constantly: keep them quiet and throttled harder
-	const bool bQuiet = Tower == ETDTowerType::Lionfish || Tower == ETDTowerType::Sawfish;
+	const bool bQuiet = Tower == ETDTowerType::Lionfish || Tower == ETDTowerType::Thresher;
 	PlayNamed(WorldContext, ShotName(Tower), bQuiet ? 0.35f : ((Tower == ETDTowerType::Octopus || Tower == ETDTowerType::Mantis) ? 0.6f : 0.8f), bQuiet ? 0.35 : 0.06);
 }
 

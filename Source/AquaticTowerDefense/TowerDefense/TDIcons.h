@@ -53,14 +53,8 @@ namespace TDIcons
 	/** Number of ids in a family */
 	int32 Count(ETDIcon Kind);
 
-	/** True when atd.DetailedIcons asks for the detailed look */
-	bool UseDetailed();
-
-	/** The atd.DetailedIcons level: 0 original, 1 detailed, 2 hand-drawn HD */
-	int32 DetailLevel();
-
-	/** Paints an icon (straight alpha, sRGB). Returns false if the id has no icon. Detail: -1 follows atd.DetailedIcons, 0 original, 1 detailed, 2 HD. */
-	bool Render(ETDIcon Kind, int32 Id, int32 Size, TArray<FColor>& OutPixels, int32 Detail = -1);
+	/** Paints an icon (straight alpha, sRGB). Returns false if the id has no icon. */
+	bool Render(ETDIcon Kind, int32 Id, int32 Size, TArray<FColor>& OutPixels);
 
 	/** Cached texture for an icon, or null if the id has no icon */
 	UTexture2D* Get(ETDIcon Kind, int32 Id);
@@ -83,10 +77,7 @@ namespace TDIcons
 	/** Writes contact sheets of every icon (full size and HUD size) and the Windows application icon into a folder */
 	bool Export(const FString& Directory);
 
-	/** Writes before/after sheets (original left, detailed right) of every icon family into a folder */
-	bool ExportCompare(const FString& Directory);
-
-	/** Writes one family's contact sheet (Cell px icons, Columns wide) at the current detail level */
+	/** Writes one family's contact sheet (Cell px icons, Columns wide) */
 	bool ExportFamily(ETDIcon Kind, const FString& Path, int32 Cell, int32 Columns);
 #endif
 }

@@ -1929,18 +1929,18 @@ namespace
 		{ 0, 2, 1, 0, { 21.5f, -34.64f, 99.f }, { 1.6f, 1.6f, 6.71f }, { 0.f, 0.2298f, 0.f, 0.9732f }, { 0.6f, 0.85f, 1.f, 1.f } },
 		{ 0, 2, 1, 0, { 18.5f, -34.64f, 105.f }, { 1.6f, 1.6f, 6.71f }, { 0.f, -0.2298f, 0.f, 0.9732f }, { 0.6f, 0.85f, 1.f, 1.f } },
 	};
-	// Ripper: the Sawfish model reworked
-	const FTDModelPivot SawfishRipperPivots[] =
+	// Ripper: the old sawfish model reworked
+	const FTDModelPivot ThresherRipperPivots[] =
 	{
 		{ TEXT("Root"), -1, { 0.f, 0.f, 0.f }, { 0.f, 0.f, 0.f, 1.f } },
 		{ TEXT("Anim"), 0, { 0.f, 0.f, 16.f }, { 0.f, 0.f, 0.f, 1.f } },
-		{ TEXT("Muzzle"), 1, { 40.f, 0.f, 8.f }, { 0.f, 0.f, 0.f, 1.f } },	// the thresher shark's mouth (Tools/sawfish_replace/build.py)
+		{ TEXT("Muzzle"), 1, { 40.f, 0.f, 8.f }, { 0.f, 0.f, 0.f, 1.f } },	// the thresher shark's mouth (Tools/thresher/build.py)
 		{ TEXT("Blade"), 1, { 32.f, 0.f, 10.f }, { 0.f, 0.f, 0.f, 1.f } },
 		{ TEXT("Tentacle"), 1, { 6.f, -15.f, 7.f }, { 0.f, 0.f, 0.f, 1.f } },
 		{ TEXT("Tentacle"), 1, { 6.f, 15.f, 7.f }, { 0.f, 0.f, 0.f, 1.f } },
-		{ TEXT("Tail"), 1, { -42.f, 0.f, 26.f }, { 0.f, 0.f, 0.f, 1.f } },	// tail joint: was -48, moved to the fin's front edge (Tools/atdm_tweaks/sawfish_tail.py)
+		{ TEXT("Tail"), 1, { -42.f, 0.f, 26.f }, { 0.f, 0.f, 0.f, 1.f } },	// tail joint: was -48, moved to the fin's front edge
 	};
-	const FTDModelPart SawfishRipperParts[] =
+	const FTDModelPart ThresherRipperParts[] =
 	{
 		{ 0, 1, 0, 0, { 0.f, 0.f, 5.f }, { 88.f, 88.f, 18.f }, { 0.f, 0.f, 0.f, 1.f }, { 0.72f, 0.62f, 0.42f, 1.f } },
 		{ 0, 1, 0, 0, { -4.f, 0.f, 10.f }, { 62.f, 50.f, 18.f }, { 0.f, 0.f, 0.f, 1.f }, { 0.78f, 0.68f, 0.48f, 1.f } },
@@ -2244,18 +2244,18 @@ namespace
 		{ 1, 3, 0, 0, { -10.f, 0.f, 30.f }, { 5.f, 4.f, 10.f }, { 0.f, -0.1891f, 0.f, 0.982f }, { 0.85f, 0.75f, 0.7f, 1.f } },
 		{ 1, 3, 0, 0, { -2.f, 0.f, 30.f }, { 5.f, 4.f, 10.f }, { 0.f, -0.1891f, 0.f, 0.982f }, { 0.85f, 0.75f, 0.7f, 1.f } },
 	};
-	// Sweeper: the Sawfish model reworked
-	const FTDModelPivot SawfishSweeperPivots[] =
+	// Sweeper: the old sawfish model reworked
+	const FTDModelPivot ThresherSweeperPivots[] =
 	{
 		{ TEXT("Root"), -1, { 0.f, 0.f, 0.f }, { 0.f, 0.f, 0.f, 1.f } },
 		{ TEXT("Anim"), 0, { 0.f, 0.f, 16.f }, { 0.f, 0.f, 0.f, 1.f } },
-		{ TEXT("Muzzle"), 1, { 40.f, 0.f, 8.f }, { 0.f, 0.f, 0.f, 1.f } },	// the thresher shark's mouth (Tools/sawfish_replace/build.py)
+		{ TEXT("Muzzle"), 1, { 40.f, 0.f, 8.f }, { 0.f, 0.f, 0.f, 1.f } },	// the thresher shark's mouth (Tools/thresher/build.py)
 		{ TEXT("Blade"), 1, { 32.f, 0.f, 10.f }, { 0.f, 0.f, 0.f, 1.f } },
 		{ TEXT("Tentacle"), 1, { 6.f, -15.f, 7.f }, { 0.f, 0.f, 0.f, 1.f } },
 		{ TEXT("Tentacle"), 1, { 6.f, 15.f, 7.f }, { 0.f, 0.f, 0.f, 1.f } },
-		{ TEXT("Tail"), 1, { -42.f, 0.f, 26.f }, { 0.f, 0.f, 0.f, 1.f } },	// tail joint: was -48, moved to the fin's front edge (Tools/atdm_tweaks/sawfish_tail.py)
+		{ TEXT("Tail"), 1, { -42.f, 0.f, 26.f }, { 0.f, 0.f, 0.f, 1.f } },	// tail joint: was -48, moved to the fin's front edge
 	};
-	const FTDModelPart SawfishSweeperParts[] =
+	const FTDModelPart ThresherSweeperParts[] =
 	{
 		{ 0, 1, 0, 0, { 0.f, 0.f, 5.f }, { 88.f, 88.f, 18.f }, { 0.f, 0.f, 0.f, 1.f }, { 0.72f, 0.62f, 0.42f, 1.f } },
 		{ 0, 1, 0, 0, { -4.f, 0.f, 10.f }, { 62.f, 50.f, 18.f }, { 0.f, 0.f, 0.f, 1.f }, { 0.78f, 0.68f, 0.48f, 1.f } },
@@ -4688,8 +4688,8 @@ TConstArrayView<FTDModel> TDModelData::Forms2()
 		{ OctopusBlueRingedPivots, UE_ARRAY_COUNT(OctopusBlueRingedPivots), OctopusBlueRingedParts, UE_ARRAY_COUNT(OctopusBlueRingedParts) },
 		{ LionfishCloudPivots, UE_ARRAY_COUNT(LionfishCloudPivots), LionfishCloudParts, UE_ARRAY_COUNT(LionfishCloudParts) },
 		{ LionfishParalyticPivots, UE_ARRAY_COUNT(LionfishParalyticPivots), LionfishParalyticParts, UE_ARRAY_COUNT(LionfishParalyticParts) },
-		{ SawfishRipperPivots, UE_ARRAY_COUNT(SawfishRipperPivots), SawfishRipperParts, UE_ARRAY_COUNT(SawfishRipperParts) },
-		{ SawfishSweeperPivots, UE_ARRAY_COUNT(SawfishSweeperPivots), SawfishSweeperParts, UE_ARRAY_COUNT(SawfishSweeperParts) },
+		{ ThresherRipperPivots, UE_ARRAY_COUNT(ThresherRipperPivots), ThresherRipperParts, UE_ARRAY_COUNT(ThresherRipperParts) },
+		{ ThresherSweeperPivots, UE_ARRAY_COUNT(ThresherSweeperPivots), ThresherSweeperParts, UE_ARRAY_COUNT(ThresherSweeperParts) },
 		{ HumpbackSonarPivots, UE_ARRAY_COUNT(HumpbackSonarPivots), HumpbackSonarParts, UE_ARRAY_COUNT(HumpbackSonarParts) },
 		{ HumpbackChorusPivots, UE_ARRAY_COUNT(HumpbackChorusPivots), HumpbackChorusParts, UE_ARRAY_COUNT(HumpbackChorusParts) },
 		{ AcidVentColdPivots, UE_ARRAY_COUNT(AcidVentColdPivots), AcidVentColdParts, UE_ARRAY_COUNT(AcidVentColdParts) },

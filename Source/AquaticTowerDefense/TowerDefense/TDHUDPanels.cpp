@@ -280,25 +280,19 @@ void ATDHUD::DrawEnemyPanel(ATDGameMode* GameMode, ATDEnemy* Enemy)
 	{
 		const FString Label = TD::StatusName(Status);
 		const FVector2D Extent = MeasureText(Label, SizeSmall);
-		const bool bGem = IsDetailedUI();
-		const float GemW = bGem ? 14.0f * S : 0.0f;
+		const float GemW = 14.0f * S;
 		const FBox2D Chip(FVector2D(CX, ChipY), FVector2D(CX + Extent.X + 16.0f * S + GemW, ChipY + ChipH));
 		if (Chip.Max.X > X + PanelW - Pad)
 		{
 			break;
 		}
 		RoundFill(Chip, WithAlpha(TD::StatusColor(Status) * 0.3f, 0.9f), Chip.GetSize().Y * 0.5f);
-		if (bGem)
 		{
 			// a glass pill rimmed in the effect's colour, led by the same lit gem the creatures wear
 			DetailedCardEdge(Chip, TD::StatusColor(Status), Chip.GetSize().Y * 0.5f, 1.0f);
 			const FVector2D GemC(Chip.Min.X + 13.0f * S, Chip.GetCenter().Y);
 			RoundFill(FBox2D(GemC - FVector2D(5.5f * S), GemC + FVector2D(5.5f * S)), FLinearColor(0, 0, 0, 0.6f), 5.5f * S);
 			Pearl(GemC, 4.5f * S, TD::StatusColor(Status));
-		}
-		else
-		{
-			RoundFrame(Chip, WithAlpha(TD::StatusColor(Status), 0.8f), Chip.GetSize().Y * 0.5f, 1.0f * S);
 		}
 		{
 			TGuardValue<bool> Plain(bPlainText, true);
@@ -329,11 +323,10 @@ void ATDHUD::DrawWavePreview(ATDGameMode* GameMode)
 			ATDGameMode::GetWaveComposition(Next, PreviewGroups);
 		}
 	}
-	// Eclipse (cursed boon) and Murky Water (mutator) hide what's coming
+	// Murky Water (mutator) hides what's coming
 	static const TArray<TPair<ETDEnemyType, int32>> NoGroups;
 	const TArray<TPair<ETDEnemyType, int32>>& Groups = bShowPreview ? PreviewGroups : NoGroups;
-	const FString HiddenText = bShowPreview ? FString()
-		: (GameMode->GetRunRules().Has(ETDMutator::MurkyWater) ? FString(TEXT("Hidden in murky water")) : FString(TEXT("Hidden by the Eclipse")));
+	const FString HiddenText = bShowPreview ? FString() : FString(TEXT("Hidden in murky water"));
 	const float HealthMul = TD::WaveHealthMultiplier(Next) * GameMode->GetEnemyHealthPercent() / 100.0f;
 	const TCHAR* Tag = !bShowPreview ? TEXT("") : (Next % 10 == 0 ? TEXT("BOSS") : (ATDGameMode::IsMiniBossWave(Next) ? TEXT("MINI-BOSS") : (ATDGameMode::IsMixedWave(Next) ? TEXT("MIXED") : TEXT(""))));
 	const FString TagText = Tag;
@@ -365,13 +358,13 @@ void ATDHUD::DrawWavePreview(ATDGameMode* GameMode)
 			Lines.Add({ FString::Printf(TEXT("%s  x%d"), Def.Name, Groups[i].Value), Tint * 1.2f });
 			Lines.Add({ Def.Description, FLinearColor::White });
 			// the same numbers the creatures spawn with: Swarm halves health and reward, flyers skip part of the wave
-			// pressure, Armored Tide raises armor, Rising Tide and Frenzied Currents speed them up, Abyss 2 doubles leaks
+			// pressure, Frenzied Currents adds health, Armored Tide raises armor, Rising Tide speeds them up, Abyss 2 doubles leaks
 			const FTDRunRules& Rules = TD::Run();
 			const float Share = Rules.IsSwarm() && !Def.bBoss ? 0.5f : 1.0f;
-			const float Health = Def.Health * HealthMul * Share / (Def.bFlying ? TD::WavePressureLatePart(Next) : 1.0f);
+			const float Health = Def.Health * HealthMul * Share * Rules.EnemyHealthScale() / (Def.bFlying ? TD::WavePressureLatePart(Next) : 1.0f);
 			float Armor = Def.Armor + Def.ArmorGain * (Next - 1) + TD::EndlessArmorBonus(Next);
 			Armor = Armor > 0.0f ? Armor * Rules.ArmorScale() : Armor;
-			const float Speed = Def.Speed * Rules.EnemySpeedScale() * Rules.RisingTideScale(Next) * (Next > TD::FinalWave ? TD::EndlessSpeedMultiplier(Next) : 1.0f);
+			const float Speed = Def.Speed * Rules.RisingTideScale(Next) * (Next > TD::FinalWave ? TD::EndlessSpeedMultiplier(Next) : 1.0f);
 			Lines.Add({ FString::Printf(TEXT("Health %s  \u00B7  armor %.0f%% %s  \u00B7  speed %.2f"), *ShortNumber(Health), Armor, TD::ArmorTypeName(Def.ArmorType), Speed), DimText });
 			const float Reward = FMath::RoundToFloat(Def.Reward * Share * Rules.KillPearlScale() * 10.0f) / 10.0f;
 			const int32 Leak = Rules.LeakLives(Def.LivesLost);

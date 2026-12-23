@@ -226,7 +226,7 @@ namespace
 	class FPainter
 	{
 	public:
-		/** bInDetailed paints the detailed look (see atd.DetailedIcons); InSize should then be twice the output size */
+		/** bInDetailed paints the final look (the measuring draft passes false); InSize is four times the output size */
 		explicit FPainter(int32 InSize, bool bInDetailed = false) : Size(InSize), bDetailed(bInDetailed)
 		{
 			Pixels.SetNumZeroed(Size * Size);
@@ -379,7 +379,7 @@ namespace
 			const float CatchAt = InkPx + 2.0f * Px;
 			const float CatchWidth = 1.8f * Px;
 			// HD: every lit shape also raises a height field (for contact shadows and crevices in Finish)
-			const bool bDeep = bHD && !bMeasuring;
+			const bool bDeep = !bMeasuring;
 			if (bDeep && Height.Num() != Size * Size)
 			{
 				Height.SetNumZeroed(Size * Size);
@@ -679,7 +679,7 @@ namespace
 				Mark([=](FV P) { return SdCircle(P, C + FV(-0.36f, -0.4f) * R, R * 0.09f); }, FLinearColor(1.0f, 1.0f, 1.0f, 0.85f * FMath::Min(1.0f, Spec * 1.6f)), 0.004f);
 				Mark([=](FV P) { return FMath::Max(FMath::Abs(SdCircle(P, C, R * 0.8f)) - R * 0.035f, (C.Y + R * 0.25f) - P.Y); }, FLinearColor(1.0f, 1.0f, 1.0f, 0.18f), 0.006f);
 			}
-			if (bHD && !bMeasuring && R * Xf.Scale > 0.02f)
+			if (!bMeasuring && R * Xf.Scale > 0.02f)
 			{
 				// a reflected window of light from the surface, a dim horizon band and a cool bounce along the bottom
 				const FV W = C + FV(-0.3f, -0.42f) * R;
@@ -705,7 +705,7 @@ namespace
 		/** Dark rim around everything painted, then converts to straight-alpha sRGB pixels at OutSize */
 		void Finish(TArray<FColor>& Out, float OutlineWidth, int32 OutSize)
 		{
-			if (bHD && Height.Num() == Size * Size)
+			if (Height.Num() == Size * Size)
 			{
 				Deepen();
 			}
@@ -714,10 +714,7 @@ namespace
 				// the detailed canvas is painted at twice the size: average it down first, so the rim below costs the same
 				HalveCanvas();
 			}
-			if (bHD)
-			{
-				RimLight();
-			}
+			RimLight();
 
 			const int32 R = FMath::Max(1, FMath::RoundToInt(OutlineWidth * Size));
 			TArray<float> Rim;
@@ -1068,9 +1065,7 @@ namespace
 		bool bDetailed = false;
 		bool bDropShadow = true;
 
-		/** HD look (atd.DetailedIcons 2): painted at four times the size, with a height field for contact shadows and
-		 *  crevices, contour brush strokes and pores, caustic light from the surface, a cool rim light and a hard wet shine */
-		bool bHD = false;
+		/** Height field raised by every lit shape, for contact shadows and crevices in Finish */
 		TArray<float> Height;
 
 	private:
@@ -1247,31 +1242,28 @@ namespace
 			P.Ellipse(FV(Cx, Y), Rx, Ry, Hex(0x9AA6A8));
 		}
 		P.Mark([=](FV Q) { return FMath::Abs(SdEllipse(Q, FV(Cx, Y), Rx * 0.8f, Ry * 0.78f)) - 0.004f; }, Hex(0x5E6A70, 0.7f));
-		if (P.bHD)
+		// weathered stone: grit, chips and hairline cracks on the top, worn grit and moss on the side band
 		{
-			// weathered stone: grit, chips and hairline cracks on the top, worn grit and moss on the side band
+			FClip Clip(P, [=](FV Q) { return SdEllipse(Q, FV(Cx, Y), Rx, Ry); });
+			Speckle(P, FV(Cx - Rx, Y - Ry), FV(Cx + Rx, Y + Ry), 70, 0.002f, 0.006f, Hex(0x4E5A60, 0.75f), 11);
+			Speckle(P, FV(Cx - Rx, Y - Ry), FV(Cx + Rx, Y + Ry), 45, 0.002f, 0.005f, Hex(0xE4ECEE, 0.6f), 12);
+			Crack(P, { FV(Cx - Rx * 0.62f, Y - Ry * 0.1f), FV(Cx - Rx * 0.5f, Y + Ry * 0.12f), FV(Cx - Rx * 0.36f, Y + Ry * 0.08f), FV(Cx - Rx * 0.3f, Y + Ry * 0.4f) }, 0.0028f, Hex(0x3E484E, 0.85f));
+			Crack(P, { FV(Cx + Rx * 0.66f, Y - Ry * 0.3f), FV(Cx + Rx * 0.54f, Y + Ry * 0.02f), FV(Cx + Rx * 0.6f, Y + Ry * 0.3f) }, 0.0025f, Hex(0x3E484E, 0.85f));
+			P.MEllipse(FV(Cx - Rx * 0.25f, Y - Ry * 0.35f), Rx * 0.45f, Ry * 0.22f, Hex(0xFFFFFF, 0.14f), Ry * 0.3f);
+		}
+		{
+			FClip Clip(P, [=](FV Q) { return FMath::Max(FMath::Min(SdEllipse(Q, FV(Cx, Y + H), Rx, Ry), SdBox(Q, FV(Cx - Rx, Y), FV(Cx + Rx, Y + H), 0.0f)), -SdEllipse(Q, FV(Cx, Y), Rx, Ry)); });
+			Speckle(P, FV(Cx - Rx, Y), FV(Cx + Rx, Y + H + Ry), 60, 0.002f, 0.005f, Hex(0x2E383E, 0.7f), 13);
+			for (int32 i = 0; i < 9; ++i)
 			{
-				FClip Clip(P, [=](FV Q) { return SdEllipse(Q, FV(Cx, Y), Rx, Ry); });
-				Speckle(P, FV(Cx - Rx, Y - Ry), FV(Cx + Rx, Y + Ry), 70, 0.002f, 0.006f, Hex(0x4E5A60, 0.75f), 11);
-				Speckle(P, FV(Cx - Rx, Y - Ry), FV(Cx + Rx, Y + Ry), 45, 0.002f, 0.005f, Hex(0xE4ECEE, 0.6f), 12);
-				Crack(P, { FV(Cx - Rx * 0.62f, Y - Ry * 0.1f), FV(Cx - Rx * 0.5f, Y + Ry * 0.12f), FV(Cx - Rx * 0.36f, Y + Ry * 0.08f), FV(Cx - Rx * 0.3f, Y + Ry * 0.4f) }, 0.0028f, Hex(0x3E484E, 0.85f));
-				Crack(P, { FV(Cx + Rx * 0.66f, Y - Ry * 0.3f), FV(Cx + Rx * 0.54f, Y + Ry * 0.02f), FV(Cx + Rx * 0.6f, Y + Ry * 0.3f) }, 0.0025f, Hex(0x3E484E, 0.85f));
-				P.MEllipse(FV(Cx - Rx * 0.25f, Y - Ry * 0.35f), Rx * 0.45f, Ry * 0.22f, Hex(0xFFFFFF, 0.14f), Ry * 0.3f);
+				const float X = Cx - Rx * 0.9f + i * Rx * 0.225f;
+				P.MCapsule(FV(X, Y + Ry * 0.5f), FV(X + 0.004f, Y + H + Ry * 0.6f), 0.0025f, Hex(0x3C464C, 0.55f));
 			}
+			for (const float U : { -0.78f, -0.3f, 0.42f, 0.8f })
 			{
-				FClip Clip(P, [=](FV Q) { return FMath::Max(FMath::Min(SdEllipse(Q, FV(Cx, Y + H), Rx, Ry), SdBox(Q, FV(Cx - Rx, Y), FV(Cx + Rx, Y + H), 0.0f)), -SdEllipse(Q, FV(Cx, Y), Rx, Ry)); });
-				Speckle(P, FV(Cx - Rx, Y), FV(Cx + Rx, Y + H + Ry), 60, 0.002f, 0.005f, Hex(0x2E383E, 0.7f), 13);
-				for (int32 i = 0; i < 9; ++i)
-				{
-					const float X = Cx - Rx * 0.9f + i * Rx * 0.225f;
-					P.MCapsule(FV(X, Y + Ry * 0.5f), FV(X + 0.004f, Y + H + Ry * 0.6f), 0.0025f, Hex(0x3C464C, 0.55f));
-				}
-				for (const float U : { -0.78f, -0.3f, 0.42f, 0.8f })
-				{
-					const FV At(Cx + Rx * U, Y + Ry * FMath::Sqrt(FMath::Max(0.0f, 1.0f - U * U)) + 0.004f);
-					P.MEllipse(At, 0.03f, 0.012f, Hex(0x3E8A3C, 0.95f), 0.004f);
-					P.MEllipse(At + FV(-0.006f, -0.004f), 0.018f, 0.005f, Hex(0x9EDC78, 0.8f), 0.003f);
-				}
+				const FV At(Cx + Rx * U, Y + Ry * FMath::Sqrt(FMath::Max(0.0f, 1.0f - U * U)) + 0.004f);
+				P.MEllipse(At, 0.03f, 0.012f, Hex(0x3E8A3C, 0.95f), 0.004f);
+				P.MEllipse(At + FV(-0.006f, -0.004f), 0.018f, 0.005f, Hex(0x9EDC78, 0.8f), 0.003f);
 			}
 		}
 	}
@@ -1288,23 +1280,17 @@ namespace
 		{
 			const FV C = FMath::Lerp(A, B, (i + 0.5f) / Count);
 			P.MCapsule(C - N * R * 0.75f - D * R * 0.3f, C + N * R * 0.75f + D * R * 0.3f, R * 0.17f, Hex(0x7E5C30, 0.8f));
-			if (P.bHD)
-			{
-				// loose fibres and a lit top on each strand
-				P.MCapsule(C - N * R * 0.55f - D * R * 0.75f, C + N * R * 0.2f - D * R * 0.45f, R * 0.06f, Hex(0x5E4220, 0.6f));
-				P.MCapsule(C - N * R * 0.6f + D * R * 0.15f, C - N * R * 0.1f + D * R * 0.35f, R * 0.09f, Hex(0xFFF2D0, 0.55f));
-			}
+			// loose fibres and a lit top on each strand
+			P.MCapsule(C - N * R * 0.55f - D * R * 0.75f, C + N * R * 0.2f - D * R * 0.45f, R * 0.06f, Hex(0x5E4220, 0.6f));
+			P.MCapsule(C - N * R * 0.6f + D * R * 0.15f, C - N * R * 0.1f + D * R * 0.35f, R * 0.09f, Hex(0xFFF2D0, 0.55f));
 		}
 	}
 
 	void Rivet(FPainter& P, FV C, float R)
 	{
-		if (P.bHD)
-		{
-			// a dark seat and a rust tear under each rivet
-			P.MCircle(C + FV(R * 0.15f, R * 0.25f), R * 1.35f, Hex(0x1E262C, 0.55f));
-			P.MCapsule(C + FV(0.0f, R * 0.8f), C + FV(R * 0.1f, R * 2.6f), R * 0.28f, Hex(0x9A5A2E, 0.45f));
-		}
+		// a dark seat and a rust tear under each rivet
+		P.MCircle(C + FV(R * 0.15f, R * 0.25f), R * 1.35f, Hex(0x1E262C, 0.55f));
+		P.MCapsule(C + FV(0.0f, R * 0.8f), C + FV(R * 0.1f, R * 2.6f), R * 0.28f, Hex(0x9A5A2E, 0.45f));
 		P.Ball(C, R, Hex(0xC4CDD2), 0.8f);
 	}
 
@@ -1333,23 +1319,18 @@ namespace
 		FWith With(P);
 		P.Look.Dome = 10.0f;
 		P.Look.Spec = 0.8f;
-		const TArray<FV> Tip = { FV(0.0f, -0.48f), FV(0.27f, 0.02f), FV(-0.27f, 0.02f) };
 		const TArray<FV> Tear = Smooth({ FV(0.0f, -0.5f), FV(0.07f, -0.33f), FV(0.2f, -0.12f), FV(0.29f, 0.08f), FV(0.27f, 0.3f), FV(0.13f, 0.43f), FV(0.0f, 0.45f), FV(-0.13f, 0.43f), FV(-0.27f, 0.3f), FV(-0.29f, 0.08f), FV(-0.2f, -0.12f), FV(-0.07f, -0.33f) }, true, 6);
-		const bool bHD = P.bHD;
-		auto Shape = [&Tip, &Tear, bHD](FV Q) { return bHD ? SdPoly(Q, Tear) : FMath::Min(SdCircle(Q, FV(0.0f, 0.14f), 0.3f), SdPoly(Q, Tip)); };
+		auto Shape = [&Tear](FV Q) { return SdPoly(Q, Tear); };
 		P.Fill(Shape, Color);
 		FClip Clip(P, Shape);
 		P.MEllipse(FV(0.06f, 0.27f), 0.2f, 0.09f, Alpha(Tone(Color, 1.7f), 0.5f), 0.04f);
 		P.Gloss(FV(-0.11f, 0.08f), 0.055f, 0.11f, 0.8f);
 		P.Gloss(FV(-0.05f, -0.18f), 0.02f, 0.05f, 0.5f);
-		if (P.bHD)
-		{
-			// refracted light pooling at the bottom, a trapped bubble and a thin bright rim
-			P.MArc(FV(0.0f, 0.14f), 0.26f, 0.025f, 20.0f, 160.0f, Alpha(Tone(Color, 2.2f), 0.55f));
-			P.MCircle(FV(0.1f, 0.0f), 0.035f, Hex(0xFFFFFF, 0.25f));
-			P.Mark([](FV Q) { return FMath::Abs(SdCircle(Q, FV(0.1f, 0.0f), 0.035f)) - 0.006f; }, Hex(0xFFFFFF, 0.6f));
-			P.Mark([&Shape](FV Q) { return FMath::Abs(Shape(Q) + 0.018f) - 0.006f; }, Hex(0xFFFFFF, 0.22f));
-		}
+		// refracted light pooling at the bottom, a trapped bubble and a thin bright rim
+		P.MArc(FV(0.0f, 0.14f), 0.26f, 0.025f, 20.0f, 160.0f, Alpha(Tone(Color, 2.2f), 0.55f));
+		P.MCircle(FV(0.1f, 0.0f), 0.035f, Hex(0xFFFFFF, 0.25f));
+		P.Mark([](FV Q) { return FMath::Abs(SdCircle(Q, FV(0.1f, 0.0f), 0.035f)) - 0.006f; }, Hex(0xFFFFFF, 0.6f));
+		P.Mark([&Shape](FV Q) { return FMath::Abs(Shape(Q) + 0.018f) - 0.006f; }, Hex(0xFFFFFF, 0.22f));
 	}
 
 	void Bolt(FPainter& P, FV C, float S, const FLinearColor& Color, float Rot = 0.0f)
@@ -1359,64 +1340,17 @@ namespace
 		P.Glow([&Pts](FV Q) { return SdPoly(Q, Pts); }, Alpha(Tone(Color, 0.75f), 1.0f), 0.1f, 0.55f);
 		P.Poly(Pts, Color);
 		P.MPoly({ FV(0.07f, -0.34f), FV(-0.15f, 0.02f), FV(-0.04f, 0.02f), FV(0.03f, -0.14f) }, Hex(0xFFFFFF, 0.65f));
-		if (P.bHD)
+		// a white-hot core line and tiny sparks
 		{
-			// a white-hot core line and tiny sparks
-			{
-				// the hot core stays inside the bolt instead of running past its edges
-				FClip Clip(P, [&Pts](FV Q) { return SdPoly(Q, Pts) + 0.03f; });
-				P.MLine({ FV(0.1f, -0.44f), FV(-0.18f, 0.04f), FV(0.0f, 0.06f), FV(-0.1f, 0.44f) }, 0.012f, Hex(0xFFFFF0, 0.85f));
-			}
-			for (int32 i = 0; i < 4; ++i)
-			{
-				const FV At(0.3f - i * 0.18f, -0.3f + i * 0.2f);
-				P.Glow([At](FV Q) { return SdCircle(Q, At, 0.012f); }, Hex(0xFFE060), 0.04f, 0.6f);
-				P.MCircle(At, 0.012f, Hex(0xFFFFE0));
-			}
+			// the hot core stays inside the bolt instead of running past its edges
+			FClip Clip(P, [&Pts](FV Q) { return SdPoly(Q, Pts) + 0.03f; });
+			P.MLine({ FV(0.1f, -0.44f), FV(-0.18f, 0.04f), FV(0.0f, 0.06f), FV(-0.1f, 0.44f) }, 0.012f, Hex(0xFFFFF0, 0.85f));
 		}
-	}
-
-	void Plus(FPainter& P, FV C, float S, const FLinearColor& Color)
-	{
-		FPlace Place(P, C, S);
-		P.Fill([](FV Q) { return FMath::Min(SdCapsule(Q, FV(-0.4f, 0.0f), FV(0.4f, 0.0f), 0.13f), SdCapsule(Q, FV(0.0f, -0.4f), FV(0.0f, 0.4f), 0.13f)); }, Color);
-	}
-
-	/** Arrow pointing up (Rot 180 points down) */
-	void Arrow(FPainter& P, FV C, float S, const FLinearColor& Color, float Rot = 0.0f)
-	{
-		FPlace Place(P, C, S, Rot);
-		P.Poly({ FV(0.0f, -0.48f), FV(0.36f, -0.06f), FV(0.14f, -0.06f), FV(0.14f, 0.44f), FV(-0.14f, 0.44f), FV(-0.14f, -0.06f), FV(-0.36f, -0.06f) }, Color);
-	}
-
-	void StarIcon(FPainter& P, FV C, float S, const FLinearColor& Color)
-	{
-		FPlace Place(P, C, S);
-		FWith With(P);
-		P.Look.Dome = 10.0f;
-		const TArray<FV> Pts = StarPoints(FV(0.0f, 0.02f), 0.5f, 0.23f, 5, -90.0f);
-		P.Fill([&Pts](FV Q) { return SdPoly(Q, Pts) - 0.015f; }, Color);
-	}
-
-	/** Barbed steel head and shaft along +X, ring and rope at the tail */
-	void Harpoon(FPainter& P, FV C, float S, float Rot)
-	{
-		FPlace Place(P, C, S, Rot);
-		P.Ring(FV(-0.42f, 0.0f), 0.06f, 0.036f, Hex(0xD9C08A));
-		P.Capsule(FV(-0.37f, 0.0f), FV(0.2f, 0.0f), 0.044f, Wood);
-		P.MCapsule(FV(-0.34f, -0.016f), FV(0.1f, -0.016f), 0.009f, Alpha(WoodLight, 0.8f));
-		// barbs swept back from the head
-		P.Poly({ FV(0.24f, -0.02f), FV(0.06f, -0.17f), FV(0.1f, -0.2f), FV(0.33f, -0.05f) }, SteelDark);
-		P.Poly({ FV(0.24f, 0.02f), FV(0.06f, 0.17f), FV(0.1f, 0.2f), FV(0.33f, 0.05f) }, SteelDark);
-		const TArray<FV> Head = { FV(0.16f, -0.07f), FV(0.3f, -0.08f), FV(0.52f, 0.0f), FV(0.3f, 0.08f), FV(0.16f, 0.07f) };
-		P.Poly(Head, Steel);
-		P.MPoly({ FV(0.17f, -0.058f), FV(0.3f, -0.066f), FV(0.49f, 0.0f), FV(0.17f, 0.0f) }, Hex(0xFFFFFF, 0.55f));
-		P.MCapsule(FV(0.18f, 0.0f), FV(0.48f, 0.0f), 0.006f, Hex(0x5E6C76, 0.9f));
-		P.Box(FV(0.08f, -0.058f), FV(0.17f, 0.058f), 0.016f, Hex(0x6B4A2A));
-		for (int32 i = 0; i < 3; ++i)
+		for (int32 i = 0; i < 4; ++i)
 		{
-			const float X = 0.095f + i * 0.03f;
-			P.MCapsule(FV(X, -0.05f), FV(X + 0.012f, 0.05f), 0.007f, Hex(0xD9BE8A, 0.9f));
+			const FV At(0.3f - i * 0.18f, -0.3f + i * 0.2f);
+			P.Glow([At](FV Q) { return SdCircle(Q, At, 0.012f); }, Hex(0xFFE060), 0.04f, 0.6f);
+			P.MCircle(At, 0.012f, Hex(0xFFFFE0));
 		}
 	}
 
@@ -1453,15 +1387,12 @@ namespace
 			const float W = (i % 2) ? -1.0f : 1.0f;
 			const TArray<FV> Path = Smooth({ FV(X, 0.03f), FV(X + W * 0.05f, 0.15f), FV(X - W * 0.04f, 0.28f), FV(X + W * 0.04f, 0.41f), FV(X - W * 0.01f, 0.52f) });
 			P.Ribbon(Path, 0.024f, 0.01f, Alpha(Tone(Solid, 0.82f), 1.0f));
-			if (P.bHD)
+			// stinging cells beaded down each tentacle
+			for (int32 k = 1; k < 9; ++k)
 			{
-				// stinging cells beaded down each tentacle
-				for (int32 k = 1; k < 9; ++k)
-				{
-					FV Pos, Tan;
-					Along(Path, k / 9.0f, Pos, Tan);
-					P.MCircle(Pos + FV(-Tan.Y, Tan.X) * 0.006f, FMath::Lerp(0.007f, 0.003f, k / 9.0f), Alpha(Light, 0.95f));
-				}
+				FV Pos, Tan;
+				Along(Path, k / 9.0f, Pos, Tan);
+				P.MCircle(Pos + FV(-Tan.Y, Tan.X) * 0.006f, FMath::Lerp(0.007f, 0.003f, k / 9.0f), Alpha(Light, 0.95f));
 			}
 		}
 		for (int32 i = 0; i < 2; ++i)
@@ -1469,7 +1400,6 @@ namespace
 			const float X = i ? 0.075f : -0.075f;
 			const TArray<FV> Path = Smooth({ FV(X, 0.03f), FV(X * 1.4f, 0.14f), FV(X * 0.7f, 0.25f), FV(X * 1.3f, 0.36f) });
 			P.Ribbon(Path, 0.042f, 0.014f, Light);
-			if (P.bHD)
 			{
 				// ruffled frills along the oral arm
 				FClip Clip(P, [&Path](FV Q) { return SdRibbon(Q, Path, 0.042f, 0.014f); });
@@ -1509,24 +1439,21 @@ namespace
 			P.MCircle(FV(-0.315f + i * 0.09f, 0.03f), 0.04f, Alpha(Deep, 0.85f));
 			P.MCircle(FV(-0.315f + i * 0.09f, 0.02f), 0.024f, Alpha(Light, 0.9f));
 		}
-		if (P.bHD)
+		// radial canals and a ring canal, a mesh of fine veins, glowing dots along the rim and a second rim highlight
+		for (int32 i = 0; i < 16; ++i)
 		{
-			// radial canals and a ring canal, a mesh of fine veins, glowing dots along the rim and a second rim highlight
-			for (int32 i = 0; i < 16; ++i)
-			{
-				const float A = 190.0f + i * 10.7f;
-				const FV Dir = Spin(FV(1.0f, 0.0f), A);
-				P.MLine(Smooth({ FV(0.0f, -0.05f) + Dir * 0.12f, FV(0.0f, -0.02f) + FV(Dir.X * 0.26f, Dir.Y * 0.28f), FV(0.0f, 0.04f) + FV(Dir.X * 0.35f, Dir.Y * 0.37f) }), 0.0028f, Alpha(Deep, 0.4f));
-			}
-			P.Mark([](FV Q) { return FMath::Abs(SdEllipse(Q, FV(0.0f, 0.04f), 0.3f, 0.32f)) - 0.003f; }, Alpha(White, 0.35f));
-			Speckle(P, FV(-0.34f, -0.34f), FV(0.34f, 0.02f), 40, 0.003f, 0.007f, Alpha(White, 0.45f), 61);
-			for (int32 i = 0; i < 14; ++i)
-			{
-				const float X = -0.32f + i * 0.049f;
-				P.MCircle(FV(X, 0.0f), 0.006f, Hex(0xFFF0FA, 0.95f));
-			}
-			P.MArc(FV(0.0f, 0.04f), 0.33f, 0.012f, 200.0f, 250.0f, Alpha(White, 0.55f));
+			const float A = 190.0f + i * 10.7f;
+			const FV Dir = Spin(FV(1.0f, 0.0f), A);
+			P.MLine(Smooth({ FV(0.0f, -0.05f) + Dir * 0.12f, FV(0.0f, -0.02f) + FV(Dir.X * 0.26f, Dir.Y * 0.28f), FV(0.0f, 0.04f) + FV(Dir.X * 0.35f, Dir.Y * 0.37f) }), 0.0028f, Alpha(Deep, 0.4f));
 		}
+		P.Mark([](FV Q) { return FMath::Abs(SdEllipse(Q, FV(0.0f, 0.04f), 0.3f, 0.32f)) - 0.003f; }, Alpha(White, 0.35f));
+		Speckle(P, FV(-0.34f, -0.34f), FV(0.34f, 0.02f), 40, 0.003f, 0.007f, Alpha(White, 0.45f), 61);
+		for (int32 i = 0; i < 14; ++i)
+		{
+			const float X = -0.32f + i * 0.049f;
+			P.MCircle(FV(X, 0.0f), 0.006f, Hex(0xFFF0FA, 0.95f));
+		}
+		P.MArc(FV(0.0f, 0.04f), 0.33f, 0.012f, 200.0f, 250.0f, Alpha(White, 0.55f));
 		P.Gloss(FV(-0.15f, -0.21f), 0.1f, 0.05f, 0.85f);
 		P.Gloss(FV(0.17f, -0.2f), 0.025f, 0.02f, 0.6f);
 	}
@@ -1540,10 +1467,10 @@ namespace
 		{
 			const float F = (float)Side;
 			P.Blob({ FV(F * 0.26f, 0.03f), FV(F * 0.46f, -0.05f), FV(F * 0.5f, 0.06f), FV(F * 0.42f, 0.14f), FV(F * 0.27f, 0.12f) }, Hex(0xF0A030));
-			for (int32 i = 0; i < (P.bHD ? 7 : 3); ++i)
+			for (int32 i = 0; i < 7; ++i)
 			{
-				const float T = P.bHD ? i / 2.0f : (float)i;
-				P.MCapsule(FV(F * 0.3f, 0.07f), FV(F * 0.45f, -0.02f + T * 0.06f), P.bHD ? 0.0035f : 0.006f, Hex(0x9A5A14, 0.8f));
+				const float T = i / 2.0f;
+				P.MCapsule(FV(F * 0.3f, 0.07f), FV(F * 0.45f, -0.02f + T * 0.06f), 0.0035f, Hex(0x9A5A14, 0.8f));
 			}
 		}
 		for (int32 i = 0; i < 18; ++i)
@@ -1551,12 +1478,9 @@ namespace
 			const FV Dir = Spin(FV(1.0f, 0.0f), i * 20.0f + 10.0f);
 			const FV Perp(-Dir.Y, Dir.X);
 			P.Poly({ Dir * (0.33f + SpikeLength), Dir * 0.28f + Perp * 0.05f, Dir * 0.28f - Perp * 0.05f }, Hex(0xD2A234));
-			if (P.bHD)
-			{
-				// a lit ridge down each spine and a darker tip
-				P.MLine({ Dir * 0.29f + Perp * 0.012f, Dir * (0.32f + SpikeLength * 0.9f) }, 0.004f, Hex(0xFFF0B0, 0.75f));
-				P.MPoly({ Dir * (0.33f + SpikeLength), Dir * (0.31f + SpikeLength * 0.6f) + Perp * 0.012f, Dir * (0.31f + SpikeLength * 0.6f) - Perp * 0.012f }, Hex(0x7A5410, 0.8f));
-			}
+			// a lit ridge down each spine and a darker tip
+			P.MLine({ Dir * 0.29f + Perp * 0.012f, Dir * (0.32f + SpikeLength * 0.9f) }, 0.004f, Hex(0xFFF0B0, 0.75f));
+			P.MPoly({ Dir * (0.33f + SpikeLength), Dir * (0.31f + SpikeLength * 0.6f) + Perp * 0.012f, Dir * (0.31f + SpikeLength * 0.6f) - Perp * 0.012f }, Hex(0x7A5410, 0.8f));
 		}
 		const auto Body = [](FV Q) { return SdCircle(Q, FV(0.0f, 0.0f), 0.34f); };
 		{
@@ -1573,17 +1497,14 @@ namespace
 			{
 				P.MCircle(Spot, 0.024f, Hex(0x9A6A18, 0.85f));
 			}
-			if (P.bHD)
+			// fine leopard rosettes over the back, a speckled belly and lit spine sockets
+			Speckle(P, FV(-0.32f, -0.32f), FV(0.32f, 0.1f), 60, 0.004f, 0.011f, Hex(0xB07A1C, 0.7f), 71);
+			Speckle(P, FV(-0.3f, 0.12f), FV(0.3f, 0.32f), 30, 0.003f, 0.006f, Hex(0xE8C870, 0.8f), 72);
+			for (int32 i = 0; i < 18; ++i)
 			{
-				// fine leopard rosettes over the back, a speckled belly and lit spine sockets
-				Speckle(P, FV(-0.32f, -0.32f), FV(0.32f, 0.1f), 60, 0.004f, 0.011f, Hex(0xB07A1C, 0.7f), 71);
-				Speckle(P, FV(-0.3f, 0.12f), FV(0.3f, 0.32f), 30, 0.003f, 0.006f, Hex(0xE8C870, 0.8f), 72);
-				for (int32 i = 0; i < 18; ++i)
-				{
-					const FV Dir = Spin(FV(1.0f, 0.0f), i * 20.0f + 10.0f);
-					P.MCircle(Dir * 0.315f, 0.016f, Hex(0x9A6A18, 0.55f));
-					P.MCircle(Dir * 0.31f + FV(-0.004f, -0.005f), 0.007f, Hex(0xFFF6C8, 0.7f));
-				}
+				const FV Dir = Spin(FV(1.0f, 0.0f), i * 20.0f + 10.0f);
+				P.MCircle(Dir * 0.315f, 0.016f, Hex(0x9A6A18, 0.55f));
+				P.MCircle(Dir * 0.31f + FV(-0.004f, -0.005f), 0.007f, Hex(0xFFF6C8, 0.7f));
 			}
 			// little belly spines
 			for (int32 i = 0; i < 5; ++i)
@@ -1598,62 +1519,20 @@ namespace
 			P.Ball(FV(F * 0.14f, -0.06f), 0.095f, White, 0.2f);
 			P.Ball(FV(F * 0.125f, -0.05f), 0.055f, Hex(0x18242C), 0.9f);
 			P.MCircle(FV(F * 0.125f - 0.018f, -0.07f), 0.015f, Hex(0xFFFFFF, 0.95f));
-			if (P.bHD)
+			// iris ring, veins in the white and a lower catch light
+			P.Mark([F](FV Q) { return FMath::Abs(SdCircle(Q, FV(F * 0.125f, -0.05f), 0.05f)) - 0.004f; }, Hex(0x3A7A9A, 0.85f));
+			for (int32 k = 0; k < 3; ++k)
 			{
-				// iris ring, veins in the white and a lower catch light
-				P.Mark([F](FV Q) { return FMath::Abs(SdCircle(Q, FV(F * 0.125f, -0.05f), 0.05f)) - 0.004f; }, Hex(0x3A7A9A, 0.85f));
-				for (int32 k = 0; k < 3; ++k)
-				{
-					const FV Dir = Spin(FV(F, 0.0f), (k - 1) * 30.0f);
-					P.MLine({ FV(F * 0.14f, -0.06f) + Dir * 0.09f, FV(F * 0.14f, -0.06f) + Dir * 0.07f + FV(0.0f, 0.006f) }, 0.0018f, Hex(0xE07070, 0.55f));
-				}
-				P.MCircle(FV(F * 0.125f + 0.022f, -0.025f), 0.007f, Hex(0xFFFFFF, 0.7f));
+				const FV Dir = Spin(FV(F, 0.0f), (k - 1) * 30.0f);
+				P.MLine({ FV(F * 0.14f, -0.06f) + Dir * 0.09f, FV(F * 0.14f, -0.06f) + Dir * 0.07f + FV(0.0f, 0.006f) }, 0.0018f, Hex(0xE07070, 0.55f));
 			}
+			P.MCircle(FV(F * 0.125f + 0.022f, -0.025f), 0.007f, Hex(0xFFFFFF, 0.7f));
 			P.MCapsule(FV(F * 0.05f, -0.15f), FV(F * 0.23f, -0.18f), 0.012f, Hex(0xB57E20, 0.95f));
 		}
 		// pouted lips
 		P.Ellipse(FV(0.0f, 0.11f), 0.08f, 0.055f, Hex(0xF2884A));
 		P.MEllipse(FV(0.0f, 0.11f), 0.045f, 0.018f, Hex(0x7A2A1A));
 		P.Gloss(FV(-0.02f, 0.078f), 0.03f, 0.009f, 0.6f);
-	}
-
-	/** Two-part eel body with a head, used by the burrow tower and the creature */
-	void EelHead(FPainter& P, FV C, float Rot, float S, const FLinearColor& Body, const FLinearColor& Belly, const FLinearColor& EyeColor)
-	{
-		FPlace Place(P, C, S, Rot);
-		// lower jaw, open mouth, upper jaw
-		P.Blob({ FV(-0.14f, 0.03f), FV(0.05f, 0.06f), FV(0.2f, 0.09f), FV(0.05f, 0.13f), FV(-0.14f, 0.11f) }, Belly);
-		P.Poly({ FV(-0.08f, -0.01f), FV(0.2f, 0.0f), FV(0.18f, 0.08f), FV(-0.08f, 0.06f) }, Hex(0x5A1422));
-		for (int32 i = 0; i < 3; ++i)
-		{
-			const float X = 0.0f + i * 0.065f;
-			P.MPoly({ FV(X, 0.0f), FV(X + 0.035f, 0.0f), FV(X + 0.015f, 0.045f) }, White);
-		}
-		P.Blob({ FV(-0.17f, -0.09f), FV(0.03f, -0.13f), FV(0.2f, -0.06f), FV(0.24f, 0.01f), FV(0.06f, 0.03f), FV(-0.17f, 0.05f) }, Body);
-		P.Glow([](FV Q) { return SdCircle(Q, FV(0.06f, -0.05f), 0.04f); }, Alpha(Tone(EyeColor, 0.9f), 1.0f), 0.1f, 0.85f);
-		P.Ball(FV(0.06f, -0.05f), 0.042f, EyeColor, 0.5f);
-		P.MCircle(FV(0.07f, -0.05f), 0.015f, Ink);
-		P.MCircle(FV(0.21f, -0.015f), 0.008f, Alpha(Ink, 0.8f));
-		P.MCapsule(FV(-0.02f, -0.1f), FV(0.1f, -0.085f), 0.008f, Alpha(Tone(Body, 0.3f), 0.8f));
-	}
-
-	void Shield(FPainter& P, FV C, float S, const FLinearColor& Color)
-	{
-		FPlace Place(P, C, S);
-		const TArray<FV> Pts = { FV(-0.36f, -0.42f), FV(0.36f, -0.42f), FV(0.36f, 0.02f), FV(0.0f, 0.46f), FV(-0.36f, 0.02f) };
-		P.Fill([&Pts](FV Q) { return SdPoly(Q, Pts) - 0.03f; }, Tone(Color, 0.85f));
-		const TArray<FV> Inner = { FV(-0.27f, -0.33f), FV(0.27f, -0.33f), FV(0.27f, 0.0f), FV(0.0f, 0.33f), FV(-0.27f, 0.0f) };
-		{
-			FWith With(P);
-			P.Look.Dome = 0.14f;
-			P.Fill([&Inner](FV Q) { return SdPoly(Q, Inner); }, Tone(Color, 1.25f));
-		}
-		const FV Studs[] = { FV(-0.32f, -0.38f), FV(0.32f, -0.38f), FV(-0.32f, 0.0f), FV(0.32f, 0.0f) };
-		for (const FV& Stud : Studs)
-		{
-			Rivet(P, Stud, 0.022f);
-		}
-		P.Gloss(FV(-0.13f, -0.22f), 0.09f, 0.04f, 0.5f);
 	}
 
 	void Book(FPainter& P, FV C, float S, const FLinearColor& Cover)
@@ -1723,29 +1602,6 @@ namespace
 		}
 	}
 
-	void Clover(FPainter& P, FV C, float S)
-	{
-		FPlace Place(P, C, S);
-		P.Ribbon(Smooth({ FV(0.0f, 0.05f), FV(0.06f, 0.3f), FV(0.2f, 0.46f) }), 0.04f, 0.028f, Hex(0x3C8A3A));
-		const FLinearColor Leaf = Hex(0x55C04A);
-		for (int32 i = 0; i < 4; ++i)
-		{
-			const FV Dir = Spin(FV(1.0f, 0.0f), 45.0f + i * 90.0f);
-			const FV Perp(-Dir.Y, Dir.X);
-			const TArray<FV> Wedge = { FV(0.0f, 0.0f), Dir * 0.24f + Perp * 0.19f, Dir * 0.24f - Perp * 0.19f };
-			const auto Heart = [Dir, Perp, &Wedge](FV Q)
-			{
-				return FMath::Min(FMath::Min(SdCircle(Q, Dir * 0.2f + Perp * 0.09f, 0.13f), SdCircle(Q, Dir * 0.2f - Perp * 0.09f, 0.13f)), SdPoly(Q, Wedge));
-			};
-			FWith With(P);
-			P.Look.Dome = 0.12f;
-			P.Fill(Heart, Leaf);
-			P.MCapsule(Dir * 0.06f, Dir * 0.26f, 0.008f, Hex(0x2E7A2E, 0.8f));
-			P.MEllipse(Dir * 0.2f + Perp * 0.08f, 0.05f, 0.05f, Hex(0xD8FFC0, 0.4f), 0.03f);
-		}
-		P.Ball(FV(0.0f, 0.0f), 0.05f, Hex(0x3C8A3A));
-	}
-
 	/** Lustrous pearl with a pink and teal sheen */
 	void PearlBall(FPainter& P, FV C, float R)
 	{
@@ -1757,70 +1613,42 @@ namespace
 		P.Gloss(C + FV(-R * 0.32f, -R * 0.38f), R * 0.3f, R * 0.2f, 0.95f);
 		P.Gloss(C + FV(-R * 0.08f, -R * 0.6f), R * 0.08f, R * 0.05f, 0.7f);
 		P.Mark([C, R](FV Q) { return SdArc(Q, C, R * 0.82f, R * 0.08f, 20.0f, 95.0f); }, Hex(0xFFFFFF, 0.5f), R * 0.06f);
-		if (P.bHD)
+		// nacre: fine concentric growth lines and a soft rainbow orient shifting across the surface
+		for (int32 k = 1; k < 7; ++k)
 		{
-			// nacre: fine concentric growth lines and a soft rainbow orient shifting across the surface
-			for (int32 k = 1; k < 7; ++k)
-			{
-				P.Mark([C, R, k](FV Q) { return FMath::Abs(SdEllipse(Q, C + FV(R * 0.18f, R * 0.22f), R * (0.16f * k), R * (0.14f * k))) - R * 0.006f; }, Hex(0xFFFFFF, 0.05f));
-			}
-			P.Mark([C, R](FV Q) { return SdArc(Q, C, R * 0.7f, R * 0.12f, 120.0f, 200.0f); }, Hex(0x9AF0C8, 0.22f), R * 0.08f);
-			P.Mark([C, R](FV Q) { return SdArc(Q, C, R * 0.6f, R * 0.1f, 300.0f, 380.0f); }, Hex(0xFFB0E0, 0.22f), R * 0.08f);
-			P.Mark([C, R](FV Q) { return SdArc(Q, C, R * 0.85f, R * 0.06f, 60.0f, 110.0f); }, Hex(0xB0C8FF, 0.3f), R * 0.05f);
+			P.Mark([C, R, k](FV Q) { return FMath::Abs(SdEllipse(Q, C + FV(R * 0.18f, R * 0.22f), R * (0.16f * k), R * (0.14f * k))) - R * 0.006f; }, Hex(0xFFFFFF, 0.05f));
 		}
+		P.Mark([C, R](FV Q) { return SdArc(Q, C, R * 0.7f, R * 0.12f, 120.0f, 200.0f); }, Hex(0x9AF0C8, 0.22f), R * 0.08f);
+		P.Mark([C, R](FV Q) { return SdArc(Q, C, R * 0.6f, R * 0.1f, 300.0f, 380.0f); }, Hex(0xFFB0E0, 0.22f), R * 0.08f);
+		P.Mark([C, R](FV Q) { return SdArc(Q, C, R * 0.85f, R * 0.06f, 60.0f, 110.0f); }, Hex(0xB0C8FF, 0.3f), R * 0.05f);
 	}
 
 	void Heart(FPainter& P, FV C, float S, const FLinearColor& Color)
 	{
 		FPlace Place(P, C, S);
-		const TArray<FV> Tip = { FV(-0.4f, -0.04f), FV(0.4f, -0.04f), FV(0.0f, 0.42f) };
-		// HD: one smooth outline traced from the classic heart curve, so the lobes and point are a single shape
+		// one smooth outline traced from the classic heart curve, so the lobes and point are a single shape
 		TArray<FV> Outline;
-		if (P.bHD)
+		for (int32 k = 0; k < 96; ++k)
 		{
-			for (int32 k = 0; k < 96; ++k)
-			{
-				const float T = k * 2.0f * PI / 96.0f;
-				const float Sn = FMath::Sin(T);
-				const float X = 16.0f * Sn * Sn * Sn;
-				const float Y = -(13.0f * FMath::Cos(T) - 5.0f * FMath::Cos(2.0f * T) - 2.0f * FMath::Cos(3.0f * T) - FMath::Cos(4.0f * T));
-				Outline.Add(FV(X, Y + 0.5f) * (0.82f / 32.0f));
-			}
+			const float T = k * 2.0f * PI / 96.0f;
+			const float Sn = FMath::Sin(T);
+			const float X = 16.0f * Sn * Sn * Sn;
+			const float Y = -(13.0f * FMath::Cos(T) - 5.0f * FMath::Cos(2.0f * T) - 2.0f * FMath::Cos(3.0f * T) - FMath::Cos(4.0f * T));
+			Outline.Add(FV(X, Y + 0.5f) * (0.82f / 32.0f));
 		}
-		const bool bSmooth = P.bHD;
-		const auto Shape = [&Tip, &Outline, bSmooth](FV Q)
-		{
-			if (bSmooth)
-			{
-				return SdPoly(Q, Outline);
-			}
-			return FMath::Min(FMath::Min(SdCircle(Q, FV(-0.2f, -0.12f), 0.22f), SdCircle(Q, FV(0.2f, -0.12f), 0.22f)), SdPoly(Q, Tip));
-		};
+		const auto Shape = [&Outline](FV Q) { return SdPoly(Q, Outline); };
 		FWith With(P);
 		P.Look.Dome = 0.1f;
 		P.Look.Spec = 0.8f;
 		P.Fill(Shape, Color);
 		FClip Clip(P, Shape);
 		P.MEllipse(FV(0.1f, 0.2f), 0.26f, 0.14f, Alpha(Tone(Color, 0.4f), 0.4f), 0.06f);
-		if (P.bHD)
-		{
-			// a crease down the middle, a velvet speckle and a glassy inner rim
-			P.Mark([](FV Q) { return SdCapsule(Q, FV(0.0f, -0.22f), FV(0.005f, -0.1f), 0.004f); }, Alpha(Tone(Color, 0.55f), 0.4f), 0.03f);
-			Speckle(P, FV(-0.42f, -0.34f), FV(0.42f, 0.42f), 60, 0.003f, 0.007f, Alpha(Tone(Color, 1.4f), 0.4f), 321);
-			P.Mark([&Shape](FV Q) { return FMath::Abs(Shape(Q) + 0.03f) - 0.007f; }, Hex(0xFFFFFF, 0.2f));
-		}
+		// a crease down the middle, a velvet speckle and a glassy inner rim
+		P.Mark([](FV Q) { return SdCapsule(Q, FV(0.0f, -0.22f), FV(0.005f, -0.1f), 0.004f); }, Alpha(Tone(Color, 0.55f), 0.4f), 0.03f);
+		Speckle(P, FV(-0.42f, -0.34f), FV(0.42f, 0.42f), 60, 0.003f, 0.007f, Alpha(Tone(Color, 1.4f), 0.4f), 321);
+		P.Mark([&Shape](FV Q) { return FMath::Abs(Shape(Q) + 0.03f) - 0.007f; }, Hex(0xFFFFFF, 0.2f));
 		P.Gloss(FV(-0.22f, -0.2f), 0.09f, 0.055f, 0.85f);
 		P.Gloss(FV(0.17f, -0.24f), 0.03f, 0.02f, 0.6f);
-	}
-
-	void Burst(FPainter& P, FV C, float S)
-	{
-		FPlace Place(P, C, S);
-		P.Glow([](FV Q) { return SdCircle(Q, FV(0.0f, 0.0f), 0.3f); }, Hex(0xFF7A20), 0.22f, 0.7f);
-		P.Star(FV(0.0f, 0.0f), 0.5f, 0.28f, 11, -90.0f, Hex(0xE8561E));
-		P.Star(FV(0.0f, 0.0f), 0.36f, 0.2f, 9, -70.0f, Hex(0xFF9A2E));
-		P.Star(FV(0.0f, 0.0f), 0.22f, 0.11f, 7, -40.0f, Hex(0xFFE26A));
-		P.Mark([](FV Q) { return SdCircle(Q, FV(0.0f, 0.0f), 0.08f); }, Hex(0xFFFFFF, 0.9f), 0.05f);
 	}
 
 	// ---- icons by family ----
@@ -1837,16 +1665,13 @@ namespace
 		P.MPoly({ X(-0.02f, -0.03f), X(-0.015f, -0.15f), X(0.1f, -0.1f) }, Hex(0x5A1E0A));
 		P.MCircle(X(-0.08f, -0.14f), 0.018f * S / 0.5f, Alpha(Tip, 0.9f));
 		P.MCircle(X(0.1f, -0.06f), 0.015f * S / 0.5f, Alpha(Tip, 0.9f));
-		if (P.bHD)
+		// knobbly teeth along the pincer edges and a grainy shell
+		for (int32 k = 0; k < 4; ++k)
 		{
-			// knobbly teeth along the pincer edges and a grainy shell
-			for (int32 k = 0; k < 4; ++k)
-			{
-				P.MCircle(X(-0.035f, -0.06f - k * 0.03f), 0.006f * S / 0.5f, Hex(0xFFF0E0, 0.9f));
-				P.MCircle(X(0.03f + k * 0.03f, -0.05f - k * 0.015f), 0.005f * S / 0.5f, Hex(0xFFF0E0, 0.9f));
-			}
-			Speckle(P, X(-0.15f, -0.18f), X(0.15f, 0.13f), 26, 0.002f, 0.004f, Alpha(Tone(Color, 0.6f), 0.6f), (int32)(Dir * 7 + 170));
+			P.MCircle(X(-0.035f, -0.06f - k * 0.03f), 0.006f * S / 0.5f, Hex(0xFFF0E0, 0.9f));
+			P.MCircle(X(0.03f + k * 0.03f, -0.05f - k * 0.015f), 0.005f * S / 0.5f, Hex(0xFFF0E0, 0.9f));
 		}
+		Speckle(P, X(-0.15f, -0.18f), X(0.15f, 0.13f), 26, 0.002f, 0.004f, Alpha(Tone(Color, 0.6f), 0.6f), (int32)(Dir * 7 + 170));
 		P.Gloss(X(-0.08f, 0.0f), 0.03f * S, 0.05f * S, 0.5f);
 	}
 
@@ -1859,47 +1684,6 @@ namespace
 		P.Glow([C, S](FV Q) { return SdCircle(Q, C, S * 0.1f); }, Alpha(Color, 1.0f), S * 0.45f, 0.55f);
 		P.Star(C, S * 0.5f, S * 0.1f, 4, 0.0f, Color);
 		P.MCircle(C, S * 0.07f, Hex(0xFFFFFF, 0.95f));
-	}
-
-	/** Glossy upgrade arrow */
-	void UpBadge(FPainter& P, FV C, float S, const FLinearColor& Color = Gold)
-	{
-		{
-			FWith With(P);
-			P.Look.Dome = 0.05f;
-			P.Look.Spec = 0.7f;
-			Arrow(P, C, S, Color);
-		}
-		P.MPoly({ C + FV(-0.01f, -0.4f) * S, C + FV(-0.27f, -0.1f) * S, C + FV(-0.09f, -0.1f) * S, C + FV(-0.09f, 0.38f) * S, C + FV(-0.03f, 0.38f) * S, C + FV(-0.03f, -0.1f) * S }, Hex(0xFFFFFF, 0.4f));
-	}
-
-	/** Glossy bonus cross */
-	void PlusBadge(FPainter& P, FV C, float S, const FLinearColor& Color)
-	{
-		{
-			FWith With(P);
-			P.Look.Dome = 0.05f;
-			P.Look.Spec = 0.7f;
-			Plus(P, C, S, Color);
-		}
-		P.MCapsule(C + FV(-0.32f, -0.05f) * S, C + FV(-0.05f, -0.05f) * S, 0.035f * S, Hex(0xFFFFFF, 0.45f));
-		P.MCapsule(C + FV(-0.05f, -0.32f) * S, C + FV(-0.05f, -0.1f) * S, 0.035f * S, Hex(0xFFFFFF, 0.45f));
-	}
-
-	/** A ring broken into dashes */
-	void DashedRing(FPainter& P, FV C, float R, float Thick, int32 Dashes, const FLinearColor& Color, float Phase = 0.0f)
-	{
-		const float Step = 360.0f / Dashes;
-		for (int32 i = 0; i < Dashes; ++i)
-		{
-			P.Arc(C, R, Thick, Phase + i * Step, Phase + i * Step + Step * 0.55f, Color);
-		}
-	}
-
-	/** Point on a quadratic curve */
-	FV Bezier(FV A, FV B, FV C, float T)
-	{
-		return A * ((1.0f - T) * (1.0f - T)) + B * (2.0f * (1.0f - T) * T) + C * (T * T);
 	}
 
 	/** A small prey fish facing +X */
@@ -1923,44 +1707,6 @@ namespace
 		P.Gloss(FV(-0.04f, -0.11f), 0.14f, 0.035f, 0.5f);
 	}
 
-	/** A jagged electric arc between two points */
-	void Zap(FPainter& P, FV A, FV B, float R, int32 Seed, const FLinearColor& Color)
-	{
-		const FV D = B - A;
-		const FV N = FV(-D.Y, D.X).GetSafeNormal();
-		const int32 Segs = 6;
-		TArray<FV> Pts;
-		for (int32 i = 0; i <= Segs; ++i)
-		{
-			float Off = 0.0f;
-			if (i > 0 && i < Segs)
-			{
-				const uint32 H = (uint32)(Seed * 7919 + i * 104729) * 2654435761u;
-				Off = ((i % 2) ? 1.0f : -1.0f) * (0.4f + 0.6f * (float)((H >> 8) & 0xFFFF) / 65535.0f);
-			}
-			Pts.Add(A + D * ((float)i / Segs) + N * (Off * D.Size() * 0.08f));
-		}
-		P.Glow([&Pts, R](FV Q) { return SdPolyline(Q, Pts, R); }, Alpha(Tone(Color, 0.8f), 1.0f), R * 4.0f, 0.7f);
-		P.Line(Pts, R, Color);
-		P.MLine(Pts, R * 0.35f, Hex(0xFFFFFF, 0.9f));
-	}
-
-	/** Striped venomous fin spine from Base to Tip */
-	void VenomSpine(FPainter& P, FV Base, FV Tip, float W)
-	{
-		const FV D = Tip - Base;
-		const FV N = FV(-D.Y, D.X).GetSafeNormal();
-		const TArray<FV> Shape = { Base - N * W, Tip, Base + N * W };
-		const auto Sd = [&Shape](FV Q) { return SdPoly(Q, Shape) - 0.006f; };
-		P.Fill(Sd, Hex(0xF6EADC));
-		FClip Clip(P, Sd);
-		for (int32 i = 0; i < 5; ++i)
-		{
-			const FV C = Base + D * (0.06f + i * 0.18f);
-			P.MCapsule(C - N * W, C + N * W + D * 0.05f, D.Size() * 0.04f, Hex(0xC8322A, 0.95f));
-		}
-	}
-
 	/** A curling tentacle with suckers along one side (Side = 1 or -1) */
 	void Tentacle(FPainter& P, const TArray<FV>& Ctrl, float R0, float R1, float Side, const FLinearColor& Color, const FLinearColor& Sucker)
 	{
@@ -1978,99 +1724,6 @@ namespace
 		}
 	}
 
-	/** Faceted crystal growing from Base; Rot tilts it from upright */
-	void Crystal(FPainter& P, FV Base, float Len, float W, float Rot, const FLinearColor& Color)
-	{
-		FPlace Place(P, Base, 1.0f, Rot);
-		const TArray<FV> Pts = { FV(-W, 0.0f), FV(-W, -Len * 0.72f), FV(0.0f, -Len), FV(W, -Len * 0.72f), FV(W, 0.0f) };
-		P.Glow([&Pts](FV Q) { return SdPoly(Q, Pts); }, Alpha(Tone(Color, 0.6f), 1.0f), 0.05f, 0.4f);
-		{
-			FWith With(P);
-			P.Look.Dome = 0.015f;
-			P.Look.Spec = 0.8f;
-			P.Poly(Pts, Color);
-		}
-		FClip Clip(P, [&Pts](FV Q) { return SdPoly(Q, Pts); });
-		P.MPoly({ FV(-W, 0.0f), FV(-W, -Len * 0.72f), FV(0.0f, -Len), FV(-W * 0.2f, 0.0f) }, Hex(0xFFFFFF, 0.3f));
-		P.MPoly({ FV(W * 0.25f, 0.0f), FV(0.0f, -Len), FV(W, -Len * 0.72f), FV(W, 0.0f) }, Alpha(Tone(Color, 0.35f), 0.35f));
-		P.MCapsule(FV(-W * 0.55f, -Len * 0.1f), FV(-W * 0.55f, -Len * 0.66f), W * 0.12f, Hex(0xFFFFFF, 0.6f));
-	}
-
-	/** Stalked compound eye of a mantis shrimp, with its striped midband */
-	void MantisEye(FPainter& P, FV C, float S, float Rot)
-	{
-		FPlace Place(P, C, S, Rot);
-		P.Ribbon({ FV(0.0f, 0.5f), FV(0.0f, 0.16f) }, 0.08f, 0.065f, Hex(0x3C9A80));
-		P.MCapsule(FV(-0.02f, 0.46f), FV(-0.02f, 0.24f), 0.015f, Hex(0xBFF0E0, 0.5f));
-		const auto Eye = [](FV Q) { return SdEllipse(Q, FV(0.0f, 0.0f), 0.3f, 0.22f); };
-		{
-			FWith With(P);
-			P.Look.Dome = 0.12f;
-			P.Look.Spec = 0.5f;
-			P.Fill(Eye, Hex(0x2EA88A));
-		}
-		FClip Clip(P, Eye);
-		// faceted surface
-		for (int32 Row = 0; Row < 6; ++Row)
-		{
-			for (int32 Col = 0; Col < 8; ++Col)
-			{
-				const FV F(-0.3f + Col * 0.08f + (Row % 2) * 0.04f, -0.22f + Row * 0.09f);
-				P.MCircle(F, 0.022f, Hex(0x9AF0D0, 0.28f));
-			}
-		}
-		// a pupil in each half, split by the striped midband
-		for (int32 Side = -1; Side <= 1; Side += 2)
-		{
-			P.MCircle(FV(Side * 0.15f, 0.01f), 0.085f, Hex(0x0A1A20, 0.95f));
-			P.MCircle(FV(Side * 0.15f - 0.03f, -0.03f), 0.022f, Hex(0xFFFFFF, 0.9f));
-		}
-		P.MEllipse(FV(0.0f, 0.0f), 0.07f, 0.24f, Hex(0x1A2A3A));
-		const FLinearColor Bands[] = { Hex(0xB060E0), Hex(0xFFD23C), Hex(0xFF7A3C) };
-		for (int32 i = 0; i < 3; ++i)
-		{
-			const float X = -0.04f + i * 0.04f;
-			P.MCapsule(FV(X, -0.24f), FV(X, 0.24f), 0.013f, Bands[i]);
-		}
-		P.Gloss(FV(-0.16f, -0.12f), 0.07f, 0.035f, 0.8f);
-	}
-
-	/** Sawfish rostrum from Base to Tip with teeth along both edges and sensing pores */
-	void SawSnout(FPainter& P, FV Base, FV Tip, float W, int32 Teeth)
-	{
-		const FV D = Tip - Base;
-		const FV Dir = D.GetSafeNormal();
-		const FV N(-Dir.Y, Dir.X);
-		for (int32 Side = -1; Side <= 1; Side += 2)
-		{
-			for (int32 i = 0; i < Teeth; ++i)
-			{
-				const float T = 0.12f + i * 0.84f / (Teeth - 1);
-				const float Half = FMath::Lerp(W, W * 0.6f, T);
-				const FV Root = Base + D * T + N * (Half * Side * 0.8f);
-				P.Poly({ Root - Dir * 0.028f, Root + N * (Side * 0.09f) + Dir * 0.012f, Root + Dir * 0.028f }, Hex(0xFFF6DE));
-			}
-		}
-		const TArray<FV> Blade = { Base - N * W, Tip - N * (W * 0.6f), Tip + Dir * 0.03f, Tip + N * (W * 0.6f), Base + N * W };
-		const auto Sd = [&Blade](FV Q) { return SdPoly(Q, Blade) - 0.012f; };
-		{
-			FWith With(P);
-			P.Look.Grain = 0.08f;
-			P.Look.Dome = 0.05f;
-			P.Fill(Sd, Hex(0xBFB38A));
-		}
-		FClip Clip(P, Sd);
-		P.MCapsule(Base + N * (W * 0.1f), Tip - Dir * 0.03f, W * 0.13f, Hex(0x7A6E4E, 0.55f));
-		P.MCapsule(Base - N * (W * 0.45f), Tip - N * (W * 0.3f), W * 0.12f, Hex(0xFFFFFF, 0.3f));
-		for (int32 i = 0; i < 7; ++i)
-		{
-			const float T = 0.1f + i * 0.12f;
-			const float Half = FMath::Lerp(W, W * 0.6f, T);
-			P.MCircle(Base + D * T + N * (Half * 0.5f), 0.011f, Hex(0x4A4230, 0.75f));
-			P.MCircle(Base + D * (T + 0.06f) - N * (Half * 0.45f), 0.009f, Hex(0x4A4230, 0.6f));
-		}
-	}
-
 	/** Curved fang, root to tip */
 	void Fang(FPainter& P, FV Root, FV Tip, float W, float Bend)
 	{
@@ -2080,36 +1733,6 @@ namespace
 		P.Ribbon(Path, W, 0.004f, Hex(0xFFF6DE));
 		P.Mark([&Path, W](FV Q) { return SdRibbon(Q, Path, W * 0.3f, 0.002f); }, Hex(0xFFFFFF, 0.6f));
 		P.MCapsule(Root - N * W * 0.8f, Root + N * W * 0.8f, W * 0.22f, Hex(0xC09A70, 0.8f));
-	}
-
-	/** Hourglass with sand running through it */
-	void Hourglass(FPainter& P, FV C, float S, const FLinearColor& Sand)
-	{
-		FPlace Place(P, C, S);
-		const auto Glass = [](FV Q)
-		{
-			return FMath::Min(FMath::Min(SdEllipse(Q, FV(0.0f, -0.19f), 0.25f, 0.21f), SdEllipse(Q, FV(0.0f, 0.19f), 0.25f, 0.21f)), SdBox(Q, FV(-0.05f, -0.06f), FV(0.05f, 0.06f), 0.02f));
-		};
-		P.Fill(Glass, Hex(0xCFF4FF, 0.42f));
-		{
-			FClip Clip(P, Glass);
-			FWith With(P);
-			P.Look.Dome = 0.08f;
-			P.Fill([](FV Q) { return FMath::Max(SdEllipse(Q, FV(0.0f, -0.19f), 0.25f, 0.21f), -0.13f - Q.Y); }, Sand);
-			P.Fill([](FV Q) { return FMath::Max(SdEllipse(Q, FV(0.0f, 0.19f), 0.25f, 0.21f), 0.24f - Q.Y); }, Sand);
-			P.Poly({ FV(-0.14f, 0.27f), FV(0.0f, 0.16f), FV(0.14f, 0.27f) }, Sand);
-			P.MCapsule(FV(0.0f, -0.1f), FV(0.0f, 0.2f), 0.014f, Sand);
-			P.Gloss(FV(-0.13f, -0.24f), 0.035f, 0.08f, 0.6f);
-			P.Gloss(FV(-0.13f, 0.14f), 0.03f, 0.06f, 0.45f);
-		}
-		for (int32 Side = -1; Side <= 1; Side += 2)
-		{
-			P.Capsule(FV(Side * 0.28f, -0.4f), FV(Side * 0.28f, 0.4f), 0.025f, WoodDark);
-		}
-		P.Box(FV(-0.36f, -0.5f), FV(0.36f, -0.4f), 0.03f, Wood);
-		P.Box(FV(-0.36f, 0.4f), FV(0.36f, 0.5f), 0.03f, Wood);
-		P.MCapsule(FV(-0.3f, -0.475f), FV(0.3f, -0.475f), 0.008f, Alpha(WoodLight, 0.85f));
-		P.MCapsule(FV(-0.3f, 0.425f), FV(0.3f, 0.425f), 0.008f, Alpha(WoodLight, 0.85f));
 	}
 
 	/** Open clam holding a pearl */
@@ -2175,38 +1798,6 @@ namespace
 		P.Gloss(FV(-0.3f, -0.17f), 0.08f, 0.02f, 0.45f);
 	}
 
-	/** Humpback head in profile facing +X, with throat grooves and knobbly tubercles */
-	void WhaleHead(FPainter& P, FV C, float S, const FLinearColor& Color)
-	{
-		FPlace Place(P, C, S);
-		const TArray<FV> Outline = Smooth({ FV(-0.55f, -0.08f), FV(-0.2f, -0.24f), FV(0.2f, -0.22f), FV(0.48f, -0.1f), FV(0.56f, 0.04f), FV(0.42f, 0.18f), FV(0.0f, 0.24f), FV(-0.55f, 0.14f) }, true, 5);
-		const auto Sd = [&Outline](FV Q) { return SdPoly(Q, Outline); };
-		{
-			FWith With(P);
-			P.Look.Dome = 0.14f;
-			P.Fill(Sd, Color);
-		}
-		{
-			FClip Clip(P, Sd);
-			P.MEllipse(FV(0.0f, 0.22f), 0.6f, 0.13f, Hex(0xDDE8F0, 0.9f), 0.03f);
-			for (int32 i = 0; i < 5; ++i)
-			{
-				const float Y = 0.12f + i * 0.035f;
-				P.MCapsule(FV(-0.45f, Y + 0.02f), FV(0.38f - i * 0.04f, Y - 0.01f), 0.007f, Alpha(Tone(Color, 0.6f), 0.7f));
-			}
-			P.MCapsule(FV(-0.1f, 0.06f), FV(0.52f, 0.04f), 0.012f, Alpha(Tone(Color, 0.35f), 0.9f));
-			P.Gloss(FV(-0.1f, -0.15f), 0.2f, 0.04f, 0.45f);
-		}
-		for (int32 i = 0; i < 4; ++i)
-		{
-			P.Ball(FV(0.1f + i * 0.1f, -0.2f + i * 0.04f), 0.025f, Tone(Color, 1.2f), 0.3f);
-		}
-		P.MCircle(FV(-0.08f, 0.0f), 0.03f, Ink);
-		P.MCircle(FV(-0.088f, -0.008f), 0.01f, Hex(0xFFFFFF, 0.9f));
-		// long white flipper
-		P.Blob({ FV(-0.3f, 0.14f), FV(-0.18f, 0.22f), FV(-0.36f, 0.42f), FV(-0.5f, 0.48f), FV(-0.44f, 0.32f) }, Hex(0xD8E4EC));
-	}
-
 #include "TDIconsHDSkills.inl"
 
 
@@ -2219,17 +1810,14 @@ namespace
 		FClip Clip(P, [C, R](FV Q) { return SdCircle(Q, C, R); });
 		P.MEllipse(C + FV(R * 0.34f, R * 0.46f), R * 0.72f, R * 0.46f, Alpha(Shade, 0.55f), R * 0.4f);
 		P.MEllipse(C + FV(R * 0.5f, -R * 0.2f), R * 0.32f, R * 0.46f, Alpha(Sheen, 0.4f), R * 0.3f);
-		if (P.bHD)
+		// nacre: fine concentric growth lines and a soft rainbow orient shifting across the surface
+		for (int32 k = 1; k < 7; ++k)
 		{
-			// nacre: fine concentric growth lines and a soft rainbow orient shifting across the surface
-			for (int32 k = 1; k < 7; ++k)
-			{
-				P.Mark([C, R, k](FV Q) { return FMath::Abs(SdEllipse(Q, C + FV(R * 0.18f, R * 0.22f), R * (0.16f * k), R * (0.14f * k))) - R * 0.006f; }, Hex(0xFFFFFF, 0.05f));
-			}
-			P.Mark([C, R](FV Q) { return SdArc(Q, C, R * 0.7f, R * 0.12f, 120.0f, 200.0f); }, Hex(0x9AF0C8, 0.22f), R * 0.08f);
-			P.Mark([C, R](FV Q) { return SdArc(Q, C, R * 0.6f, R * 0.1f, 300.0f, 380.0f); }, Hex(0xFFB0E0, 0.22f), R * 0.08f);
-			P.Mark([C, R](FV Q) { return SdArc(Q, C, R * 0.85f, R * 0.06f, 60.0f, 110.0f); }, Hex(0xB0C8FF, 0.3f), R * 0.05f);
+			P.Mark([C, R, k](FV Q) { return FMath::Abs(SdEllipse(Q, C + FV(R * 0.18f, R * 0.22f), R * (0.16f * k), R * (0.14f * k))) - R * 0.006f; }, Hex(0xFFFFFF, 0.05f));
 		}
+		P.Mark([C, R](FV Q) { return SdArc(Q, C, R * 0.7f, R * 0.12f, 120.0f, 200.0f); }, Hex(0x9AF0C8, 0.22f), R * 0.08f);
+		P.Mark([C, R](FV Q) { return SdArc(Q, C, R * 0.6f, R * 0.1f, 300.0f, 380.0f); }, Hex(0xFFB0E0, 0.22f), R * 0.08f);
+		P.Mark([C, R](FV Q) { return SdArc(Q, C, R * 0.85f, R * 0.06f, 60.0f, 110.0f); }, Hex(0xB0C8FF, 0.3f), R * 0.05f);
 		P.Gloss(C + FV(-R * 0.32f, -R * 0.38f), R * 0.3f, R * 0.2f, 0.95f);
 		P.Gloss(C + FV(-R * 0.08f, -R * 0.6f), R * 0.08f, R * 0.05f, 0.7f);
 	}
@@ -2237,11 +1825,8 @@ namespace
 	/** A spiral shell (whelk, conch, trumpet): stacked whorls from the tip at A to the wide body at B */
 	void SpiralShell(FPainter& P, FV A, FV B, float Width, const FLinearColor& Color, const FLinearColor& Band, int32 Whorls)
 	{
-		if (P.bHD)
-		{
-			HDSpiralShell(P, A, B, Width, Color, Band, Whorls);
-			return;
-		}
+		HDSpiralShell(P, A, B, Width, Color, Band, Whorls);
+		return;
 		const FV D = (B - A).GetSafeNormal();
 		const FV N(-D.Y, D.X);
 		const float Len = (B - A).Size();
@@ -2273,26 +1858,23 @@ namespace
 			P.MLine(Smooth({ At - N * W, At + D * (W * 0.35f), At + N * W }), 0.012f, Alpha(Band, 0.9f));
 			P.MLine(Smooth({ At - N * W + D * 0.02f, At + D * (W * 0.35f + 0.02f), At + N * W + D * 0.02f }), 0.008f, Hex(0xFFFFFF, 0.35f));
 		}
-		if (P.bHD)
+		// fine growth lines between the whorls, spiral cords along the shell, and zigzag pigment flecks
+		for (int32 i = 0; i < Whorls * 4; ++i)
 		{
-			// fine growth lines between the whorls, spiral cords along the shell, and zigzag pigment flecks
-			for (int32 i = 0; i < Whorls * 4; ++i)
-			{
-				const float T = FMath::Pow((i + 0.5f) / (Whorls * 4 + 1), 0.85f);
-				const FV At = A + D * (Len * T);
-				const float W = Width * FMath::Pow(T, 0.8f) * 1.1f;
-				P.MLine(Smooth({ At - N * W, At + D * (W * 0.3f), At + N * W }), 0.0018f, Alpha(Band, 0.35f));
-			}
-			for (int32 k = -2; k <= 2; ++k)
-			{
-				P.MLine({ A, B + N * (Width * 0.35f * k) }, 0.0022f, Hex(0xFFFFFF, 0.18f));
-			}
-			for (int32 i = 0; i < 18; ++i)
-			{
-				const float T = 0.15f + Rand01(301, i) * 0.8f;
-				const FV At = A + D * (Len * T) + N * (Width * FMath::Pow(T, 0.8f) * (Rand01(302, i) - 0.5f) * 1.4f);
-				P.MLine({ At, At + D * 0.012f + N * 0.008f, At + D * 0.024f }, 0.003f, Alpha(Band, 0.6f));
-			}
+			const float T = FMath::Pow((i + 0.5f) / (Whorls * 4 + 1), 0.85f);
+			const FV At = A + D * (Len * T);
+			const float W = Width * FMath::Pow(T, 0.8f) * 1.1f;
+			P.MLine(Smooth({ At - N * W, At + D * (W * 0.3f), At + N * W }), 0.0018f, Alpha(Band, 0.35f));
+		}
+		for (int32 k = -2; k <= 2; ++k)
+		{
+			P.MLine({ A, B + N * (Width * 0.35f * k) }, 0.0022f, Hex(0xFFFFFF, 0.18f));
+		}
+		for (int32 i = 0; i < 18; ++i)
+		{
+			const float T = 0.15f + Rand01(301, i) * 0.8f;
+			const FV At = A + D * (Len * T) + N * (Width * FMath::Pow(T, 0.8f) * (Rand01(302, i) - 0.5f) * 1.4f);
+			P.MLine({ At, At + D * 0.012f + N * 0.008f, At + D * 0.024f }, 0.003f, Alpha(Band, 0.6f));
 		}
 	}
 
@@ -2307,7 +1889,6 @@ namespace
 		}
 		P.Circle(C, R * 0.78f, Gold);
 		P.Mark([C, R](FV Q) { return FMath::Abs(SdCircle(Q, C, R * 0.78f)) - R * 0.03f; }, Hex(0x8A5A18, 0.8f));
-		if (P.bHD)
 		{
 			// a beaded border, a struck trident and the wear of many hands
 			for (int32 i = 0; i < 24; ++i)
@@ -2347,7 +1928,7 @@ namespace
 
 	void PaintItemKind(FPainter& P, int32 Kind)
 	{
-		if (P.bHD && PaintItemKindHD(P, Kind))
+		if (PaintItemKindHD(P, Kind))
 		{
 			return;
 		}
@@ -3394,7 +2975,7 @@ namespace
 
 	void PaintMisc(FPainter& P, ETDMiscIcon Icon)
 	{
-		if (P.bHD && PaintMiscHD(P, (int32)Icon))
+		if (PaintMiscHD(P, (int32)Icon))
 		{
 			return;
 		}
@@ -3423,14 +3004,11 @@ namespace
 			P.MCircle(FV(0.85f, 0.36f), 0.03f, Hex(0xE4FAFF));
 			P.MCircle(FV(0.76f, 0.33f), 0.022f, Hex(0xE4FAFF));
 			P.MCircle(FV(0.68f, 0.34f), 0.018f, Hex(0xE4FAFF));
-			if (P.bHD)
+			// foam lace, spray droplets and current lines in the swell
+			Speckle(P, FV(0.2f, 0.18f), FV(0.9f, 0.42f), 50, 0.003f, 0.009f, Hex(0xFFFFFF, 0.9f), 331);
+			for (int32 k = 0; k < 5; ++k)
 			{
-				// foam lace, spray droplets and current lines in the swell
-				Speckle(P, FV(0.2f, 0.18f), FV(0.9f, 0.42f), 50, 0.003f, 0.009f, Hex(0xFFFFFF, 0.9f), 331);
-				for (int32 k = 0; k < 5; ++k)
-				{
-					P.MLine(Smooth({ FV(0.1f + k * 0.02f, 0.7f + k * 0.02f), FV(0.3f, 0.62f + k * 0.03f), FV(0.5f, 0.68f + k * 0.03f), FV(0.62f, 0.62f + k * 0.04f) }), 0.003f, Hex(0xB8ECFF, 0.4f));
-				}
+				P.MLine(Smooth({ FV(0.1f + k * 0.02f, 0.7f + k * 0.02f), FV(0.3f, 0.62f + k * 0.03f), FV(0.5f, 0.68f + k * 0.03f), FV(0.62f, 0.62f + k * 0.04f) }), 0.003f, Hex(0xB8ECFF, 0.4f));
 			}
 			break;
 		}
@@ -3445,18 +3023,15 @@ namespace
 				P.Fill([&Pts](FV Q) { return SdPoly(Q, Pts) - 0.015f; }, Gold);
 			}
 			P.Star(FV(0.0f, 0.02f), 0.22f, 0.1f, 5, -90.0f, Hex(0xFFEFB0));
-			if (P.bHD)
+			// faceted like a cut gem: a lit and a shaded half on every arm, and a starburst glint
+			for (int32 i = 0; i < 5; ++i)
 			{
-				// faceted like a cut gem: a lit and a shaded half on every arm, and a starburst glint
-				for (int32 i = 0; i < 5; ++i)
-				{
-					const FV Tip = Spin(FV(0.48f, 0.0f), -90.0f + i * 72.0f) + FV(0.0f, 0.02f);
-					const FV Left = Spin(FV(0.2f, 0.0f), -90.0f + i * 72.0f - 36.0f) + FV(0.0f, 0.02f);
-					P.MPoly({ FV(0.0f, 0.02f), Tip, Left }, Hex(0xFFFFFF, i < 2 || i == 4 ? 0.2f : 0.05f));
-					P.MPoly({ FV(0.0f, 0.02f), Tip, Spin(FV(0.2f, 0.0f), -90.0f + i * 72.0f + 36.0f) + FV(0.0f, 0.02f) }, Hex(0x7A4A00, 0.18f));
-				}
-				Glint(P, FV(-0.16f, -0.16f), 0.18f);
+				const FV Tip = Spin(FV(0.48f, 0.0f), -90.0f + i * 72.0f) + FV(0.0f, 0.02f);
+				const FV Left = Spin(FV(0.2f, 0.0f), -90.0f + i * 72.0f - 36.0f) + FV(0.0f, 0.02f);
+				P.MPoly({ FV(0.0f, 0.02f), Tip, Left }, Hex(0xFFFFFF, i < 2 || i == 4 ? 0.2f : 0.05f));
+				P.MPoly({ FV(0.0f, 0.02f), Tip, Spin(FV(0.2f, 0.0f), -90.0f + i * 72.0f + 36.0f) + FV(0.0f, 0.02f) }, Hex(0x7A4A00, 0.18f));
 			}
+			Glint(P, FV(-0.16f, -0.16f), 0.18f);
 			break;
 		}
 		case ETDMiscIcon::Logo:
@@ -3538,13 +3113,6 @@ namespace
 	}
 
 	// ---- run boons ----
-
-	/** Dark red-violet aura behind every cursed boon, so the family reads at a glance */
-	void CurseAura(FPainter& P)
-	{
-		P.Glow([](FV Q) { return SdCircle(Q, FV(0.5f, 0.5f), 0.36f); }, Hex(0x8A1E52), 0.14f, 0.75f);
-		P.Mark([](FV Q) { return FMath::Abs(SdCircle(Q, FV(0.5f, 0.5f), 0.46f)) - 0.012f; }, Hex(0xB0306A, 0.7f));
-	}
 
 #include "TDIconsHDBoons.inl"
 
@@ -3637,21 +3205,21 @@ namespace
 	/** Bumped whenever the icon art changes in a way the source hash would miss */
 	constexpr uint32 IconCacheVersion = 2;
 
-	/** The disk cache for painted icons at one detail level: the HD look takes seconds to paint, so it is kept between runs */
-	FString IconCachePath(int32 Level)
+	/** The disk cache for painted icons: they take seconds to paint, so they are kept between runs */
+	FString IconCachePath()
 	{
-		return FPaths::ProjectSavedDir() / TEXT("IconCache") / FString::Printf(TEXT("Icons_L%d.bin"), Level);
+		return FPaths::ProjectSavedDir() / TEXT("IconCache") / TEXT("Icons.bin");
 	}
 
 	/** Identifies the painter's source and the icon set */
-	FString IconCacheStamp(int32 Level)
+	FString IconCacheStamp()
 	{
 		FString Counts;
 		for (int32 Kind = 0; Kind <= (int32)ETDIcon::Decor; ++Kind)
 		{
 			Counts += FString::Printf(TEXT("%d,"), TDIcons::Count((ETDIcon)Kind));
 		}
-		return FString::Printf(TEXT("%u|%s|%d|%d|%s"), IconCacheVersion, TEXT(ATD_ICON_SOURCE_HASH), Level, TDIcons::TextureSize, *Counts);
+		return FString::Printf(TEXT("%u|%s|%d|%s"), IconCacheVersion, TEXT(ATD_ICON_SOURCE_HASH), TDIcons::TextureSize, *Counts);
 	}
 
 	TMap<uint32, UTexture2D*>& Cache()
@@ -3675,7 +3243,7 @@ namespace
 
 	/** Game thread: whether this look's icons were loaded or their painting started */
 	bool bPaintStarted = false;
-	/** Bumped by FlushIcons, so a task still painting the old look throws its work away */
+	/** Painting generation: a task whose generation is stale throws its work away */
 	std::atomic<uint32> PaintGeneration{ 1 };
 	/** The generation whose icons are all in Pending (or made); until then Get leaves the rest blank instead of painting them itself */
 	std::atomic<uint32> PaintDoneGeneration{ 0 };
@@ -3686,31 +3254,6 @@ namespace
 		static TArray<UE::Tasks::FTask> Tasks;
 		return Tasks;
 	}
-
-	/** Drops every cached icon texture, so the next Get paints them again (after atd.DetailedIcons changes) */
-	void FlushIcons()
-	{
-		for (TPair<uint32, UTexture2D*>& Entry : Cache())
-		{
-			if (Entry.Value)
-			{
-				Entry.Value->RemoveFromRoot();
-			}
-		}
-		Cache().Reset();
-		++PaintGeneration;
-		{
-			FScopeLock Lock(&PendingLock);
-			Pending().Reset();
-		}
-		bPaintStarted = false;
-	}
-
-	TAutoConsoleVariable<int32> CVarDetailedIcons(
-		TEXT("atd.DetailedIcons"),
-		2,
-		TEXT("2 paints every HUD icon with the hand-drawn HD art (painted at four times the size, with contact shadows and crevices); 1 the detailed look (finer edges, cast shadows between parts, catch and bounce light, surface texture, a soft drop shadow); 0 the original look."),
-		FConsoleVariableDelegate::CreateLambda([](IConsoleVariable*) { FlushIcons(); }));
 
 	/** Writes painted icons to the disk cache for the next run */
 	void SaveIconCache(const FString& CachePath, const FString& Stamp, TMap<uint32, TArray<FColor>>& Icons)
@@ -3752,9 +3295,8 @@ namespace
 		bPaintStarted = true;
 		const uint32 Generation = PaintGeneration.load();
 		const double Start = FPlatformTime::Seconds();
-		const int32 Level = TDIcons::DetailLevel();
-		const FString CachePath = IconCachePath(Level);
-		const FString Stamp = IconCacheStamp(Level);
+		const FString CachePath = IconCachePath();
+		const FString Stamp = IconCacheStamp();
 
 		// painted on an earlier run from the same icon source: just load the pixels
 		{
@@ -3813,7 +3355,7 @@ namespace
 		}
 		PaintTasks().RemoveAll([](const UE::Tasks::FTask& Task) { return Task.IsCompleted(); });
 
-		PaintTasks().Add(UE::Tasks::Launch(UE_SOURCE_LOCATION, [Generation, Level, CachePath, Stamp, Start]()
+		PaintTasks().Add(UE::Tasks::Launch(UE_SOURCE_LOCATION, [Generation, CachePath, Stamp, Start]()
 		{
 			auto Stale = [Generation]() { return bPaintShutdown.load() || PaintGeneration.load() != Generation; };
 			// what the first screen shows first: the menu's logo and decorations, then the dock, then the panels. Each icon is handed
@@ -3834,14 +3376,14 @@ namespace
 					Jobs.Add(FJob{ Kind, Id });
 				}
 			}
-			ParallelFor(Jobs.Num(), [&Jobs, &Stale, Level](int32 i)
+			ParallelFor(Jobs.Num(), [&Jobs, &Stale](int32 i)
 			{
 				FJob& Job = Jobs[i];
 				if (Stale())
 				{
 					return;
 				}
-				Job.bOk = TDIcons::Render(Job.Kind, Job.Id, TDIcons::TextureSize, Job.Pixels, Level);
+				Job.bOk = TDIcons::Render(Job.Kind, Job.Id, TDIcons::TextureSize, Job.Pixels);
 				FScopeLock Lock(&PendingLock);
 				if (Job.bOk && !Stale())
 				{
@@ -3853,8 +3395,7 @@ namespace
 				return;
 			}
 			PaintDoneGeneration = Generation;
-			UE_LOG(LogAquaticTowerDefense, Log, TEXT("Painted %d icons (%s) in the background in %.0f ms"), Jobs.Num(),
-				Level >= 2 ? TEXT("HD") : (Level >= 1 ? TEXT("detailed") : TEXT("original")), (FPlatformTime::Seconds() - Start) * 1000.0);
+			UE_LOG(LogAquaticTowerDefense, Log, TEXT("Painted %d icons in the background in %.0f ms"), Jobs.Num(), (FPlatformTime::Seconds() - Start) * 1000.0);
 			TMap<uint32, TArray<FColor>> All;
 			for (FJob& Job : Jobs)
 			{
@@ -3884,17 +3425,7 @@ int32 TDIcons::Count(ETDIcon Kind)
 	}
 }
 
-bool TDIcons::UseDetailed()
-{
-	return CVarDetailedIcons.GetValueOnAnyThread() != 0;
-}
-
-int32 TDIcons::DetailLevel()
-{
-	return FMath::Clamp(CVarDetailedIcons.GetValueOnAnyThread(), 0, 2);
-}
-
-bool TDIcons::Render(ETDIcon Kind, int32 Id, int32 Size, TArray<FColor>& OutPixels, int32 Detail)
+bool TDIcons::Render(ETDIcon Kind, int32 Id, int32 Size, TArray<FColor>& OutPixels)
 {
 	if (Id < 0 || Id >= Count(Kind))
 	{
@@ -3926,11 +3457,7 @@ bool TDIcons::Render(ETDIcon Kind, int32 Id, int32 Size, TArray<FColor>& OutPixe
 
 	const bool bLogo = Kind == ETDIcon::Misc && Id == (int32)ETDMiscIcon::Logo;
 	// small sizes are painted large and filtered down, so fine detail averages out instead of aliasing
-	const int32 Level = Kind == ETDIcon::Decor ? 2 : (Detail < 0 ? DetailLevel() : Detail);
-	const bool bDetailed = Level > 0;
-	const bool bHD = Level >= 2;
-	FPainter P(FMath::Max(Size, TextureSize) * (bHD ? 4 : (bDetailed ? 2 : 1)), bDetailed);
-	P.bHD = bHD;
+	FPainter P(FMath::Max(Size, TextureSize) * 4, true);
 	P.bDropShadow = !bLogo;
 	if (!bLogo)
 	{
@@ -3938,7 +3465,6 @@ bool TDIcons::Render(ETDIcon Kind, int32 Id, int32 Size, TArray<FColor>& OutPixe
 		// the draft sees -0.5..1.5, so art painted past the tile's edge is measured (and pulled back in), not clipped
 		FPainter Draft(96);
 		Draft.bMeasuring = true;
-		Draft.bHD = bHD;	// measure the art that will actually be painted
 		Draft.FrameS = 0.5f;
 		Draft.FrameT = FV(0.25f, 0.25f);
 		Paint(Draft);
@@ -3955,7 +3481,7 @@ bool TDIcons::Render(ETDIcon Kind, int32 Id, int32 Size, TArray<FColor>& OutPixe
 		}
 	}
 	Paint(P);
-	P.Finish(OutPixels, bLogo ? 0.015f : (bDetailed ? 0.021f : 0.028f), Size);
+	P.Finish(OutPixels, bLogo ? 0.015f : 0.021f, Size);
 	return true;
 }
 
@@ -4118,9 +3644,8 @@ namespace
 	 */
 	void RenderAppIcon(int32 OutSize, TArray<FColor>& Out)
 	{
-		const bool bDetailed = TDIcons::UseDetailed();
 		AppIconOutSize = OutSize;
-		FPainter P(FMath::Max(OutSize, TDIcons::TextureSize) * (bDetailed ? 2 : 1), bDetailed);
+		FPainter P(FMath::Max(OutSize, TDIcons::TextureSize) * 4, true);
 		P.bDropShadow = false;
 		PaintMisc(P, ETDMiscIcon::Logo);
 		AppIconOutSize = 0;
@@ -4160,86 +3685,6 @@ namespace
 			}
 		}
 	}
-
-	/** Pairs of every icon in the families: original on the left, detailed on the right, on the HUD's panel colour */
-	bool WriteCompareSheet(const FString& Path, TArrayView<const ETDIcon> Kinds, int32 Cell, int32 PairsPerRow)
-	{
-		struct FEntry { ETDIcon Kind; int32 Id; };
-		TArray<FEntry> Entries;
-		for (ETDIcon Kind : Kinds)
-		{
-			for (int32 Id = 0; Id < TDIcons::Count(Kind); ++Id)
-			{
-				const bool bMissing = (Kind == ETDIcon::ItemKind && !TD::ItemKind(Id))
-					|| (Kind == ETDIcon::Skill && !TD::Skill((ETDTowerType)(Id / TD::SkillsPerTower), Id % TD::SkillsPerTower));
-				if (!bMissing)
-				{
-					Entries.Add({ Kind, Id });
-				}
-			}
-		}
-		if (Entries.Num() == 0)
-		{
-			return false;
-		}
-
-		const int32 Gap = FMath::Max(4, Cell / 8);
-		const int32 PairW = Cell * 2 + Gap;
-		const int32 Rows = FMath::DivideAndRoundUp(Entries.Num(), PairsPerRow);
-		const int32 W = PairsPerRow * PairW + (PairsPerRow + 1) * Gap;
-		const int32 H = Rows * Cell + (Rows + 1) * Gap;
-		TArray<FColor> Sheet;
-		Sheet.Init(FColor(6, 20, 28), W * H);
-
-		TArray<TArray<FColor>> Painted;
-		Painted.SetNum(Entries.Num() * 2);
-		ParallelFor(Painted.Num(), [&](int32 i)
-		{
-			TDIcons::Render(Entries[i / 2].Kind, Entries[i / 2].Id, Cell, Painted[i], i % 2);
-		});
-
-		for (int32 e = 0; e < Entries.Num(); ++e)
-		{
-			const int32 PX = Gap + (e % PairsPerRow) * (PairW + Gap);
-			const int32 PY = Gap + (e / PairsPerRow) * (Cell + Gap);
-			for (int32 Side = 0; Side < 2; ++Side)
-			{
-				const int32 OX = PX + Side * (Cell + Gap);
-				const TArray<FColor>& Pixels = Painted[e * 2 + Side];
-				for (int32 Y = 0; Y < Cell; ++Y)
-				{
-					for (int32 X = 0; X < Cell; ++X)
-					{
-						// the HUD's slot colour, slightly lighter for the detailed side
-						FColor Back = Side ? FColor(22, 54, 70) : FColor(16, 44, 58);
-						const FColor Src = Pixels[Y * Cell + X];
-						const float A = Src.A / 255.0f;
-						Sheet[(PY + Y) * W + OX + X] = FColor((uint8)(Src.R * A + Back.R * (1 - A)), (uint8)(Src.G * A + Back.G * (1 - A)), (uint8)(Src.B * A + Back.B * (1 - A)), 255);
-					}
-				}
-			}
-		}
-
-		TArray64<uint8> Png;
-		FImageUtils::PNGCompressImageArray(W, H, TArrayView64<const FColor>(Sheet.GetData(), Sheet.Num()), Png);
-		return FFileHelper::SaveArrayToFile(Png, *Path);
-	}
-}
-
-bool TDIcons::ExportCompare(const FString& Directory)
-{
-	IFileManager::Get().MakeDirectory(*Directory, true);
-	const ETDIcon Towers[] = { ETDIcon::Tower };
-	const ETDIcon Creatures[] = { ETDIcon::Enemy };
-	const ETDIcon Skills[] = { ETDIcon::Skill };
-	const ETDIcon Items[] = { ETDIcon::Item, ETDIcon::ItemKind, ETDIcon::Misc };
-	const ETDIcon All[] = { ETDIcon::Tower, ETDIcon::Enemy, ETDIcon::Skill, ETDIcon::Item, ETDIcon::ItemKind, ETDIcon::Misc };
-	bool bOk = WriteCompareSheet(Directory / TEXT("Compare_Towers.png"), Towers, 192, 3);
-	bOk &= WriteCompareSheet(Directory / TEXT("Compare_Creatures.png"), Creatures, 192, 3);
-	bOk &= WriteCompareSheet(Directory / TEXT("Compare_Skills.png"), Skills, 112, 5);
-	bOk &= WriteCompareSheet(Directory / TEXT("Compare_Items.png"), Items, 128, 4);
-	bOk &= WriteCompareSheet(Directory / TEXT("Compare_HUD42px.png"), All, 42, 8);
-	return bOk;
 }
 
 bool TDIcons::ExportFamily(ETDIcon Kind, const FString& Path, int32 Cell, int32 Columns)

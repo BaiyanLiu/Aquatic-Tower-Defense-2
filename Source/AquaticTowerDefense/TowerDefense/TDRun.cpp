@@ -56,12 +56,12 @@ namespace
 		// cursed
 		{ TEXT("Blood Tide"),		TEXT("All towers deal 30% more damage."),	TEXT("Every leak costs 1 more life."),			0.15f },
 		{ TEXT("Kraken's Pact"),		TEXT("Pick another boon right away."),		TEXT("Lose 5 lives now."),						0.10f },
-		{ TEXT("Gilded Shackles"),	TEXT("Kills give 60% more pearls."),		TEXT("Sell refunds are halved."),				0.15f },
-		{ TEXT("Frenzied Currents"),	TEXT("All towers attack 25% faster."),		TEXT("Creatures move 10% faster."),				0.20f },
+		{ TEXT("Gilded Shackles"),	TEXT("Kills give 60% more pearls."),		TEXT("Towers cost 25% more (Coral Walls don't)."),	0.15f },
+		{ TEXT("Frenzied Currents"),	TEXT("All towers attack 25% faster."),		TEXT("Creatures have 15% more health."),			0.20f },
 		{ TEXT("Brittle Coral"),		TEXT("Coral Walls cost 1 pearl."),			TEXT("Towers can't be built onto walls."),		0.10f },
-		{ TEXT("Hungry Deep"),		TEXT("Drops roll one rarity higher."),		TEXT("Storage holds 15 fewer items."),			0.15f },
+		{ TEXT("Hungry Deep"),		TEXT("Drops come 15 item levels higher."),	TEXT("Storage holds 15 fewer items."),			0.15f },
 		{ TEXT("Siren's Debt"),		TEXT("+3 skill points on every tower, now and for every tower built later."),	TEXT("Skill ranks cost 25% more."),	0.10f },
-		{ TEXT("Eclipse"),			TEXT("All towers get 20% more range."),	TEXT("The next wave is hidden."),				0.20f },
+		{ TEXT("Eclipse"),			TEXT("All towers get 20% more range."),	TEXT("All towers attack 10% slower."),			0.20f },
 	};
 	static_assert(UE_ARRAY_COUNT(GBoons) == (int32)ETDBoon::Count, "Boon table out of sync");
 	static_assert((int32)ETDBoon::Count <= 32 && (int32)ETDMutator::Count <= 32, "Bits must fit a uint32");
@@ -209,9 +209,6 @@ bool TD::BoonFits(ETDBoon Boon, const FTDRunRules& Rules, int32 Lives)
 	// a drawback that means nothing when one leak already ends the game
 	case ETDBoon::BloodTide:		return !Rules.Has(ETDMutator::GlassReef);
 	case ETDBoon::KrakensPact:		return !Rules.Has(ETDMutator::GlassReef) && Lives >= PactMinLives;
-	// the preview is already hidden; with Fixed Towers every refund left is the full build-phase one
-	case ETDBoon::Eclipse:			return !Rules.Has(ETDMutator::MurkyWater);
-	case ETDBoon::GildedShackles:	return Rules.CanSellLater();
 	default:						return true;
 	}
 }
@@ -266,6 +263,10 @@ int32 TD::TowerCost(ETDTowerType Type)
 	if (Type == ETDTowerType::Wall && Run().Has(ETDBoon::CoralMasons))
 	{
 		return MasonWallCost;
+	}
+	if (Type != ETDTowerType::Wall)
+	{
+		return FMath::RoundToInt(Tower(Type).Cost * Run().TowerCostScale());
 	}
 	return Tower(Type).Cost;
 }
