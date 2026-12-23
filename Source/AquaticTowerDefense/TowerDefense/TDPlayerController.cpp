@@ -1241,6 +1241,19 @@ void ATDPlayerController::ATDSetWave(int32 Wave, int32 bRelease)
 #endif
 }
 
+void ATDPlayerController::ATDSpawn(int32 EnemyType, float HealthMultiplier)
+{
+#if !UE_BUILD_SHIPPING
+	if (ATDGameMode* GameMode = GetTDGameMode())
+	{
+		GameMode->DebugSpawnEnemy((ETDEnemyType)FMath::Clamp(EnemyType, 0, TD::EnemyTypeCount - 1), HealthMultiplier, 1.0f);
+	}
+#else
+	(void)EnemyType;
+	(void)HealthMultiplier;
+#endif
+}
+
 void ATDPlayerController::ATDMastery(int32 TowerType, int32 Kills)
 {
 #if !UE_BUILD_SHIPPING

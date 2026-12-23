@@ -4,6 +4,9 @@
 #include "TDDevTools.h"
 #include "TDPlayerController.h"
 #include "TDModels.h"
+#include "TDEnemy.h"
+#include "TDGameMode.h"
+#include "TDGrid.h"
 #include "AquaticTowerDefense.h"
 #include "Camera/CameraActor.h"
 #include "Camera/CameraComponent.h"
@@ -12,6 +15,13 @@
 #include "Misc/Paths.h"
 #include "UnrealClient.h"
 #include "GameFramework/HUD.h"
+
+void ATDPlayerController::ATDFilm(const FString& Creature, float Seconds)
+{
+#if !UE_BUILD_SHIPPING
+	DevTask = MakeShared<FTDFilm>(this, Creature, Seconds);
+#endif
+}
 
 void ATDPlayerController::ATDGallery(int32 ModelsPerPage, int32 First, int32 Last)
 {
@@ -32,7 +42,7 @@ namespace
 	/** Smallest part each kind of model builds with in the game */
 	float GameMinSize(ETDModel Id)
 	{
-		if (Id >= ETDModel::Crab && Id <= ETDModel::ShockEel)
+		if (Id >= ETDModel::Crab && Id <= ETDModel::Megalodon)
 		{
 			return 3.0f;
 		}
@@ -158,11 +168,15 @@ void FTDGallery::BuildPage()
 		Height = FMath::Max(Height, Extent.Y);
 	}
 
-	const FRotator View(ViewPitch, ViewYaw, 0.0f);
+	// -ATDGalleryPitch=<deg> looks from another height, e.g. -8 for eye level or -80 from above
+	float Pitch = ViewPitch;
+	const bool bOwnPitch = FParse::Value(FCommandLine::Get(), TEXT("ATDGalleryPitch="), Pitch);
+	Pitch = FMath::Clamp(Pitch, -85.0f, -5.0f);
+	const FRotator View(Pitch, ViewYaw, 0.0f);
 	const FVector Right = FRotationMatrix(FRotator(0.0f, ViewYaw, 0.0f)).GetUnitAxis(EAxis::Y);
 	const FVector Ahead = FRotator(0.0f, ViewYaw, 0.0f).Vector();
-	const float SinPitch = FMath::Sin(FMath::DegreesToRadians(-ViewPitch));
-	const float CosPitch = FMath::Cos(FMath::DegreesToRadians(-ViewPitch));
+	const float SinPitch = FMath::Sin(FMath::DegreesToRadians(-Pitch));
+	const float CosPitch = FMath::Cos(FMath::DegreesToRadians(-Pitch));
 	const float CellW = Reach * 2.6f;
 	const float CellScreenH = (Reach * 2.0f * SinPitch + Height * CosPitch) * 1.45f;
 	const float CellD = CellScreenH / SinPitch;
@@ -199,7 +213,10 @@ void FTDGallery::BuildPage()
 			}
 			Spawned.Add(Holder);
 		}
-		AddLabel(Stage, Center - Ahead * (Reach * 1.25f + LabelSize * 0.8f), TD::ModelName(Id), LabelSize, FColor::White);
+		if (!bOwnPitch)	// (the labels face the usual view)
+		{
+			AddLabel(Stage, Center - Ahead * (Reach * 1.25f + LabelSize * 0.8f), TD::ModelName(Id), LabelSize, FColor::White);
+		}
 		PageNames += FString::Printf(TEXT("%s%d %s"), i ? TEXT(", ") : TEXT(""), (int32)Id, TD::ModelName(Id));
 	}
 
@@ -268,10 +285,118 @@ bool FTDGallery::Tick(float RealDeltaTime)
 		Timer = 2.5f;	// lighting settles
 		return true;
 	}
-	FScreenshotRequest::RequestScreenshot(FPaths::ProjectSavedDir() / FString::Printf(TEXT("Gallery/Page%02d.png"), Page), false, false);
+	// -ATDGalleryName=<prefix> names the pages, so several galleries can run at once
+	FString Prefix = TEXT("Page");
+	FParse::Value(FCommandLine::Get(), TEXT("ATDGalleryName="), Prefix);
+	FScreenshotRequest::RequestScreenshot(FPaths::ProjectSavedDir() / FString::Printf(TEXT("Gallery/%s%02d.png"), *Prefix, Page), false, false);
 	Phase = 0;
 	Timer = 0.8f;
 	++Page;
+	return true;
+}
+
+// ---------------------------------------------------------------------------------------------
+// Creature film
+// ---------------------------------------------------------------------------------------------
+
+bool FTDFilm::Tick(float RealDeltaTime)
+{
+	ATDPlayerController* P = PC.Get();
+	ATDGameMode* Game = P ? P->GetWorld()->GetAuthGameMode<ATDGameMode>() : nullptr;
+	if (!Game)
+	{
+		return false;
+	}
+	constexpr int32 WarmUp = 60;	// frames for the board, the models and the lighting to settle
+	++Step;
+	if (Step == 1)
+	{
+		Game->StartNewGame();
+		Game->DebugAddPearls(1000000);
+		if (AHUD* HUD = P->GetHUD())
+		{
+			HUD->bShowHUD = false;
+		}
+		// walls across the straight way, so the creature has to turn
+		ATDGrid* Grid = Game->GetGrid();
+		FIntPoint Cell = TD::SpawnCell(), Dir = TD::SpawnDir(0);
+		for (int32 i = 0; i < 4; ++i)
+		{
+			FIntPoint To;
+			if (Grid->GetNextStep(Cell, Dir, To))
+			{
+				Dir = To - Cell;
+				Cell = To;
+			}
+		}
+		const FIntPoint Across(-Dir.Y, Dir.X);
+		for (const int32 i : { 0, 1 })
+		{
+			Game->TryPlaceTower(Cell + Across * i, ETDTowerType::Wall, true);
+		}
+		return true;
+	}
+	if (Step < WarmUp)
+	{
+		return true;
+	}
+	if (Step == WarmUp)
+	{
+		for (int32 t = 0; t < (int32)ETDEnemyType::Count; ++t)
+		{
+			if (FString(TD::Enemy((ETDEnemyType)t).Name).Replace(TEXT(" "), TEXT("")) == Creature)
+			{
+				Game->DebugSpawnEnemy((ETDEnemyType)t, 1.0f, 1.0f);
+				Star = Game->GetEnemies().Last();
+			}
+		}
+		float Pitch = -35.0f, Yaw = 45.0f, Width = 420.0f;
+		FParse::Value(FCommandLine::Get(), TEXT("ATDFilmPitch="), Pitch);
+		FParse::Value(FCommandLine::Get(), TEXT("ATDFilmYaw="), Yaw);
+		FParse::Value(FCommandLine::Get(), TEXT("ATDFilmWidth="), Width);
+		ACameraActor* Cam = P->GetWorld()->SpawnActor<ACameraActor>(FVector::ZeroVector, FRotator(Pitch, Yaw, 0.0f));
+		Cam->GetCameraComponent()->SetProjectionMode(ECameraProjectionMode::Orthographic);
+		Cam->GetCameraComponent()->SetOrthoWidth(Width);
+		Cam->GetCameraComponent()->bConstrainAspectRatio = false;
+		Cam->GetCameraComponent()->SetUseCameraHeightAsViewTarget(false);
+		Cam->GetCameraComponent()->bOverrideAspectRatioAxisConstraint = true;
+		Cam->GetCameraComponent()->AspectRatioAxisConstraint = EAspectRatioAxisConstraint::AspectRatio_MaintainXFOV;
+		Camera = Cam;
+		P->SetViewTarget(Cam);
+	}
+
+	ATDEnemy* Enemy = Star.Get();
+	const float Time = (Step - WarmUp) * RealDeltaTime;
+	if (!Enemy || Time > Seconds + 4.0f)
+	{
+		UE_LOG(LogAquaticTowerDefense, Display, TEXT("FILM DONE: %s, %d pictures"), *Creature, Frame);
+		P->ConsoleCommand(TEXT("Quit"));
+		return false;
+	}
+	if (Enemy->IsAlive())
+	{
+		// (dying creatures sink and hop: the view stays where they fell)
+		LookAt = Enemy->GetActorLocation() + FVector(0.0f, 0.0f, 35.0f);
+		if (Time >= Seconds)
+		{
+			for (int32 i = 0; i < 8 && Enemy->IsAlive(); ++i)
+			{
+				Enemy->DealDamage(1e9f, nullptr);
+			}
+		}
+		else if (FMath::Abs(Time - Seconds * 0.3f) < RealDeltaTime * 0.6f)
+		{
+			Enemy->ApplySlow(0.8f, 0.1f);	// (sets off the Parrotfish's scales)
+		}
+	}
+	if (Camera.IsValid())
+	{
+		Camera->SetActorLocation(LookAt - Camera->GetActorRotation().Vector() * 2000.0f);
+	}
+	if ((Step - WarmUp) % 3 == 0)
+	{
+		FScreenshotRequest::RequestScreenshot(FPaths::ProjectSavedDir() / FString::Printf(TEXT("Film/%s_%03d.png"), *Creature, Frame++), false, false);
+	}
 	return true;
 }
 

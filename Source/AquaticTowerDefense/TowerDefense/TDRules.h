@@ -29,18 +29,25 @@ struct FTDWalker
 {
 	FIntPoint Current;
 	FIntPoint Next;
+	int32 Lane = 0;
 };
+
+/** One distance field per lane (see TD::MaxLanes) */
+using FTDLaneFields = TArray<TArray<int32>>;
 
 namespace TD
 {
-	/** Fills OutDist with BFS steps from the goal over 4-neighbours (-1 = unreachable) */
-	void ComputeField(const TArray<uint8>& Cells, TArray<int32>& OutDist);
+	/** Fills OutDist with BFS steps from a lane's goal over 4-neighbours (-1 = unreachable). Another lane's goal is never passed through. */
+	void ComputeField(const TArray<uint8>& Cells, TArray<int32>& OutDist, int32 Lane = 0);
+
+	/** ComputeField for every lane of the map in play */
+	void ComputeFields(const TArray<uint8>& Cells, FTDLaneFields& OutFields);
 
 	/** Next cell towards the goal, preferring to continue straight on ties */
 	bool StepOnField(const TArray<int32>& Field, const FIntPoint& From, const FIntPoint& PrevDir, FIntPoint& OutNext);
 
-	/** Route from the spawn to the goal following the field */
-	void TraceRoute(const TArray<int32>& Field, TArray<FIntPoint>& OutRoute);
+	/** Route from a lane's spawn to its goal following its field */
+	void TraceRoute(const TArray<int32>& Field, TArray<FIntPoint>& OutRoute, int32 Lane = 0);
 
 	/** Rocks of the starting board */
 	const TArray<FIntPoint>& StartingRocks();
@@ -50,9 +57,9 @@ namespace TD
 
 	/**
 	 *  Placement rules: bounds, spawn/goal, occupied, creatures on or heading to the tile,
-	 *  spawn must keep a route and every walker's next tile must still reach the goal.
+	 *  every spawn must keep a route and every walker's next tile must still reach its goal.
 	 */
-	ETDPlaceResult EvaluatePlacement(const TArray<uint8>& Cells, const FIntPoint& Cell, const TArray<FTDWalker>& Walkers, TArray<int32>* OutField = nullptr);
+	ETDPlaceResult EvaluatePlacement(const TArray<uint8>& Cells, const FIntPoint& Cell, const TArray<FTDWalker>& Walkers, FTDLaneFields* OutFields = nullptr);
 
 	/**
 	 *  The cells a wall drag fills going from From (already built, not included) to To: one 4-neighbour step at a time,

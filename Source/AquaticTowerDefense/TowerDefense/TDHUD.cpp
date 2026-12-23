@@ -19,6 +19,7 @@
 #include "Framework/Application/SlateApplication.h"
 #include "Rendering/SlateRenderer.h"
 #include "Misc/App.h"
+#include "Async/ParallelFor.h"
 #include "TDHUDStyle.h"
 #include "TDIcons.h"
 #include "Engine/Texture2D.h"
@@ -228,7 +229,8 @@ namespace
 	{
 		TArray<FLinearColor> Texels;
 		Texels.SetNumUninitialized(Size * Size);
-		for (int32 Y = 0; Y < Size; ++Y)
+		// one row per task on all cores: the New game menu paints every map's thumbnail when it first opens (Paint must be thread-safe)
+		ParallelFor(Size, [&Texels, &Paint, Size](int32 Y)
 		{
 			for (int32 X = 0; X < Size; ++X)
 			{
@@ -241,7 +243,7 @@ namespace
 				}
 				Texels[Y * Size + X] = Sum * 0.25f;
 			}
-		}
+		});
 		return Texels;
 	}
 
@@ -1819,10 +1821,11 @@ UTexture2D* ATDHUD::MapThumbnailTexture(int32 Map)
 	{
 		Rocks.Add(Rock);
 	}
-	const FIntPoint Spawn = TD::MapSpawn(Map), Goal = TD::MapGoal(Map);
+	const TArray<FIntPoint>& Spawns = TD::MapSpawns(Map);
+	const TArray<FIntPoint>& Goals = TD::MapGoals(Map);
 	const FLinearColor Tint = TD::MapTint(Map);
 	constexpr int32 Size = 256;
-	UTexture2D* Texture = MakePaintedTexture(Size, [Map, &Rocks, Spawn, Goal, Tint](float X, float Y)
+	UTexture2D* Texture = MakePaintedTexture(Size, [Map, &Rocks, &Spawns, &Goals, Tint](float X, float Y)
 	{
 		const float BX = X / Size * TD::Cols, BY = Y / Size * TD::Rows;
 		const FIntPoint C(FMath::FloorToInt(BX), FMath::FloorToInt(BY));
@@ -1845,6 +1848,20 @@ UTexture2D* ATDHUD::MapThumbnailTexture(int32 Map)
 		const float Outer = FMath::Min(FMath::Min(bLeft ? FX : 1.0f, bRight ? 1.0f - FX : 1.0f), FMath::Min(bUp ? FY : 1.0f, bDown ? 1.0f - FY : 1.0f));
 		Light *= 0.6f + 0.4f * SmoothStep01(0.0f, 0.18f, Outer);
 		FLinearColor Col(0.075f * Tint.R * Light, 0.14f * Tint.G * Light, 0.16f * Tint.B * Light, 1.0f);
+		// currents: a blue wash with a pale arrow pointing along the flow; warm vent tiles: an ember glow
+		const FIntPoint Flow = TD::MapCurrent(Map, C);
+		if (Flow != FIntPoint::ZeroValue)
+		{
+			const FVector2f P(FX - 0.5f, FY - 0.5f);
+			const float Along = P.X * Flow.X + P.Y * Flow.Y, Across = FMath::Abs(P.X * Flow.Y - P.Y * Flow.X);
+			Col = FMath::Lerp(Col, FLinearColor(0.12f, 0.34f, 0.5f, 1.0f), 0.45f);
+			const float Arrow = SmoothStep01(0.13f, 0.05f, FMath::Abs(Along + Across - 0.18f)) * SmoothStep01(0.36f, 0.28f, Across);
+			Col = FMath::Lerp(Col, FLinearColor(0.55f, 0.9f, 1.0f, 1.0f), Arrow * 0.75f);
+		}
+		else if (TD::IsMapWarm(Map, C))
+		{
+			Col = FMath::Lerp(Col, FLinearColor(1.0f, 0.4f, 0.08f, 1.0f), 0.45f + 0.5f * SmoothStep01(0.5f, 0.05f, FVector2f(FX - 0.5f, FY - 0.5f).Size()));
+		}
 		if (Rocks.Contains(C))
 		{
 			// a rounded boulder, lit from the upper left, with a contact shadow on the sand
@@ -1866,8 +1883,16 @@ UTexture2D* ATDHUD::MapThumbnailTexture(int32 Map)
 			}
 		}
 		// the trench (red glow) where creatures come from and the reef (green glow) they head for
-		const auto GlowAt = [BX, BY](const FIntPoint& At) { return FVector2f(BX - (At.X + 0.5f), BY - (At.Y + 0.5f)).Size(); };
-		const float SpawnD = GlowAt(Spawn), GoalD = GlowAt(Goal);
+		const auto GlowAt = [BX, BY](const TArray<FIntPoint>& Ends)
+		{
+			float Nearest = 1000.0f;
+			for (const FIntPoint& At : Ends)
+			{
+				Nearest = FMath::Min(Nearest, FVector2f(BX - (At.X + 0.5f), BY - (At.Y + 0.5f)).Size());
+			}
+			return Nearest;
+		};
+		const float SpawnD = GlowAt(Spawns), GoalD = GlowAt(Goals);
 		Col = FMath::Lerp(Col, FLinearColor(0.95f, 0.35f, 0.38f, 1.0f), SmoothStep01(1.1f, 0.2f, SpawnD) * 0.85f);
 		Col = FMath::Lerp(Col, FLinearColor(0.45f, 0.95f, 0.55f, 1.0f), SmoothStep01(1.1f, 0.2f, GoalD) * 0.85f);
 		const float Ring = FMath::Min(FMath::Abs(SpawnD - 0.55f), FMath::Abs(GoalD - 0.55f));
@@ -2504,6 +2529,20 @@ void ATDHUD::DrawWorldOverlays(ATDGameMode* GameMode)
 			// a lit gem in the effect's colour
 			Pearl(Dot.GetCenter(), Chip * 0.5f, TD::StatusColor(Status));
 			CX += Chip + Gap;
+		}
+	}
+
+	// towers the Gloom Angler has put to sleep
+	if (const ATDGrid* LullGrid = GameMode->GetGrid())
+	{
+		for (const ATDTower* Tower : LullGrid->GetTowers())
+		{
+			if (Tower && Tower->IsLulled())
+			{
+				const float Drift = FMath::Frac(GetWorld()->GetTimeSeconds() * 0.7f);
+				const FVector Screen = Project(Tower->GetActorLocation() + FVector(0, 0, 125.0f + 22.0f * Drift));
+				Text(TEXT("z z"), Screen.X, Screen.Y, FLinearColor(0.7f, 1.0f, 0.85f, 1.0f - 0.6f * Drift), 18.0f, true, true);
+			}
 		}
 	}
 
@@ -3357,6 +3396,10 @@ void ATDHUD::DrawCursorHint(ATDGameMode* GameMode, ATDPlayerController* PC)
 	{
 		const int32 Delta = Grid->GetPreviewDelta();
 		Hint = Delta > 0 ? FString::Printf(TEXT("Path +%d tiles"), Delta) : (Delta < 0 ? FString::Printf(TEXT("Path %d tiles"), Delta) : TEXT("Path unchanged"));
+		if (TD::LaneCount() > 1 && (Grid->GetPreviewLaneDelta(0) != 0 || Grid->GetPreviewLaneDelta(1) != 0))
+		{
+			Hint = FString::Printf(TEXT("Paths %+d and %+d tiles"), Grid->GetPreviewLaneDelta(0), Grid->GetPreviewLaneDelta(1));
+		}
 		break;
 	}
 	case ETDPlaceResult::BlocksPath:	Hint = TEXT("Would block the path"); Color = ErrorText; break;
@@ -3365,6 +3408,11 @@ void ATDHUD::DrawCursorHint(ATDGameMode* GameMode, ATDPlayerController* PC)
 	default:							return;
 	}
 
+	FIntPoint WarmCell;
+	if (Grid->GetPreviewResult() == ETDPlaceResult::Ok && TD::Tower(PC->GetSelectedType()).bAttacks && PC->GetHoveredCell(WarmCell) && TD::IsWarmCell(WarmCell))
+	{
+		Suffix = FString::Printf(TEXT("  \u00B7  warm: attacks %d%% faster"), FMath::RoundToInt(TD::WarmRateBonus * 100.0f));
+	}
 	if (GameMode->GetPearls() < Cost)
 	{
 		Suffix = TEXT("  \u00B7  not enough pearls");

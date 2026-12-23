@@ -28,6 +28,9 @@ namespace
 		case ETDSound::TierUnlock:	return TEXT("S_TierUnlock");
 		case ETDSound::BossSting:	return TEXT("S_BossSting");
 		case ETDSound::Split:		return TEXT("S_Split");
+		case ETDSound::ShellShut:	return TEXT("S_ShellShut");
+		case ETDSound::Lull:		return TEXT("S_Lull");
+		case ETDSound::Charge:		return TEXT("S_Charge");
 		default:					return nullptr;
 		}
 	}
@@ -60,6 +63,12 @@ namespace
 		case ETDEnemyType::SeaStar:		return TEXT("S_Death_SeaStar");
 		case ETDEnemyType::Cuttlefish:	return TEXT("S_Death_Cuttlefish");
 		case ETDEnemyType::ShockEel:	return TEXT("S_Death_ShockEel");
+		case ETDEnemyType::HorseshoeCrab:	return TEXT("S_Death_HorseshoeCrab");
+		case ETDEnemyType::CleanerShrimp:	return TEXT("S_Death_CleanerShrimp");
+		case ETDEnemyType::Parrotfish:	return TEXT("S_Death_Parrotfish");
+		case ETDEnemyType::Nautilus:	return TEXT("S_Death_Nautilus");
+		case ETDEnemyType::Anglerfish:	return TEXT("S_Death_Anglerfish");
+		case ETDEnemyType::Megalodon:	return TEXT("S_Death_Megalodon");
 		default:						return nullptr;
 		}
 	}
@@ -168,8 +177,9 @@ void TDAudio::PlayDeath(const UObject* WorldContext, ETDEnemyType Enemy, float V
 
 int32 TDAudio::MusicSetForMap(int32 Map)
 {
-	// Reef Channel and Twin Trench: the original reef pads; Kelp Crossing: drifting marimba; Sunken Ruins: slow bells
-	static const int32 Sets[TD::MapCount] = { 0, 0, 1, 2 };
+	// Reef Channel and Twin Trench: the original reef pads; Kelp Crossing: drifting marimba; Sunken Ruins: slow bells.
+	// The later maps share them: Pincer Bay bells, Forked Reef pads, Riptide Run marimba, Ember Vents bells
+	static const int32 Sets[TD::MapCount] = { 0, 0, 1, 2, 2, 0, 1, 2 };
 	return Sets[FMath::Clamp(Map, 0, TD::MapCount - 1)];
 }
 

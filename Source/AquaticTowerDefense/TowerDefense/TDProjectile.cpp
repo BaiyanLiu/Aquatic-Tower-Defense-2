@@ -114,7 +114,7 @@ void ATDProjectile::Tick(float DeltaTime)
 void ATDProjectile::TickBolt(float DeltaTime)
 {
 	ATDEnemy* Enemy = Target.Get();
-	if (Enemy && Enemy->IsAlive())
+	if (Enemy && Enemy->IsTargetable())
 	{
 		LastTargetLocation = Enemy->GetAimLocation();
 	}
@@ -144,7 +144,7 @@ void ATDProjectile::TickBolt(float DeltaTime)
 				float Best = PierceRange;
 				for (ATDEnemy* Candidate : GameMode->GetEnemies())
 				{
-					if (!Candidate || !Candidate->IsAlive() || AlreadyHit.Contains(Candidate))
+					if (!Candidate || !Candidate->IsTargetable() || AlreadyHit.Contains(Candidate))
 					{
 						continue;
 					}
@@ -205,7 +205,7 @@ void ATDProjectile::Explode()
 		TArray<ATDEnemy*> Hits;
 		for (ATDEnemy* Enemy : GameMode->GetEnemies())
 		{
-			if (Enemy && Enemy->IsAlive() && !Enemy->IsFlying() && FVector::Dist2D(Enemy->GetActorLocation(), Land) <= RadiusUU)
+			if (Enemy && Enemy->IsTargetable() && !Enemy->IsFlying() && FVector::Dist2D(Enemy->GetActorLocation(), Land) <= RadiusUU)
 			{
 				Hits.Add(Enemy);
 			}
@@ -300,7 +300,7 @@ void ATDSpinePatch::Tick(float DeltaTime)
 	TArray<ATDEnemy*> Hits;
 	for (ATDEnemy* Enemy : GameMode->GetEnemies())
 	{
-		if (Enemy && Enemy->IsAlive() && !Enemy->IsFlying() && FVector::Dist2D(Enemy->GetActorLocation(), GetActorLocation()) <= Radius)
+		if (Enemy && Enemy->IsTargetable() && !Enemy->IsFlying() && FVector::Dist2D(Enemy->GetActorLocation(), GetActorLocation()) <= Radius)
 		{
 			Hits.Add(Enemy);
 		}
@@ -362,7 +362,7 @@ void ATDVenomCloud::Tick(float DeltaTime)
 	TArray<ATDEnemy*> Inside;
 	for (ATDEnemy* Enemy : GameMode->GetEnemies())
 	{
-		if (Enemy && Enemy->IsAlive() && !Enemy->IsFlying() && FVector::Dist2D(Enemy->GetActorLocation(), GetActorLocation()) <= Radius)
+		if (Enemy && Enemy->IsTargetable() && !Enemy->IsFlying() && FVector::Dist2D(Enemy->GetActorLocation(), GetActorLocation()) <= Radius)
 		{
 			Inside.Add(Enemy);
 		}

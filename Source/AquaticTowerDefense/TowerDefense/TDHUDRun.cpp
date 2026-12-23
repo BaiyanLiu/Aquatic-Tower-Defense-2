@@ -215,8 +215,14 @@ void ATDHUD::DrawMapThumbnail(int32 Map, const FBox2D& Rect, float Alpha)
 		// come from, a little reef where they are headed
 		const float Mark = FMath::Max(Cell * 3.2f, 14.0f * UIScale);
 		const auto MarkAt = [&](const FIntPoint& C) { const FVector2D P = Origin + FVector2D((C.X + 0.5f) * Cell, (C.Y + 0.5f) * Cell); return FBox2D(P - FVector2D(Mark, Mark) * 0.5f, P + FVector2D(Mark, Mark) * 0.5f); };
-		Icon(TDIcons::Enemy(ETDEnemyType::Crab), MarkAt(TD::MapSpawn(Map)), FLinearColor(1.0f, 1.0f, 1.0f, Alpha));
-		Icon(TDIcons::Tower(ETDTowerType::Wall), MarkAt(TD::MapGoal(Map)), FLinearColor(1.0f, 1.0f, 1.0f, Alpha));
+		for (const FIntPoint& Spawn : TD::MapSpawns(Map))
+		{
+			Icon(TDIcons::Enemy(ETDEnemyType::Crab), MarkAt(Spawn), FLinearColor(1.0f, 1.0f, 1.0f, Alpha));
+		}
+		for (const FIntPoint& Goal : TD::MapGoals(Map))
+		{
+			Icon(TDIcons::Tower(ETDTowerType::Wall), MarkAt(Goal), FLinearColor(1.0f, 1.0f, 1.0f, Alpha));
+		}
 		return;
 	}
 	const FLinearColor Tint = TD::MapTint(Map);
@@ -242,8 +248,14 @@ void ATDHUD::DrawMapThumbnail(int32 Map, const FBox2D& Rect, float Alpha)
 	{
 		Fill(CellRect(Rock, Cell * 0.12f), FLinearColor(0.48f, 0.533f, 0.588f, Alpha));
 	}
-	Fill(CellRect(TD::MapSpawn(Map), -Cell * 0.15f), WithAlpha(LifeColor, Alpha));
-	Fill(CellRect(TD::MapGoal(Map), -Cell * 0.15f), WithAlpha(KelpColor, Alpha));
+	for (const FIntPoint& Spawn : TD::MapSpawns(Map))
+	{
+		Fill(CellRect(Spawn, -Cell * 0.15f), WithAlpha(LifeColor, Alpha));
+	}
+	for (const FIntPoint& Goal : TD::MapGoals(Map))
+	{
+		Fill(CellRect(Goal, -Cell * 0.15f), WithAlpha(KelpColor, Alpha));
+	}
 }
 
 void ATDHUD::DrawSetupMenu(ATDGameMode* GameMode)
@@ -255,9 +267,13 @@ void ATDHUD::DrawSetupMenu(ATDGameMode* GameMode)
 
 	const float BaseW = 1000.0f;
 	// name, map outline and the records (the description is in the card's tooltip)
-	const float CardThumbH = ((BaseW - 60.0f - 12.0f * TD::MapCount) / (TD::MapCount + 1) - 20.0f) * TD::Rows / TD::Cols;
+	// two rows of cards, the maps and Random
+	constexpr int32 Cards = TD::MapCount + 1;
+	constexpr int32 CardsPerRow = (Cards + 1) / 2;
+	constexpr int32 CardRows = 2;
+	const float CardThumbH = ((BaseW - 60.0f - 12.0f * (CardsPerRow - 1)) / CardsPerRow - 20.0f) * TD::Rows / TD::Cols;
 	const float CardH = 34.0f + CardThumbH + 12.0f + 56.0f;
-	const float ContentH = 28.0f + 52.0f + 28.0f + CardH + 20.0f + 28.0f + 42.0f + 46.0f + 28.0f + 3.0f * 46.0f + 10.0f + 18.0f + 28.0f + 16.0f + 52.0f + 50.0f + 26.0f;	// 52: the save slot row
+	const float ContentH = 28.0f + 52.0f + 28.0f + CardRows * CardH + (CardRows - 1) * 12.0f + 20.0f + 28.0f + 42.0f + 46.0f + 28.0f + 3.0f * 46.0f + 10.0f + 18.0f + 28.0f + 16.0f + 52.0f + 50.0f + 26.0f;	// 52: the save slot row
 	const float SavedScale = UIScale;
 	UIScale = FMath::Min3(UIScale, H * 0.97f / ContentH, W * 0.97f / BaseW);
 	const float S = UIScale;
@@ -279,18 +295,20 @@ void ATDHUD::DrawSetupMenu(ATDGameMode* GameMode)
 	Text(TEXT("New game"), CX, Y + 16.0f * S, AccentColor, 34.0f, true, true);
 	Y += 52.0f * S;
 
-	// ---- map cards: the four maps and Random ----
+	// ---- map cards: every map and Random ----
 	Text(TEXT("Map"), Left, Y + 10.0f * S, AccentColor, SizeHeading, false, true);
 	Y += 28.0f * S;
 	{
-		const int32 Cards = TD::MapCount + 1;
 		const float Gap = 12.0f * S;
-		const float CardW = (InnerW - Gap * (Cards - 1)) / Cards;
+		const float CardW = (InnerW - Gap * (CardsPerRow - 1)) / CardsPerRow;
 		for (int32 i = 0; i < Cards; ++i)
 		{
 			const int32 Map = i < TD::MapCount ? i : -1;
 			const bool bSelected = Setup.Map == Map;
-			const FBox2D Card(FVector2D(Left + i * (CardW + Gap), Y), FVector2D(Left + i * (CardW + Gap) + CardW, Y + CardH * S));
+			// a short last row is centred under the full one
+			const int32 InRow = FMath::Min(CardsPerRow, Cards - (i / CardsPerRow) * CardsPerRow);
+			const FVector2D CardMin(Left + (InnerW - (InRow * CardW + (InRow - 1) * Gap)) * 0.5f + (i % CardsPerRow) * (CardW + Gap), Y + (i / CardsPerRow) * (CardH * S + Gap));
+			const FBox2D Card(CardMin, CardMin + FVector2D(CardW, CardH * S));
 			Button(Card, TEXT(""), EButton::SetupMap, Map, bSelected ? ActiveButton : ButtonColor, true, bSelected, SizeBody);
 
 			const float Pad = 10.0f * S;
@@ -306,7 +324,7 @@ void ATDHUD::DrawSetupMenu(ATDGameMode* GameMode)
 			}
 			else
 			{
-				// Random: the four boards dealt out small and dimmed, with a glass "?" token on top
+				// Random: four of the boards dealt out small and dimmed, with a glass "?" token on top
 				const FVector2D Half = Thumb.GetSize() * 0.5f;
 				for (int32 m = 0; m < FMath::Min(TD::MapCount, 4); ++m)
 				{
@@ -364,7 +382,7 @@ void ATDHUD::DrawSetupMenu(ATDGameMode* GameMode)
 				}
 			}
 		}
-		Y += CardH * S + 20.0f * S;
+		Y += CardRows * CardH * S + (CardRows - 1) * Gap + 20.0f * S;
 	}
 
 	// ---- Abyss tier ----

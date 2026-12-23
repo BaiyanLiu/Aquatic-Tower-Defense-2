@@ -5,6 +5,7 @@
 #include "CoreMinimal.h"
 #include "GameFramework/Actor.h"
 #include "TDTypes.h"
+#include "TDRules.h"
 #include "TDGrid.generated.h"
 
 class ATDTower;
@@ -58,8 +59,8 @@ public:
 	ATDTower* GetTowerAt(const FIntPoint& Cell) const;
 	const TArray<TObjectPtr<ATDTower>>& GetTowers() const { return Towers; }
 
-	/** Checks whether a tower can go on the given tile. Optionally returns the resulting distance field. */
-	ETDPlaceResult EvaluatePlacement(const FIntPoint& Cell, TArray<int32>* OutField = nullptr) const;
+	/** Checks whether a tower can go on the given tile. Optionally returns the resulting distance fields. */
+	ETDPlaceResult EvaluatePlacement(const FIntPoint& Cell, FTDLaneFields* OutFields = nullptr) const;
 
 	/** Spawns a tower on an already validated tile and re-routes everything */
 	ATDTower* PlaceTower(const FIntPoint& Cell, ETDTowerType Type);
@@ -81,14 +82,18 @@ public:
 
 	// ---- Flow field ----
 
-	/** Steps to the goal from this cell, -1 if unreachable */
-	int32 GetDistance(const FIntPoint& Cell) const;
+	/** Steps to a lane's goal from this cell, -1 if unreachable */
+	int32 GetDistance(const FIntPoint& Cell, int32 Lane = 0) const;
 
 	/** Picks the next cell towards the goal, preferring to continue straight on ties */
-	bool GetNextStep(const FIntPoint& From, const FIntPoint& PrevDir, FIntPoint& OutNext) const;
+	bool GetNextStep(const FIntPoint& From, const FIntPoint& PrevDir, FIntPoint& OutNext, int32 Lane = 0) const;
 
-	/** Current spawn-to-goal route, in tiles */
-	int32 GetRouteLength() const { return FMath::Max(0, Route.Num() - 1); }
+	/** A lane's current spawn-to-goal route, and its length in tiles */
+	const TArray<FIntPoint>& GetRoute(int32 Lane) const { static const TArray<FIntPoint> None; return Routes.IsValidIndex(Lane) ? Routes[Lane] : None; }
+	int32 GetLaneLength(int32 Lane) const { return FMath::Max(0, GetRoute(Lane).Num() - 1); }
+
+	/** The length of every lane's route together */
+	int32 GetRouteLength() const;
 
 	// ---- Previews ----
 
@@ -111,7 +116,10 @@ public:
 
 	bool IsPreviewActive() const { return bPreviewActive; }
 	ETDPlaceResult GetPreviewResult() const { return PreviewResult; }
-	int32 GetPreviewDelta() const { return PreviewDelta; }
+	/** How many tiles the previewed tower adds, over all lanes and on one */
+	int32 GetPreviewDelta() const;
+	const ATDTower* GetGhost() const { return Ghost; }
+	int32 GetPreviewLaneDelta(int32 Lane) const { return PreviewDeltas.IsValidIndex(Lane) ? PreviewDeltas[Lane] : 0; }
 
 	/** The placement preview is over a wall the selected tower would be built onto */
 	bool IsPreviewOnWall() const { return bPreviewActive && bPreviewOnWall; }
@@ -129,18 +137,21 @@ protected:
 	/** One component draws every dot of a route */
 	UInstancedStaticMeshComponent* MakeRouteMarkers(UMaterialInterface* Material);
 
-	/** Lays dotted markers along a route */
-	void LayoutRouteMarkers(const TArray<FIntPoint>& InRoute, UInstancedStaticMeshComponent* Markers, float Z, float Size);
+	/** Lays dotted markers along a lane's route (side by side where two lanes share tiles) */
+	void LayoutRouteMarkers(const TArray<FIntPoint>& InRoute, int32 Lane, UInstancedStaticMeshComponent* Markers, float Z, float Size);
+
+	/** The arrows of the currents and the glow of the warm vent tiles */
+	void BuildMapMarks(USceneComponent* Root);
 
 	void SetGhostType(ETDTowerType Type);
 
 	/** Cell contents (see TDCell) */
 	TArray<uint8> Cells;
 
-	/** Distance field towards the goal */
-	TArray<int32> Field;
+	/** Distance field towards each lane's goal */
+	FTDLaneFields Fields;
 
-	TArray<FIntPoint> Route;
+	TArray<TArray<FIntPoint>> Routes;
 
 	UPROPERTY()
 	TArray<TObjectPtr<ATDTower>> Towers;
@@ -150,11 +161,14 @@ protected:
 
 	// ---- Visual pieces ----
 
+	/** One per lane */
 	UPROPERTY()
-	TObjectPtr<UInstancedStaticMeshComponent> RouteMarkers;
+	TArray<TObjectPtr<UInstancedStaticMeshComponent>> RouteMarkers;
 
 	UPROPERTY()
-	TObjectPtr<UInstancedStaticMeshComponent> PreviewMarkers;
+	TArray<TObjectPtr<UInstancedStaticMeshComponent>> PreviewMarkers;
+
+	void ClearPreviewMarkers();
 
 	/** Pooled range indicators (components are owned by this actor) */
 	struct FRangeIndicator
@@ -284,12 +298,23 @@ protected:
 	int32 BuiltTier = 0;	// Abyss tier the seabed was tinted for
 	void BuildMapVisuals();
 
+	/** One pearl and one light per reef */
 	UPROPERTY()
-	TObjectPtr<USceneComponent> GoalPearl;
-	FVector GoalPearlBase = FVector::ZeroVector;
+	TArray<TObjectPtr<USceneComponent>> GoalPearls;
+	TArray<FVector> GoalPearlBases;
 
 	UPROPERTY()
-	TObjectPtr<UPointLightComponent> GoalLight;
+	TArray<TObjectPtr<UPointLightComponent>> GoalLights;
+
+	/** Current arrows: one merged mesh per flow direction; each glides one tile along its flow and fades out and in again */
+	UPROPERTY()
+	TArray<TObjectPtr<UStaticMeshComponent>> CurrentArrows;
+	TArray<FVector> CurrentFlows;
+	UPROPERTY()
+	TObjectPtr<UMaterialInstanceDynamic> CurrentMat;
+
+	UPROPERTY()
+	TObjectPtr<UMaterialInstanceDynamic> WarmMat;
 
 	// ---- Preview state ----
 
@@ -298,7 +323,7 @@ protected:
 	ETDTowerType PreviewType = ETDTowerType::Count;
 	int32 PreviewVersion = -1;
 	ETDPlaceResult PreviewResult = ETDPlaceResult::Ok;
-	int32 PreviewDelta = 0;
+	TArray<int32> PreviewDeltas;
 	ETDTowerType GhostType = ETDTowerType::Count;
 
 	float PreviewRefreshTimer = 0.0f;

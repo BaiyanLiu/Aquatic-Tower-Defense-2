@@ -29,6 +29,12 @@ enum class ETDModel : uint8
 	SeaStar,
 	Cuttlefish,
 	ShockEel,
+	HorseshoeCrab,
+	CleanerShrimp,
+	Parrotfish,
+	Nautilus,
+	Anglerfish,
+	Megalodon,
 	Boulders,
 	Trench,
 	Goal,
@@ -122,6 +128,7 @@ namespace TDPartFlag
 	constexpr uint8 Tip = 1;	// projectile head, gold on crits
 	constexpr uint8 Tint = 2;	// takes the item rarity colour
 	constexpr uint8 Shadow = 4;	// a see-through part that still casts a shadow (a jellyfish bell)
+	constexpr uint8 Smooth = 8;	// a vertex-coloured look without the model's surface pattern (eyes, a beak)
 }
 
 struct FTDModelPivot

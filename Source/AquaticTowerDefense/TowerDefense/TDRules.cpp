@@ -35,14 +35,30 @@ void TD::MakeStartingCells(TArray<uint8>& OutCells)
 	}
 }
 
-void TD::ComputeField(const TArray<uint8>& Cells, TArray<int32>& OutDist)
+void TD::ComputeFields(const TArray<uint8>& Cells, FTDLaneFields& OutFields)
+{
+	OutFields.SetNum(LaneCount());
+	for (int32 Lane = 0; Lane < OutFields.Num(); ++Lane)
+	{
+		if (Lane > 0 && GoalCell(Lane) == GoalCell(0))
+		{
+			OutFields[Lane] = OutFields[0];	// lanes that end at the same reef share its distances
+		}
+		else
+		{
+			ComputeField(Cells, OutFields[Lane], Lane);
+		}
+	}
+}
+
+void TD::ComputeField(const TArray<uint8>& Cells, TArray<int32>& OutDist, int32 Lane)
 {
 	OutDist.Init(-1, Cols * Rows);
 
 	TArray<FIntPoint> Queue;
 	Queue.Reserve(Cols * Rows);
 
-	const FIntPoint Goal = GoalCell();
+	const FIntPoint Goal = GoalCell(Lane);
 	OutDist[CellIndex(Goal)] = 0;
 	Queue.Add(Goal);
 
@@ -58,7 +74,7 @@ void TD::ComputeField(const TArray<uint8>& Cells, TArray<int32>& OutDist)
 				continue;
 			}
 			const int32 Index = CellIndex(Next);
-			if (Cells[Index] != TDCell::Empty || OutDist[Index] >= 0)
+			if (Cells[Index] != TDCell::Empty || OutDist[Index] >= 0 || IsGoalCell(Next))
 			{
 				continue;
 			}
@@ -115,19 +131,19 @@ bool TD::StepOnField(const TArray<int32>& Field, const FIntPoint& From, const FI
 	return false;
 }
 
-void TD::TraceRoute(const TArray<int32>& Field, TArray<FIntPoint>& OutRoute)
+void TD::TraceRoute(const TArray<int32>& Field, TArray<FIntPoint>& OutRoute, int32 Lane)
 {
 	OutRoute.Reset();
 
-	FIntPoint Cell = SpawnCell();
+	FIntPoint Cell = SpawnCell(Lane);
 	if (!Field.IsValidIndex(CellIndex(Cell)) || Field[CellIndex(Cell)] < 0)
 	{
 		return;
 	}
 
-	FIntPoint Dir(1, 0);
+	FIntPoint Dir = SpawnDir(Lane);
 	OutRoute.Add(Cell);
-	for (int32 Guard = 0; Guard < Cols * Rows && Cell != GoalCell(); ++Guard)
+	for (int32 Guard = 0; Guard < Cols * Rows && Cell != GoalCell(Lane); ++Guard)
 	{
 		FIntPoint Next;
 		if (!StepOnField(Field, Cell, Dir, Next))
@@ -140,13 +156,13 @@ void TD::TraceRoute(const TArray<int32>& Field, TArray<FIntPoint>& OutRoute)
 	}
 }
 
-ETDPlaceResult TD::EvaluatePlacement(const TArray<uint8>& Cells, const FIntPoint& Cell, const TArray<FTDWalker>& Walkers, TArray<int32>* OutField)
+ETDPlaceResult TD::EvaluatePlacement(const TArray<uint8>& Cells, const FIntPoint& Cell, const TArray<FTDWalker>& Walkers, FTDLaneFields* OutFields)
 {
 	if (!InBounds(Cell) || Cells[CellIndex(Cell)] == TDCell::Void)
 	{
 		return ETDPlaceResult::OutOfBounds;
 	}
-	if (Cell == SpawnCell() || Cell == GoalCell())
+	if (IsSpawnCell(Cell) || IsGoalCell(Cell))
 	{
 		return ETDPlaceResult::SpawnOrGoal;
 	}
@@ -165,26 +181,29 @@ ETDPlaceResult TD::EvaluatePlacement(const TArray<uint8>& Cells, const FIntPoint
 	TArray<uint8> Blocked = Cells;
 	Blocked[CellIndex(Cell)] = TDCell::Tower;
 
-	TArray<int32> NewField;
-	ComputeField(Blocked, NewField);
+	FTDLaneFields NewFields;
+	ComputeFields(Blocked, NewFields);
 
-	if (NewField[CellIndex(SpawnCell())] < 0)
+	for (int32 Lane = 0; Lane < NewFields.Num(); ++Lane)
 	{
-		return ETDPlaceResult::BlocksPath;
+		if (NewFields[Lane][CellIndex(SpawnCell(Lane))] < 0)
+		{
+			return ETDPlaceResult::BlocksPath;
+		}
 	}
 
 	// creatures re-route from the tile they are heading to, so that tile must still reach the goal
 	for (const FTDWalker& Walker : Walkers)
 	{
-		if (InBounds(Walker.Next) && NewField[CellIndex(Walker.Next)] < 0)
+		if (InBounds(Walker.Next) && NewFields.IsValidIndex(Walker.Lane) && NewFields[Walker.Lane][CellIndex(Walker.Next)] < 0)
 		{
 			return ETDPlaceResult::TrapsEnemy;
 		}
 	}
 
-	if (OutField)
+	if (OutFields)
 	{
-		*OutField = MoveTemp(NewField);
+		*OutFields = MoveTemp(NewFields);
 	}
 	return ETDPlaceResult::Ok;
 }

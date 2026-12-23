@@ -70,10 +70,13 @@ void ATDCameraPawn::ResetView()
 void ATDCameraPawn::FrameMapEnds()
 {
 	// same zoom on every map; the view centres between the trench and the reef
-	const FVector Spawn = TD::CellToWorld(TD::SpawnCell());
-	const FVector Goal = TD::CellToWorld(TD::GoalCell());
 	HomeOrthoWidth = DefaultOrthoWidth;
-	HomeLocation = (Spawn + Goal) * 0.5f;
+	HomeLocation = FVector::ZeroVector;
+	const int32 Lanes = TD::LaneCount();
+	for (int32 Lane = 0; Lane < Lanes; ++Lane)
+	{
+		HomeLocation += (TD::CellToWorld(TD::SpawnCell(Lane)) + TD::CellToWorld(TD::GoalCell(Lane))) * (0.5f / Lanes);
+	}
 	HomeLocation.Z = 0.0f;
 }
 

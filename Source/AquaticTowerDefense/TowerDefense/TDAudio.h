@@ -24,6 +24,9 @@ enum class ETDSound : uint8
 	TierUnlock,		// an Abyss tier unlocked (appended: the sounds above keep their numbers)
 	BossSting,		// a boss wave is released: deep horn and drum hit
 	Split,			// a sea star splits off a copy
+	ShellShut,		// the Elder Nautilus withdraws
+	Lull,			// the Gloom Angler's lure flashes
+	Charge,			// the Megalodon charges
 	Count
 };
 

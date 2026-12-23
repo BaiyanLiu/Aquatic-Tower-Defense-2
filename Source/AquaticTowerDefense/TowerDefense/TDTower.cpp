@@ -34,8 +34,9 @@ namespace
 	/** Round stone platform every tower stands on */
 	constexpr float PlinthHeight = 34.0f;
 
-	/** Towers face the bottom left of the screen until they turn to aim: the camera looks along yaw 45, so screen down-left is world -Y.
-	 *  The whole model (ModelBase) is turned, so the turret's own yaw stays relative to it. */
+	/** Models are built facing the bottom left of the screen: the camera looks along yaw 45, so screen down-left is world -Y.
+	 *  The whole model (ModelBase) is turned, so the turret's own yaw stays relative to it. Attack towers then turn their turret
+	 *  to the creature entrance (FaceEntrance) until they first aim. */
 	constexpr float TowerFacingYaw = -90.0f;
 
 	// merged mesh keys
@@ -127,6 +128,10 @@ void ATDTower::InitTower(ETDTowerType InType, const FIntPoint& InCell, bool bInG
 	PulseCooldown = FMath::FRandRange(0.0f, AuraPulseInterval);
 
 	BuildVisuals();
+	if (!bGhost)
+	{
+		FaceEntrance(Cell);	// (the ghost turns as it moves from tile to tile, see ATDGrid::UpdatePreview)
+	}
 	RecalculateStats();
 	UpdateLevelPips();
 	UpdateMasteryTrim();
@@ -154,7 +159,8 @@ namespace
 		int32 Map = 0;
 	};
 
-	/** 0 Reef Channel: pale sandstone, 1 Twin Trench: dark basalt, 2 Kelp Crossing: coral-crusted, 3 Sunken Ruins: ancient tiles.
+	/** 0 Reef Channel: pale sandstone, 1 Twin Trench: dark basalt, 2 Kelp Crossing: coral-crusted, 3 Sunken Ruins: ancient tiles,
+	 *  4 Pincer Bay: sea-worn limestone, 5 Forked Reef: rosy coral stone, 6 Riptide Run: blue slate, 7 Ember Vents: scorched rock.
 	 *  Abyss tiers darken it in step with the water (TD::AbyssTint and a little less light). */
 	FPlatformStyle PlatformStyle(int32 Map, int32 Tier)
 	{
@@ -180,6 +186,30 @@ namespace
 			Style.Top = FLinearColor(0.38f, 0.419f, 0.46f);
 			Style.Moss = FLinearColor(0.2f, 0.42f, 0.22f);
 			Style.MossDark = FLinearColor(0.14f, 0.32f, 0.17f);
+			break;
+		case 4:
+			Style.Stone = FLinearColor(0.46f, 0.52f, 0.5f);
+			Style.Top = FLinearColor(0.6f, 0.66f, 0.62f);
+			Style.Moss = FLinearColor(0.2f, 0.44f, 0.38f);
+			Style.MossDark = FLinearColor(0.14f, 0.34f, 0.3f);
+			break;
+		case 5:
+			Style.Stone = FLinearColor(0.5f, 0.36f, 0.36f);
+			Style.Top = FLinearColor(0.64f, 0.48f, 0.46f);
+			Style.Moss = FLinearColor(0.34f, 0.4f, 0.26f);
+			Style.MossDark = FLinearColor(0.26f, 0.32f, 0.2f);
+			break;
+		case 6:
+			Style.Stone = FLinearColor(0.22f, 0.3f, 0.4f);
+			Style.Top = FLinearColor(0.32f, 0.42f, 0.54f);
+			Style.Moss = FLinearColor(0.12f, 0.36f, 0.36f);
+			Style.MossDark = FLinearColor(0.08f, 0.27f, 0.28f);
+			break;
+		case 7:
+			Style.Stone = FLinearColor(0.2f, 0.165f, 0.155f);
+			Style.Top = FLinearColor(0.31f, 0.265f, 0.245f);
+			Style.Moss = FLinearColor(0.36f, 0.24f, 0.1f);
+			Style.MossDark = FLinearColor(0.26f, 0.16f, 0.07f);
 			break;
 		default:
 			Style.Stone = FLinearColor(0.4f, 0.36f, 0.44f);
@@ -348,7 +378,7 @@ namespace
 		}
 
 		const int32 FirstMapTouch = Platform.Num();
-		if (Style.Map == 2)
+		if (Style.Map == 2 || Style.Map == 5)
 		{
 			// coral crust: clumps of two or three knobs of pink, orange and violet coral on the side and over the rim
 			const FLinearColor Corals[] = { FLinearColor(0.95f, 0.42f, 0.5f), FLinearColor(1.0f, 0.58f, 0.28f), FLinearColor(0.62f, 0.4f, 0.9f), FLinearColor(0.95f, 0.75f, 0.6f) };
@@ -398,15 +428,15 @@ namespace
 				Platform.Last().Surface = ETDSurface::Brass;
 			}
 		}
-		else if (Style.Map == 1)
+		else if (Style.Map == 1 || Style.Map == 7)
 		{
-			// basalt: a few pale mineral glints in the dark stone
+			// basalt: a few pale mineral glints in the dark stone (embers in the scorched rock)
 			for (int32 i = 0; i < 6; ++i)
 			{
 				const float A = 2.0f * PI * (i + Rand.FRandRange(0.0f, 0.7f)) / 6.0f;
 				const float Size = Rand.FRandRange(3.0f, 4.0f);
 				Add(ETDShape::Sphere, FVector(FMath::Cos(A) * 46.0f, FMath::Sin(A) * 46.0f, Rand.FRandRange(7.0f, PlinthHeight - 6.0f)), FVector(Size * 0.7f, Size, Size * 0.85f),
-					FLinearColor(0.72f, 0.78f, 0.84f) * Shade, FMath::RadiansToDegrees(A));
+					(Style.Map == 7 ? FLinearColor(0.95f, 0.42f, 0.12f) : FLinearColor(0.72f, 0.78f, 0.84f)) * Shade, FMath::RadiansToDegrees(A));
 				Platform.Last().Surface = ETDSurface::Metal;
 			}
 		}
@@ -557,12 +587,35 @@ void ATDTower::BuildTowerModel()
 	}
 }
 
+void ATDTower::FaceEntrance(const FIntPoint& InCell)
+{
+	if (!AnimPivot || !IsAttackTower())
+	{
+		return;
+	}
+	const FVector ToEntrance = TD::CellToWorld(TD::NearestSpawnCell(InCell)) - TD::CellToWorld(InCell);
+	if (!ToEntrance.IsNearlyZero())
+	{
+		FRotator Rotation = AnimPivot->GetRelativeRotation();
+		Rotation.Yaw = FRotator::NormalizeAxis(ToEntrance.Rotation().Yaw - TowerFacingYaw);
+		AnimPivot->SetRelativeRotation(Rotation);
+	}
+}
+
+float ATDTower::GetFacingYaw() const
+{
+	return FRotator::NormalizeAxis(TowerFacingYaw + (AnimPivot ? AnimPivot->GetRelativeRotation().Yaw : 0.0f));
+}
+
 void ATDTower::RebuildTowerModel()
 {
 	if (!ModelBase || bGhost || (ModelForm == Form && ModelAdvanced == AdvancedForm))
 	{
 		return;
 	}
+
+	// the new model keeps the old one's facing (towards the entrance, or its last target)
+	const float KeptYaw = AnimPivot ? AnimPivot->GetRelativeRotation().Yaw : 0.0f;
 
 	// the old model's pivots and meshes (and the eel's light) all hang off ModelBase
 	TArray<USceneComponent*> Old;
@@ -594,6 +647,12 @@ void ATDTower::RebuildTowerModel()
 
 	const double Start = FPlatformTime::Seconds();
 	BuildTowerModel();
+	if (AnimPivot && IsAttackTower())
+	{
+		FRotator Rotation = AnimPivot->GetRelativeRotation();
+		Rotation.Yaw = KeptYaw;
+		AnimPivot->SetRelativeRotation(Rotation);
+	}
 	UE_LOG(LogAquaticTowerDefense, Log, TEXT("Rebuilt the %s model for form %d / advanced %d in %.1f ms"), TD::Tower(Type).Name, Form, AdvancedForm, (FPlatformTime::Seconds() - Start) * 1000.0);
 }
 
@@ -1579,6 +1638,8 @@ void ATDTower::RecalculateStats()
 	const FTDRunRules& Run = TD::Run();
 	Stats.Damage *= Run.DamageScale();
 	Stats.Rate *= Run.RateScale();
+	// Ember Vents: a warm tile speeds up the tower on it
+	Stats.Rate *= IsOnWarmTile() ? 1.0f + TD::WarmRateBonus : 1.0f;
 	Stats.Range *= Run.RangeScale();
 	Stats.XpMult += Run.XpBonus();
 	Stats.BossBonus += Run.BossDamageBonus();
@@ -2313,7 +2374,7 @@ ATDEnemy* ATDTower::FindTarget(bool bAllowFlying, const TArray<ATDEnemy*>* Exclu
 	float BestDistance = TNumericLimits<float>::Max();
 	for (ATDEnemy* Enemy : GameMode->GetEnemies())
 	{
-		if (!Enemy || !Enemy->IsAlive() || (!bAllowFlying && Enemy->IsFlying()) || (Exclude && Exclude->Contains(Enemy)))
+		if (!Enemy || !Enemy->IsTargetable() || (!bAllowFlying && Enemy->IsFlying()) || (Exclude && Exclude->Contains(Enemy)))
 		{
 			continue;
 		}
@@ -2359,7 +2420,8 @@ void ATDTower::Tick(float DeltaTime)
 
 	// the target first: the wind-up and the turret's aim below both follow it
 	const bool bAttacks = !bGhost && IsAttackTower();
-	ATDEnemy* Target = bAttacks ? FindTarget(HitsFlying()) : nullptr;
+	LullTime = FMath::Max(0.0f, LullTime - DeltaTime);
+	ATDEnemy* Target = bAttacks && !IsLulled() ? FindTarget(HitsFlying()) : nullptr;
 	if (bAttacks)
 	{
 		bEngaged = Target != nullptr;
@@ -2681,7 +2743,7 @@ void ATDTower::Tick(float DeltaTime)
 			const float RangeUU = GetRange() * TD::TileSize;
 			for (const ATDEnemy* Enemy : GameMode->GetEnemies())
 			{
-				Bleeding += (Enemy && Enemy->IsAlive() && Enemy->IsBleeding() && FVector::Dist2D(Enemy->GetActorLocation(), GetActorLocation()) <= RangeUU) ? 1 : 0;
+				Bleeding += (Enemy && Enemy->IsTargetable() && Enemy->IsBleeding() && FVector::Dist2D(Enemy->GetActorLocation(), GetActorLocation()) <= RangeUU) ? 1 : 0;
 			}
 		}
 		FrenzyBonus = FMath::Min(0.6f, 0.1f * Bleeding);
@@ -2738,7 +2800,7 @@ void ATDTower::TridentStrike(ATDEnemy* Target)
 	TArray<TPair<float, ATDEnemy*>> Near;
 	for (ATDEnemy* Enemy : GameMode->GetEnemies())
 	{
-		if (Enemy && Enemy != Target && Enemy->IsAlive() && (HitsFlying() || !Enemy->IsFlying()))
+		if (Enemy && Enemy != Target && Enemy->IsTargetable() && (HitsFlying() || !Enemy->IsFlying()))
 		{
 			const float Distance = FVector::Dist2D(Here, Enemy->GetActorLocation());
 			if (Distance <= RangeUU)
@@ -2837,7 +2899,7 @@ void ATDTower::FireSlash(ATDEnemy* Target, float RadiusTiles, float DamageScale,
 	TArray<ATDEnemy*> Slashed;
 	for (ATDEnemy* Enemy : GameMode->GetEnemies())
 	{
-		if (Enemy && Enemy->IsAlive() && (HitsFlying() || !Enemy->IsFlying() || DamageScale <= 0.0f) && FVector::Dist2D(Here, Enemy->GetActorLocation()) <= RadiusUU)
+		if (Enemy && Enemy->IsTargetable() && (HitsFlying() || !Enemy->IsFlying() || DamageScale <= 0.0f) && FVector::Dist2D(Here, Enemy->GetActorLocation()) <= RadiusUU)
 		{
 			Slashed.Add(Enemy);
 		}
@@ -2855,7 +2917,7 @@ void ATDTower::FireSlash(ATDEnemy* Target, float RadiusTiles, float DamageScale,
 		{
 			Enemy->ApplyBleed(Stats.BleedPercent, Stats.BleedDuration, this);
 		}
-		if (KnockbackTiles > 0.0f && Enemy->IsAlive())
+		if (KnockbackTiles > 0.0f && Enemy->IsTargetable())
 		{
 			Enemy->Knockback(KnockbackTiles);
 		}
@@ -2881,7 +2943,7 @@ void ATDTower::FireMantis(ATDEnemy* Target)
 	}
 	ATDEnemy::DeliverHit(Target, MakeHit());
 	ATDFx::SpawnBurst(GetWorld(), Impact, 34.0f, FLinearColor(0.75f, 0.95f, 1.0f));
-	if (Second && Second->IsAlive())
+	if (Second && Second->IsTargetable())
 	{
 		ATDFx::SpawnBurst(GetWorld(), Second->GetAimLocation(), 34.0f, FLinearColor(0.75f, 0.95f, 1.0f));
 		ATDEnemy::DeliverHit(Second, MakeHit());
@@ -2900,7 +2962,7 @@ void ATDTower::FireMantis(ATDEnemy* Target)
 		TArray<ATDEnemy*> Around;
 		for (ATDEnemy* Enemy : GameMode->GetEnemies())
 		{
-			if (Enemy && Enemy != Target && Enemy->IsAlive() && !Enemy->IsFlying() && FVector::Dist2D(Ground, Enemy->GetActorLocation()) <= WaveTiles * TD::TileSize)
+			if (Enemy && Enemy != Target && Enemy->IsTargetable() && !Enemy->IsFlying() && FVector::Dist2D(Ground, Enemy->GetActorLocation()) <= WaveTiles * TD::TileSize)
 			{
 				Around.Add(Enemy);
 			}
@@ -2962,7 +3024,7 @@ void ATDTower::FireJelly()
 	TArray<ATDEnemy*> Hits;
 	for (ATDEnemy* Enemy : GameMode->GetEnemies())
 	{
-		if (Enemy && Enemy->IsAlive() && FVector::Dist2D(Here, Enemy->GetActorLocation()) <= RangeUU)
+		if (Enemy && Enemy->IsTargetable() && FVector::Dist2D(Here, Enemy->GetActorLocation()) <= RangeUU)
 		{
 			Hits.Add(Enemy);
 		}
@@ -3048,7 +3110,7 @@ void ATDTower::FireEel(ATDEnemy* Target)
 		{
 			// Thunderhead: the bolt may jump back to a creature it already hit, just not straight back to the last one
 			const bool bTaken = Adv == ETDAdvForm::Thunderhead ? Enemy == Chain.Last() : Chain.Contains(Enemy);
-			if (!Enemy || !Enemy->IsAlive() || bTaken)
+			if (!Enemy || !Enemy->IsTargetable() || bTaken)
 			{
 				continue;
 			}
@@ -3080,7 +3142,7 @@ void ATDTower::FireEel(ATDEnemy* Target)
 	for (int32 i = 0; i < Chain.Num(); ++i)
 	{
 		ATDEnemy* Enemy = Chain[i];
-		if (!Enemy || !Enemy->IsAlive())
+		if (!Enemy || !Enemy->IsTargetable())
 		{
 			continue;	// a Thunderhead bolt coming back to one it already killed
 		}

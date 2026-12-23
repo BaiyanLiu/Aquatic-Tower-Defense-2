@@ -40,6 +40,12 @@ namespace
 		{ TEXT("Sea Star"),		60.0f,	1.0f,	3,		5.0f,	0.5f,	ETDArmorType::Normal,	1,		false,	false,	0.00625f,	0,		2,		TEXT("Splits into faster copies when hurt.") },
 		{ TEXT("Cuttlefish"),	70.0f,	1.0f,	4,		10.0f,	0.5f,	ETDArmorType::Normal,	1,		false,	false,	0.0075f,	0,		0,		TEXT("Aura: +armor to nearby creatures.") },
 		{ TEXT("Shock Eel"),		70.0f,	1.0f,	4,		10.0f,	0.5f,	ETDArmorType::Normal,	1,		false,	false,	0.0075f,	0,		0,		TEXT("Aura: nearby towers deal 10% less damage.") },
+		{ TEXT("Horseshoe Crab"),	75.0f,	0.95f,	4,		15.0f,	0.5f,	ETDArmorType::Heavy,	1,		false,	false,	0.0075f,	0,		0,		TEXT("Burrows. Can't be hit while buried.") },
+		{ TEXT("Cleaner Shrimp"),	45.0f,	1.1f,	4,		0.0f,	0.2f,	ETDArmorType::Light,	1,		false,	false,	0.0075f,	0,		0,		TEXT("Aura: heals nearby creatures.") },
+		{ TEXT("Parrotfish"),	95.0f,	0.95f,	5,		10.0f,	0.4f,	ETDArmorType::Normal,	1,		false,	false,	0.01f,	0,		0,		TEXT("Slippery. Shakes off the first slow, stun or poison.") },
+		{ TEXT("Elder Nautilus"),	1500.0f,	0.45f,	120,	20.0f,	0.6f,	ETDArmorType::Heavy,	10,		false,	true,	3.0f,	5,		0,		TEXT("Boss. Withdraws into its shell, taking far less damage.") },
+		{ TEXT("Gloom Angler"),	3000.0f,	0.5f,	160,	15.0f,	0.6f,	ETDArmorType::Normal,	10,		false,	true,	4.0f,	5,		0,		TEXT("Boss. Its lure lulls nearby towers to sleep.") },
+		{ TEXT("Megalodon"),		3600.0f,	0.5f,	200,	10.0f,	0.5f,	ETDArmorType::Normal,	10,		false,	true,	5.0f,	5,		0,		TEXT("Boss. Charges, more often as it gets hurt.") },
 	};
 	static_assert(UE_ARRAY_COUNT(GEnemies) == (int32)ETDEnemyType::Count, "Enemy table out of sync");
 
@@ -72,25 +78,30 @@ namespace
 	{
 		const TCHAR* Name;
 		const TCHAR* Description;
-		FIntPoint Spawn;
-		FIntPoint Goal;
+		/** One each, or two of one kind on a map with two lanes */
+		TArray<FIntPoint> Spawns;
+		TArray<FIntPoint> Goals;
 		TArray<FIntPoint> Rocks;
 		/** Seabed tint multiplier: faint, so each map has its own mood without fighting the towers for attention */
 		FLinearColor Tint;
 		/** Board outline, one string per row ('#' = seabed, '-' = open water off the board); empty = full rectangle */
 		TArray<const TCHAR*> Shape;
+		/** Special cells, one string per row: '<' '>' '^' 'v' = a current flowing that way on the grid, '*' = a warm vent tile; empty = none */
+		TArray<const TCHAR*> Marks;
+		/** Lane names, on maps with two lanes */
+		TArray<const TCHAR*> LaneNames;
 	};
 
 	const TArray<FTDMapDef>& Maps()
 	{
 		static const TArray<FTDMapDef> Defs =
 		{
-			{ TEXT("Reef Channel"), TEXT("Straight across: trench on the left, reef on the right."), FIntPoint(0, 6), FIntPoint(17, 6),
+			{ TEXT("Reef Channel"), TEXT("Straight across: trench on the left, reef on the right."), { FIntPoint(0, 6) }, { FIntPoint(17, 6) },
 				{ FIntPoint(4, 2), FIntPoint(4, 3), FIntPoint(5, 10), FIntPoint(8, 9), FIntPoint(9, 9), FIntPoint(12, 3),
 				  FIntPoint(13, 3), FIntPoint(14, 10), FIntPoint(15, 1), FIntPoint(2, 11), FIntPoint(10, 0) },
 				// warm coral sand
 				FLinearColor(1.14f, 0.97f, 0.88f), {} },
-			{ TEXT("Twin Trench"), TEXT("Corner to corner along a diagonal shelf: the longest natural path."), FIntPoint(0, 1), FIntPoint(17, 11),
+			{ TEXT("Twin Trench"), TEXT("Corner to corner along a diagonal shelf: the longest natural path."), { FIntPoint(0, 1) }, { FIntPoint(17, 11) },
 				{ FIntPoint(3, 3), FIntPoint(4, 3), FIntPoint(6, 8), FIntPoint(7, 8), FIntPoint(9, 4), FIntPoint(10, 5),
 				  FIntPoint(12, 9), FIntPoint(13, 9), FIntPoint(15, 4), FIntPoint(2, 9), FIntPoint(11, 1), FIntPoint(14, 11) },
 				// cold deep blue; the far corners drop off into open water
@@ -108,7 +119,7 @@ namespace
 				  TEXT("---###############"),
 				  TEXT("----##############"),
 				  TEXT("------############") } },
-			{ TEXT("Kelp Crossing"), TEXT("Top to bottom across the short side: build wide."), FIntPoint(8, 0), FIntPoint(9, 12),
+			{ TEXT("Kelp Crossing"), TEXT("Top to bottom across the short side: build wide."), { FIntPoint(8, 0) }, { FIntPoint(9, 12) },
 				{ FIntPoint(3, 4), FIntPoint(4, 4), FIntPoint(13, 4), FIntPoint(14, 4), FIntPoint(6, 7), FIntPoint(11, 7),
 				  FIntPoint(8, 9), FIntPoint(2, 10), FIntPoint(15, 10), FIntPoint(5, 1), FIntPoint(12, 1) },
 				// kelp green; a rounded clearing with the corners overgrown
@@ -126,7 +137,7 @@ namespace
 				  TEXT("-################-"),
 				  TEXT("--##############--"),
 				  TEXT("----##########----") } },
-			{ TEXT("Sunken Ruins"), TEXT("Two stone pillars split the middle; the edges have crumbled away."), FIntPoint(0, 10), FIntPoint(17, 2),
+			{ TEXT("Sunken Ruins"), TEXT("Two stone pillars split the middle; the edges have crumbled away."), { FIntPoint(0, 10) }, { FIntPoint(17, 2) },
 				{ FIntPoint(6, 5), FIntPoint(6, 6), FIntPoint(6, 7), FIntPoint(11, 5), FIntPoint(11, 6), FIntPoint(11, 7),
 				  FIntPoint(3, 2), FIntPoint(14, 10), FIntPoint(9, 1), FIntPoint(8, 11), FIntPoint(15, 1), FIntPoint(2, 11) },
 				// dusky violet stone; broken edges
@@ -144,6 +155,96 @@ namespace
 				  TEXT("###########-######"),
 				  TEXT("##########---####-"),
 				  TEXT("##########---###--") } },
+			{ TEXT("Pincer Bay"), TEXT("Two entrances: creatures take turns between the left and the right trench. Both paths must stay open."),
+				{ FIntPoint(0, 3), FIntPoint(17, 3) }, { FIntPoint(9, 12) },
+				{ FIntPoint(4, 5), FIntPoint(5, 5), FIntPoint(12, 5), FIntPoint(13, 5), FIntPoint(8, 7), FIntPoint(9, 7),
+				  FIntPoint(2, 9), FIntPoint(15, 9), FIntPoint(6, 10), FIntPoint(12, 10), FIntPoint(3, 1), FIntPoint(14, 1) },
+				// pale turquoise; the bay cuts into the middle of the far side
+				FLinearColor(0.88f, 1.07f, 1.04f),
+				{ TEXT("-####--------####-"),
+				  TEXT("######------######"),
+				  TEXT("#######----#######"),
+				  TEXT("##################"),
+				  TEXT("##################"),
+				  TEXT("##################"),
+				  TEXT("##################"),
+				  TEXT("##################"),
+				  TEXT("##################"),
+				  TEXT("##################"),
+				  TEXT("##################"),
+				  TEXT("-################-"),
+				  TEXT("---############---") },
+				{}, { TEXT("left trench"), TEXT("right trench") } },
+			{ TEXT("Forked Reef"), TEXT("Two reefs to protect: creatures take turns between the upper and the lower one. Both share your lives."),
+				{ FIntPoint(0, 6) }, { FIntPoint(17, 2), FIntPoint(17, 10) },
+				{ FIntPoint(7, 5), FIntPoint(7, 6), FIntPoint(7, 7), FIntPoint(9, 5), FIntPoint(9, 6), FIntPoint(9, 7), FIntPoint(12, 2),
+				  FIntPoint(12, 10), FIntPoint(3, 11), FIntPoint(3, 1), FIntPoint(14, 4), FIntPoint(14, 8) },
+				// rosy sand; the shelf splits into two arms
+				FLinearColor(1.12f, 0.92f, 0.98f),
+				{ TEXT("--################"),
+				  TEXT("-#################"),
+				  TEXT("##################"),
+				  TEXT("##################"),
+				  TEXT("################--"),
+				  TEXT("##############----"),
+				  TEXT("#############-----"),
+				  TEXT("##############----"),
+				  TEXT("################--"),
+				  TEXT("##################"),
+				  TEXT("##################"),
+				  TEXT("-#################"),
+				  TEXT("--################") },
+				{}, { TEXT("upper reef"), TEXT("lower reef") } },
+			{ TEXT("Riptide Run"), TEXT("Strong currents: crawlers swept along move 30% faster, crawlers going against the flow 35% slower. Swimmers pass above them."),
+				{ FIntPoint(0, 2) }, { FIntPoint(17, 10) },
+				{ FIntPoint(5, 4), FIntPoint(6, 4), FIntPoint(11, 8), FIntPoint(12, 8), FIntPoint(2, 8), FIntPoint(15, 4),
+				  FIntPoint(8, 0), FIntPoint(14, 0), FIntPoint(3, 12), FIntPoint(9, 12) },
+				// clear, cool blue
+				FLinearColor(0.9f, 1.02f, 1.12f), {},
+				{ TEXT(""),
+				  TEXT("    <<<<<<<<<<"),
+				  TEXT("    <<<<<<<<<<"),
+				  TEXT("    <<<<<<<<<<"),
+				  TEXT(""),
+				  TEXT(">>>>>>>>>>>>>>>>>>"),
+				  TEXT(">>>>>>>>>>>>>>>>>>"),
+				  TEXT(">>>>>>>>>>>>>>>>>>"),
+				  TEXT(""),
+				  TEXT("    <<<<<<<<<<"),
+				  TEXT("    <<<<<<<<<<"),
+				  TEXT("    <<<<<<<<<<"),
+				  TEXT("") } },
+			{ TEXT("Ember Vents"), TEXT("Warm vents: attack towers built on a glowing tile attack 30% faster."), { FIntPoint(4, 0) }, { FIntPoint(14, 12) },
+				{ FIntPoint(2, 5), FIntPoint(8, 3), FIntPoint(9, 3), FIntPoint(8, 9), FIntPoint(9, 9), FIntPoint(15, 7),
+				  FIntPoint(6, 6), FIntPoint(11, 6), FIntPoint(14, 3), FIntPoint(3, 9), FIntPoint(1, 2) },
+				// ashen, a little warm; broken corners
+				FLinearColor(1.06f, 0.9f, 0.86f),
+				{ TEXT("--###########-----"),
+				  TEXT("-##############---"),
+				  TEXT("################--"),
+				  TEXT("#################-"),
+				  TEXT("##################"),
+				  TEXT("##################"),
+				  TEXT("##################"),
+				  TEXT("##################"),
+				  TEXT("##################"),
+				  TEXT("-#################"),
+				  TEXT("--################"),
+				  TEXT("---##############-"),
+				  TEXT("-----###########--") },
+				{ TEXT(""),
+				  TEXT(""),
+				  TEXT(""),
+				  TEXT("      *    *"),
+				  TEXT(""),
+				  TEXT(""),
+				  TEXT("   *    **    *"),
+				  TEXT(""),
+				  TEXT(""),
+				  TEXT("      *    *"),
+				  TEXT(""),
+				  TEXT(""),
+				  TEXT("") } },
 		};
 		return Defs;
 	}
@@ -155,13 +256,51 @@ namespace
 	{
 		return Maps()[FMath::Clamp(Index, 0, Maps().Num() - 1)];
 	}
+
+	/** The special mark on a cell, or a space */
+	TCHAR MapMark(int32 Index, const FIntPoint& Cell)
+	{
+		const TArray<const TCHAR*>& Marks = MapDef(Index).Marks;
+		if (!TD::InBounds(Cell) || !Marks.IsValidIndex(Cell.Y) || Cell.X >= FCString::Strlen(Marks[Cell.Y]))
+		{
+			return TEXT(' ');
+		}
+		return Marks[Cell.Y][Cell.X];
+	}
+
+	const FIntPoint& LaneEnd(const TArray<FIntPoint>& Ends, int32 Lane)
+	{
+		return Ends[FMath::Clamp(Lane, 0, Ends.Num() - 1)];
+	}
 }
 
 const TCHAR* TD::MapName(int32 Index) { return MapDef(Index).Name; }
 const TCHAR* TD::MapDescription(int32 Index) { return MapDef(Index).Description; }
 const TArray<FIntPoint>& TD::MapRocks(int32 Index) { return MapDef(Index).Rocks; }
-FIntPoint TD::MapSpawn(int32 Index) { return MapDef(Index).Spawn; }
-FIntPoint TD::MapGoal(int32 Index) { return MapDef(Index).Goal; }
+const TArray<FIntPoint>& TD::MapSpawns(int32 Index) { return MapDef(Index).Spawns; }
+const TArray<FIntPoint>& TD::MapGoals(int32 Index) { return MapDef(Index).Goals; }
+int32 TD::MapLaneCount(int32 Index) { return FMath::Clamp(FMath::Max(MapDef(Index).Spawns.Num(), MapDef(Index).Goals.Num()), 1, MaxLanes); }
+
+const TCHAR* TD::MapLaneName(int32 Index, int32 Lane)
+{
+	const TArray<const TCHAR*>& Names = MapDef(Index).LaneNames;
+	return Names.IsValidIndex(Lane) ? Names[Lane] : TEXT("");
+}
+
+FIntPoint TD::MapCurrent(int32 Index, const FIntPoint& Cell)
+{
+	switch (MapMark(Index, Cell))
+	{
+	case TEXT('>'):	return FIntPoint(1, 0);
+	case TEXT('<'):	return FIntPoint(-1, 0);
+	case TEXT('v'):	return FIntPoint(0, 1);
+	case TEXT('^'):	return FIntPoint(0, -1);
+	default:		return FIntPoint::ZeroValue;
+	}
+}
+
+bool TD::IsMapWarm(int32 Index, const FIntPoint& Cell) { return MapMark(Index, Cell) == TEXT('*'); }
+bool TD::MapHasFeature(int32 Index) { return MapLaneCount(Index) > 1 || MapDef(Index).Marks.Num() > 0; }
 FLinearColor TD::MapTint(int32 Index) { return MapDef(Index).Tint; }
 
 bool TD::IsMapCell(int32 Index, const FIntPoint& Cell)
@@ -182,10 +321,36 @@ bool TD::IsMapCell(int32 Index, const FIntPoint& Cell)
 bool TD::IsOnBoard(const FIntPoint& Cell) { return IsMapCell(GCurrentMap, Cell); }
 void TD::SetMap(int32 Index) { GCurrentMap = FMath::Clamp(Index, 0, MapCount - 1); }
 int32 TD::GetMap() { return GCurrentMap; }
-FIntPoint TD::SpawnCell() { return MapDef(GCurrentMap).Spawn; }
+int32 TD::LaneCount() { return MapLaneCount(GCurrentMap); }
+FIntPoint TD::SpawnCell(int32 Lane) { return LaneEnd(MapDef(GCurrentMap).Spawns, Lane); }
+bool TD::IsSpawnCell(const FIntPoint& Cell) { return MapDef(GCurrentMap).Spawns.Contains(Cell); }
+FIntPoint TD::NearestSpawnCell(const FIntPoint& Cell)
+{
+	FIntPoint Best = SpawnCell(0);
+	for (int32 Lane = 1; Lane < LaneCount(); ++Lane)
+	{
+		const FIntPoint Spawn = SpawnCell(Lane);
+		if ((Spawn - Cell).SizeSquared() < (Best - Cell).SizeSquared())
+		{
+			Best = Spawn;
+		}
+	}
+	return Best;
+}
+bool TD::IsGoalCell(const FIntPoint& Cell) { return MapDef(GCurrentMap).Goals.Contains(Cell); }
+FIntPoint TD::SpawnDir(int32 Lane) { return SpawnCell(Lane).X == Cols - 1 ? FIntPoint(-1, 0) : FIntPoint(1, 0); }
+bool TD::IsWarmCell(const FIntPoint& Cell) { return IsMapWarm(GCurrentMap, Cell); }
+
+float TD::CurrentSpeedScale(const FIntPoint& Cell, const FIntPoint& Dir)
+{
+	const FIntPoint Flow = MapCurrent(GCurrentMap, Cell);
+	const int32 Along = Flow.X * Dir.X + Flow.Y * Dir.Y;
+	return Along > 0 ? CurrentWithSpeed : (Along < 0 ? CurrentAgainstSpeed : 1.0f);
+}
+
 int32 TD::BoardEpoch() { return GBoardEpoch; }
 void TD::BumpBoardEpoch() { ++GBoardEpoch; }
-FIntPoint TD::GoalCell() { return MapDef(GCurrentMap).Goal; }
+FIntPoint TD::GoalCell(int32 Lane) { return LaneEnd(MapDef(GCurrentMap).Goals, Lane); }
 
 FVector TD::CellToWorld(const FIntPoint& Cell, float Z)
 {
@@ -298,6 +463,12 @@ FLinearColor TD::EnemyIconColor(ETDEnemyType Type)
 	case ETDEnemyType::SeaStar:		return FLinearColor(1.0f, 0.6f, 0.3f);
 	case ETDEnemyType::Cuttlefish:	return FLinearColor(0.9f, 0.75f, 0.55f);
 	case ETDEnemyType::ShockEel:	return FLinearColor(0.3f, 0.75f, 0.85f);
+	case ETDEnemyType::HorseshoeCrab:	return FLinearColor(0.62f, 0.5f, 0.25f);
+	case ETDEnemyType::CleanerShrimp:	return FLinearColor(1.0f, 0.3f, 0.35f);
+	case ETDEnemyType::Parrotfish:	return FLinearColor(0.15f, 0.8f, 0.7f);
+	case ETDEnemyType::Nautilus:	return FLinearColor(0.95f, 0.55f, 0.35f);
+	case ETDEnemyType::Anglerfish:	return FLinearColor(0.45f, 0.9f, 0.75f);
+	case ETDEnemyType::Megalodon:	return FLinearColor(0.5f, 0.62f, 0.75f);
 	default:						return FLinearColor::White;
 	}
 }

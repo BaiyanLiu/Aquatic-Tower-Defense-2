@@ -33,8 +33,10 @@ namespace
 	// small seafloor decor around the board, beside the kelp
 	enum class EDecor : uint8 { Rocks, Coral, BrainCoral, Shell, Starfish, Anemone, Count };
 	constexpr int32 DecorVariants = 3;
+	// merged mesh keys, clear of the towers' (up to ~11000) and the unit shapes' (1000s)
 	constexpr uint64 DecorKeyBase = 50000;
-	constexpr int32 CausticRings = 5;	// nested discs per patch of light, so its edge fades instead of ending in a hard line	// merged mesh keys, clear of the towers' (up to ~11000) and the unit shapes' (1000s)
+	constexpr uint64 MarkKeyBase = 60000;	// the currents and warm tiles, 8 keys a map
+	constexpr int32 CausticRings = 5;	// nested discs per patch of light, so its edge fades instead of ending in a hard line
 
 	/** Footprint radius of a decor piece at scale 1, for spacing and for keeping off the board's slab */
 	float DecorRadius(EDecor Kind)
@@ -355,8 +357,13 @@ void ATDGrid::BeginPlay()
 
 	TD::MakeStartingCells(Cells);
 
-	RouteMarkers = MakeRouteMarkers(TD::SharedColorMaterial(FLinearColor(0.496f, 0.828f, 1.0f)));
-	PreviewMarkers = MakeRouteMarkers(TD::SharedColorMaterial(FLinearColor(1.0f, 0.78f, 0.15f)));
+	// light blue for the first lane, violet for the second
+	const FLinearColor LaneColors[TD::MaxLanes] = { FLinearColor(0.496f, 0.828f, 1.0f), FLinearColor(0.82f, 0.55f, 1.0f) };
+	for (int32 Lane = 0; Lane < TD::MaxLanes; ++Lane)
+	{
+		RouteMarkers.Add(MakeRouteMarkers(TD::SharedColorMaterial(LaneColors[Lane])));
+		PreviewMarkers.Add(MakeRouteMarkers(TD::SharedColorMaterial(FLinearColor(1.0f, 0.78f, 0.15f))));
+	}
 
 	BuildBoardVisuals();
 	RebuildField();
@@ -405,6 +412,13 @@ void ATDGrid::BuildMapVisuals()
 	BubbleISM = nullptr;
 	BubbleGlintISM = nullptr;
 	Manta = nullptr;
+	GoalPearls.Reset();
+	GoalPearlBases.Reset();
+	GoalLights.Reset();
+	CurrentArrows.Reset();
+	CurrentFlows.Reset();
+	CurrentMat = nullptr;
+	WarmMat = nullptr;
 	MapRoot = TD::AddPivot(this, GetRootComponent(), FVector::ZeroVector);
 	USceneComponent* Root = MapRoot;
 	FRandomStream Rand(1337 + BuiltMap * 101);
@@ -516,9 +530,11 @@ void ATDGrid::BuildMapVisuals()
 		TD::BuildModel(this, Pivot, ETDModel::Boulders, PropOptions);
 	}
 
+	BuildMapMarks(Root);
+
 	// spawn trench: dark recessed pit with a rim of dark stones
+	for (const FIntPoint& SpawnCell : TD::MapSpawns(BuiltMap))
 	{
-		const FIntPoint SpawnCell = TD::SpawnCell();
 		const FVector Spawn = TD::CellToWorld(SpawnCell);
 		// the trench runs off the board on whichever edge the spawn sits
 		const FIntPoint Out = SpawnCell.X == 0 ? FIntPoint(-1, 0) : (SpawnCell.X == TD::Cols - 1 ? FIntPoint(1, 0) : (SpawnCell.Y == 0 ? FIntPoint(0, -1) : FIntPoint(0, 1)));
@@ -529,14 +545,18 @@ void ATDGrid::BuildMapVisuals()
 	}
 
 	// goal: giant clam holding a glowing pearl
+	for (const FIntPoint& GoalCell : TD::MapGoals(BuiltMap))
 	{
-		const FVector Goal = TD::CellToWorld(TD::GoalCell());
+		const FVector Goal = TD::CellToWorld(GoalCell);
 		USceneComponent* Pivot = TD::AddPivot(this, Root, Goal);
 		const FTDModelInstance Clam = TD::BuildModel(this, Pivot, ETDModel::Goal, PropOptions);
-		GoalPearl = Clam.Find(TEXT("Pearl"));
-		GoalPearlBase = GoalPearl ? GoalPearl->GetRelativeLocation() : FVector::ZeroVector;
+		if (USceneComponent* Pearl = Clam.Find(TEXT("Pearl")))
+		{
+			GoalPearls.Add(Pearl);
+			GoalPearlBases.Add(Pearl->GetRelativeLocation());
+		}
 
-		GoalLight = NewObject<UPointLightComponent>(this);
+		UPointLightComponent* GoalLight = NewObject<UPointLightComponent>(this);
 		GoalLight->SetupAttachment(MapRoot);
 		GoalLight->SetRelativeLocation(Goal + FVector(0, 0, 70));
 		GoalLight->SetIntensity(9000.0f);
@@ -545,6 +565,7 @@ void ATDGrid::BuildMapVisuals()
 		GoalLight->SetCastShadows(false);
 		GoalLight->RegisterComponent();
 		AddInstanceComponent(GoalLight);
+		GoalLights.Add(GoalLight);
 	}
 
 	// swaying kelp behind the two far edges (row -1 and column Cols)
@@ -565,9 +586,13 @@ void ATDGrid::BuildMapVisuals()
 	// about 27% less kelp than before (was 0.75 and 0.4); the same random numbers are drawn, so the layout stays fixed per map
 	const float KelpEdgeChance = 0.55f;
 	const float KelpOpenChance = 0.29f;
-	auto NearEnds = [](const FIntPoint& Cell)
+	auto NearAny = [](const TArray<FIntPoint>& Ends, const FIntPoint& Cell)
 	{
-		return FVector2D::Distance(FVector2D(Cell), FVector2D(TD::GoalCell())) < 2.0 || FVector2D::Distance(FVector2D(Cell), FVector2D(TD::SpawnCell())) < 2.0;
+		return Ends.ContainsByPredicate([&Cell](const FIntPoint& End) { return FVector2D::Distance(FVector2D(Cell), FVector2D(End)) < 2.0; });
+	};
+	auto NearEnds = [this, &NearAny](const FIntPoint& Cell)
+	{
+		return NearAny(TD::MapGoals(BuiltMap), Cell) || NearAny(TD::MapSpawns(BuiltMap), Cell);
 	};
 	for (int32 X = -1; X <= TD::Cols; ++X)
 	{
@@ -628,8 +653,15 @@ void ATDGrid::BuildMapVisuals()
 			}
 			return true;
 		};
-		const FVector SpawnWorld = TD::CellToWorld(TD::SpawnCell());
-		const FVector GoalWorld = TD::CellToWorld(TD::GoalCell());
+		// clear of every trench and reef
+		auto ClearOfEnds = [this](const FVector& P, float SpawnGap, float GoalGap)
+		{
+			auto Near = [&P](const TArray<FIntPoint>& Ends, float Gap)
+			{
+				return Ends.ContainsByPredicate([&P, Gap](const FIntPoint& End) { return FVector::Dist2D(P, TD::CellToWorld(End)) < Gap; });
+			};
+			return !Near(TD::MapSpawns(BuiltMap), SpawnGap) && !Near(TD::MapGoals(BuiltMap), GoalGap);
+		};
 
 		struct FSpot { FVector Pos; float Radius; };
 		TArray<FSpot> Placed;
@@ -645,7 +677,7 @@ void ATDGrid::BuildMapVisuals()
 		for (int32 Attempt = 0; Attempt < 400 && Vents.Num() < 3; ++Attempt)
 		{
 			const FVector P(DecorRand.FRandRange(-HalfXV - 220.0f, HalfXV + 220.0f), DecorRand.FRandRange(-HalfYV - 220.0f, HalfYV + 220.0f), SeabedZ);
-			bool bOk = ClearOfBoard(P, 40.0f) && FVector::Dist2D(P, SpawnWorld) > 320.0f && FVector::Dist2D(P, GoalWorld) > 240.0f;
+			bool bOk = ClearOfBoard(P, 40.0f) && ClearOfEnds(P, 320.0f, 240.0f);
 			for (const FSpot& S : Placed)
 			{
 				bOk &= FVector::Dist2D(P, S.Pos) > S.Radius + 50.0f;
@@ -699,7 +731,7 @@ void ATDGrid::BuildMapVisuals()
 			const float Yaw = DecorRand.FRandRange(0.0f, 360.0f);
 			const float Radius = DecorRadius(Kind) * Scale;
 
-			if (!ClearOfBoard(P, Radius) || FVector::Dist2D(P, SpawnWorld) < 280.0f || FVector::Dist2D(P, GoalWorld) < 200.0f)
+			if (!ClearOfBoard(P, Radius) || !ClearOfEnds(P, 280.0f, 200.0f))
 			{
 				continue;
 			}
@@ -731,6 +763,93 @@ void ATDGrid::BuildMapVisuals()
 		BuildAmbience(Root, ClearOfBoard, Vents);
 	}
 	UE_LOG(LogAquaticTowerDefense, Log, TEXT("Built the map's seabed in %.0f ms"), (FPlatformTime::Seconds() - BuildStart) * 1000.0);
+}
+
+void ATDGrid::BuildMapMarks(USceneComponent* Root)
+{
+	// each layer is one merged mesh on the see-through range material (which can't draw instanced meshes), made once per map
+	int32 Layer = 0;
+	auto AddLayer = [this, Root, &Layer](const TArray<FTDMergedPart>& Parts, UMaterialInterface* Material)
+	{
+		const uint64 Key = TD::MakeMergedKey(MarkKeyBase + BuiltMap * 8 + Layer++);
+		UStaticMeshComponent* Comp = TD::AddMergedMesh(this, Root, TD::GetMergedMesh(Key, Parts), false);
+		for (int32 Slot = 0; Slot < Comp->GetNumMaterials(); ++Slot)
+		{
+			Comp->SetMaterial(Slot, Material);
+		}
+		return Comp;
+	};
+	auto AddPart = [](TArray<FTDMergedPart>& Parts, ETDShape Shape, const FVector& Loc, const FVector& Size, const FQuat& Rot = FQuat::Identity)
+	{
+		FTDMergedPart& Part = Parts.AddDefaulted_GetRef();
+		Part.Shape = Shape;
+		Part.Location = Loc;
+		Part.Size = Size;
+		Part.Rotation = Rot;
+	};
+	auto MakeMaterial = [this](const FLinearColor& Color, float Opacity)
+	{
+		UMaterialInstanceDynamic* Mat = UMaterialInstanceDynamic::Create(RangeMaterial(), this);
+		Mat->SetVectorParameterValue(TEXT("Color"), Color);
+		Mat->SetScalarParameterValue(TEXT("Opacity"), Opacity);
+		return Mat;
+	};
+
+	// currents: a faint wash over the tiles they cross and an arrow on each, all pointing the way the water flows
+	const FIntPoint Dirs[] = { FIntPoint(1, 0), FIntPoint(-1, 0), FIntPoint(0, 1), FIntPoint(0, -1) };
+	TArray<FTDMergedPart> Wash;
+	for (const FIntPoint& Dir : Dirs)
+	{
+		const FVector Flow = TD::GridDirToWorld(Dir);
+		TArray<FTDMergedPart> Arms;
+		for (int32 Index = 0; Index < TD::Cols * TD::Rows; ++Index)
+		{
+			const FIntPoint Cell(Index % TD::Cols, Index / TD::Cols);
+			if (!TD::IsOnBoard(Cell) || TD::MapCurrent(BuiltMap, Cell) != Dir)
+			{
+				continue;
+			}
+			AddPart(Wash, ETDShape::Cube, TD::CellToWorld(Cell, 0.6f), FVector(TD::TileSize, TD::TileSize, 0.4f));
+			for (const float Side : { -1.0f, 1.0f })
+			{
+				// a chevron: two arms swept back from the tip
+				constexpr float Length = 30.0f;
+				const FVector Back = Flow.RotateAngleAxis(Side * 140.0f, FVector::UpVector);
+				AddPart(Arms, ETDShape::Cube, TD::CellToWorld(Cell, 1.6f) + Flow * 11.0f + Back * Length * 0.5f, FVector(Length, 6.0f, 0.8f), Back.Rotation().Quaternion());
+			}
+		}
+		if (Arms.Num() > 0)
+		{
+			CurrentMat = CurrentMat ? CurrentMat.Get() : MakeMaterial(FLinearColor(0.6f, 0.92f, 1.0f), 0.5f);
+			CurrentArrows.Add(AddLayer(Arms, CurrentMat));
+			CurrentFlows.Add(Flow);
+		}
+	}
+	if (Wash.Num() > 0)
+	{
+		AddLayer(Wash, MakeMaterial(FLinearColor(0.2f, 0.65f, 1.0f), 0.24f));
+	}
+
+	// warm vent tiles: the whole tile glows (its corners still show round a tower's platform), hotter towards the middle
+	TArray<FTDMergedPart> Glow;
+	for (int32 Index = 0; Index < TD::Cols * TD::Rows; ++Index)
+	{
+		const FIntPoint Cell(Index % TD::Cols, Index / TD::Cols);
+		if (TD::IsOnBoard(Cell) && TD::IsMapWarm(BuiltMap, Cell))
+		{
+			AddPart(Glow, ETDShape::Cube, TD::CellToWorld(Cell, 0.6f), FVector(97.0f, 97.0f, 0.4f));
+			for (int32 Ring = 0; Ring < 3; ++Ring)
+			{
+				const float Size = 78.0f - 22.0f * Ring;
+				AddPart(Glow, ETDShape::Cylinder, TD::CellToWorld(Cell, 1.1f + 0.4f * Ring), FVector(Size, Size, 0.3f));
+			}
+		}
+	}
+	if (Glow.Num() > 0)
+	{
+		WarmMat = MakeMaterial(FLinearColor(1.0f, 0.42f, 0.1f), 0.35f);
+		AddLayer(Glow, WarmMat);
+	}
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -1313,11 +1432,26 @@ void ATDGrid::Tick(float DeltaTime)
 	}
 	TickAmbience();
 
-	if (GoalPearl)
+	for (int32 i = 0; i < GoalPearls.Num(); ++i)
 	{
-		GoalPearl->SetRelativeLocation(GoalPearlBase + FVector(0, 0, FMath::Sin(AnimTime * 1.6f) * 4.0f));
-		GoalPearl->SetRelativeRotation(FRotator(0, AnimTime * 35.0f, 0));
-		GoalLight->SetIntensity(8000.0f + FMath::Sin(AnimTime * 2.0f) * 2000.0f);
+		GoalPearls[i]->SetRelativeLocation(GoalPearlBases[i] + FVector(0, 0, FMath::Sin(AnimTime * 1.6f) * 4.0f));
+		GoalPearls[i]->SetRelativeRotation(FRotator(0, AnimTime * 35.0f, 0));
+		GoalLights[i]->SetIntensity(8000.0f + FMath::Sin(AnimTime * 2.0f) * 2000.0f);
+	}
+
+	// the currents' arrows glide half a tile either way of their tile's middle, clear at both ends so the jump back never shows
+	if (CurrentMat)
+	{
+		const float Phase = FMath::Frac(AnimTime * 0.7f);
+		CurrentMat->SetScalarParameterValue(TEXT("Opacity"), 0.85f * FMath::Sin(Phase * PI));
+		for (int32 i = 0; i < CurrentArrows.Num(); ++i)
+		{
+			CurrentArrows[i]->SetRelativeLocation(CurrentFlows[i] * (Phase - 0.5f) * TD::TileSize * 0.8f);
+		}
+	}
+	if (WarmMat)
+	{
+		WarmMat->SetScalarParameterValue(TEXT("Opacity"), 0.33f + 0.09f * FMath::Sin(AnimTime * 1.3f));
 	}
 
 	// gentle pulse on the range indicators (bright unlit ring, soft disc and tiles)
@@ -1380,7 +1514,7 @@ ATDTower* ATDGrid::GetTowerAt(const FIntPoint& Cell) const
 	return nullptr;
 }
 
-ETDPlaceResult ATDGrid::EvaluatePlacement(const FIntPoint& Cell, TArray<int32>* OutField) const
+ETDPlaceResult ATDGrid::EvaluatePlacement(const FIntPoint& Cell, FTDLaneFields* OutFields) const
 {
 	TArray<FTDWalker> Walkers;
 	if (const ATDGameMode* GameMode = GetWorld()->GetAuthGameMode<ATDGameMode>())
@@ -1389,11 +1523,11 @@ ETDPlaceResult ATDGrid::EvaluatePlacement(const FIntPoint& Cell, TArray<int32>* 
 		{
 			if (Enemy && Enemy->IsAlive() && !Enemy->IsFlying())
 			{
-				Walkers.Add({ Enemy->GetCurrentCell(), Enemy->GetNextCell() });
+				Walkers.Add({ Enemy->GetCurrentCell(), Enemy->GetNextCell(), Enemy->GetLane() });
 			}
 		}
 	}
-	return TD::EvaluatePlacement(Cells, Cell, Walkers, OutField);
+	return TD::EvaluatePlacement(Cells, Cell, Walkers, OutFields);
 }
 
 ATDTower* ATDGrid::PlaceTower(const FIntPoint& Cell, ETDTowerType Type)
@@ -1579,21 +1713,59 @@ void ATDGrid::ResetBoard()
 // Flow field
 // ---------------------------------------------------------------------------------------------
 
-int32 ATDGrid::GetDistance(const FIntPoint& Cell) const
+int32 ATDGrid::GetDistance(const FIntPoint& Cell, int32 Lane) const
 {
-	return (TD::InBounds(Cell) && Field.IsValidIndex(TD::CellIndex(Cell))) ? Field[TD::CellIndex(Cell)] : -1;
+	return (TD::InBounds(Cell) && Fields.IsValidIndex(Lane) && Fields[Lane].IsValidIndex(TD::CellIndex(Cell))) ? Fields[Lane][TD::CellIndex(Cell)] : -1;
 }
 
-bool ATDGrid::GetNextStep(const FIntPoint& From, const FIntPoint& PrevDir, FIntPoint& OutNext) const
+bool ATDGrid::GetNextStep(const FIntPoint& From, const FIntPoint& PrevDir, FIntPoint& OutNext, int32 Lane) const
 {
-	return Field.Num() > 0 && TD::StepOnField(Field, From, PrevDir, OutNext);
+	return Fields.IsValidIndex(Lane) && TD::StepOnField(Fields[Lane], From, PrevDir, OutNext);
+}
+
+int32 ATDGrid::GetRouteLength() const
+{
+	int32 Total = 0;
+	for (int32 Lane = 0; Lane < Routes.Num(); ++Lane)
+	{
+		Total += GetLaneLength(Lane);
+	}
+	return Total;
+}
+
+int32 ATDGrid::GetPreviewDelta() const
+{
+	int32 Total = 0;
+	for (const int32 Delta : PreviewDeltas)
+	{
+		Total += Delta;
+	}
+	return Total;
+}
+
+void ATDGrid::ClearPreviewMarkers()
+{
+	for (UInstancedStaticMeshComponent* Markers : PreviewMarkers)
+	{
+		if (Markers && Markers->GetInstanceCount() > 0)
+		{
+			Markers->ClearInstances();
+		}
+	}
 }
 
 void ATDGrid::RebuildField()
 {
-	TD::ComputeField(Cells, Field);
-	TD::TraceRoute(Field, Route);
-	LayoutRouteMarkers(Route, RouteMarkers, 2.5f, 11.0f);
+	TD::ComputeFields(Cells, Fields);
+	Routes.SetNum(Fields.Num());
+	for (int32 Lane = 0; Lane < RouteMarkers.Num(); ++Lane)
+	{
+		if (Routes.IsValidIndex(Lane))
+		{
+			TD::TraceRoute(Fields[Lane], Routes[Lane], Lane);
+		}
+		LayoutRouteMarkers(GetRoute(Lane), Lane, RouteMarkers[Lane], 2.5f, 11.0f);
+	}
 	++FieldVersion;
 }
 
@@ -1611,18 +1783,20 @@ UInstancedStaticMeshComponent* ATDGrid::MakeRouteMarkers(UMaterialInterface* Mat
 	return Markers;
 }
 
-void ATDGrid::LayoutRouteMarkers(const TArray<FIntPoint>& InRoute, UInstancedStaticMeshComponent* Markers, float Z, float Size)
+void ATDGrid::LayoutRouteMarkers(const TArray<FIntPoint>& InRoute, int32 Lane, UInstancedStaticMeshComponent* Markers, float Z, float Size)
 {
 	const FVector Scale(Size / 100.0f, Size / 100.0f, Size * 0.4f / 100.0f);
+	const float Shift = TD::LaneCount() > 1 ? (Lane == 0 ? -9.0f : 9.0f) : 0.0f;
+	const FVector Offset(Shift, Shift, 0.0f);
 	TArray<FTransform> Dots;
 	Dots.Reserve(InRoute.Num() * 2);
 	for (int32 i = 0; i < InRoute.Num(); ++i)
 	{
-		const FVector Here = TD::CellToWorld(InRoute[i], Z);
+		const FVector Here = TD::CellToWorld(InRoute[i], Z) + Offset;
 		Dots.Add(FTransform(FRotator::ZeroRotator, Here, Scale));
 		if (i + 1 < InRoute.Num())
 		{
-			Dots.Add(FTransform(FRotator::ZeroRotator, (Here + TD::CellToWorld(InRoute[i + 1], Z)) * 0.5f, Scale));
+			Dots.Add(FTransform(FRotator::ZeroRotator, (Here + TD::CellToWorld(InRoute[i + 1], Z) + Offset) * 0.5f, Scale));
 		}
 	}
 	Markers->ClearInstances();
@@ -1671,15 +1845,12 @@ void ATDGrid::UpdatePreview(bool bActive, const FIntPoint& Cell, ETDTowerType Ty
 		PreviewCell = Cell;
 		PreviewType = Type;
 		PreviewVersion = -1;
-		PreviewDelta = 0;
+		PreviewDeltas.Reset();
 		if (Highlight)
 		{
 			Highlight->SetVisibility(false);
 		}
-		if (PreviewMarkers && PreviewMarkers->GetInstanceCount() > 0)
-		{
-			PreviewMarkers->ClearInstances();
-		}
+		ClearPreviewMarkers();
 		if (Ghost)
 		{
 			Ghost->SetActorHiddenInGame(true);
@@ -1701,8 +1872,8 @@ void ATDGrid::UpdatePreview(bool bActive, const FIntPoint& Cell, ETDTowerType Ty
 	PreviewType = Type;
 	PreviewVersion = FieldVersion;
 
-	TArray<int32> NewField;
-	PreviewResult = EvaluatePlacement(Cell, &NewField);
+	FTDLaneFields NewFields;
+	PreviewResult = EvaluatePlacement(Cell, &NewFields);
 
 	// a tower can go straight onto a wall: the tile is already blocked, so the path stays as it is
 	ShowHiddenWall();
@@ -1710,7 +1881,7 @@ void ATDGrid::UpdatePreview(bool bActive, const FIntPoint& Cell, ETDTowerType Ty
 	if (bPreviewOnWall)
 	{
 		PreviewResult = ETDPlaceResult::Ok;
-		NewField = Field;
+		NewFields = Fields;
 	}
 
 	const bool bOk = PreviewResult == ETDPlaceResult::Ok;
@@ -1721,17 +1892,17 @@ void ATDGrid::UpdatePreview(bool bActive, const FIntPoint& Cell, ETDTowerType Ty
 	TD::SetShapeColor(Highlight, TileColor);
 
 	// gold route preview and path delta
+	PreviewDeltas.Reset();
+	ClearPreviewMarkers();
 	if (bOk)
 	{
-		TArray<FIntPoint> NewRoute;
-		TD::TraceRoute(NewField, NewRoute);
-		PreviewDelta = (NewRoute.Num() - 1) - GetRouteLength();
-		LayoutRouteMarkers(NewRoute, PreviewMarkers, 4.0f, 8.0f);
-	}
-	else
-	{
-		PreviewDelta = 0;
-		PreviewMarkers->ClearInstances();
+		for (int32 Lane = 0; Lane < NewFields.Num(); ++Lane)
+		{
+			TArray<FIntPoint> NewRoute;
+			TD::TraceRoute(NewFields[Lane], NewRoute, Lane);
+			PreviewDeltas.Add((NewRoute.Num() - 1) - GetLaneLength(Lane));
+			LayoutRouteMarkers(NewRoute, Lane, PreviewMarkers[Lane], 4.0f, 8.0f);
+		}
 	}
 
 	// ghost tower, hidden on occupied tiles so it doesn't clip into a rock or tower
@@ -1741,6 +1912,7 @@ void ATDGrid::UpdatePreview(bool bActive, const FIntPoint& Cell, ETDTowerType Ty
 		const bool bShowGhost = PreviewResult != ETDPlaceResult::Occupied && PreviewResult != ETDPlaceResult::SpawnOrGoal;
 		Ghost->SetActorHiddenInGame(!bShowGhost);
 		Ghost->SetActorLocation(TD::CellToWorld(Cell));
+		Ghost->FaceEntrance(Cell);
 		Ghost->SetWallLinks(GetWallLinks(Cell));
 	}
 

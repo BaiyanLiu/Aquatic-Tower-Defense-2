@@ -51,6 +51,14 @@ void ATDPlayerController::ATDUITest()
 #endif
 }
 
+void ATDPlayerController::ATDCreatureTest()
+{
+#if !UE_BUILD_SHIPPING
+	UseFirstMap(GetTDGameMode());
+	DevTask = MakeShared<FTDUITest>(this, true);
+#endif
+}
+
 void ATDPlayerController::ATDHoldAlt(int32 bHold)
 {
 #if !UE_BUILD_SHIPPING
@@ -339,10 +347,235 @@ namespace
 // UI test
 // ---------------------------------------------------------------------------------------------
 
-FTDUITest::FTDUITest(ATDPlayerController* InPC)
+FTDUITest::FTDUITest(ATDPlayerController* InPC, bool bCreatures)
 	: PC(InPC)
 {
-	BuildScript();
+	if (bCreatures)
+	{
+		BuildCreatureScript();
+	}
+	else
+	{
+		BuildScript();
+	}
+}
+
+void FTDUITest::BuildCreatureScript()
+{
+	TWeakObjectPtr<ATDPlayerController> WeakPC = PC;
+	auto G = [WeakPC]() { return GM(WeakPC.Get()); };
+	// the first living creature of a type
+	auto Find = [G](ETDEnemyType Type) -> ATDEnemy*
+	{
+		for (ATDEnemy* Enemy : G()->GetEnemies())
+		{
+			if (Enemy && Enemy->IsAlive() && Enemy->GetEnemyType() == Type)
+			{
+				return Enemy;
+			}
+		}
+		return nullptr;
+	};
+	auto Shot = [this, WeakPC, G, Find](const FString& Name, ETDEnemyType Type, float Width)
+	{
+		Do(Name + TEXT(": camera"), [WeakPC, Find, Type, Width]()
+		{
+			ATDCameraPawn* Camera = Cast<ATDCameraPawn>(WeakPC->GetPawn());
+			if (const ATDEnemy* Enemy = Find(Type); Camera && Enemy)
+			{
+				Camera->DevLookAt(Enemy->GetActorLocation(), Width);
+			}
+		});
+		Do(Name + TEXT(": shot"), [WeakPC, Name]()
+		{
+			UE_LOG(LogAquaticTowerDefense, Display, TEXT("UITEST SHOT: %s"), *Name);
+			WeakPC->ConsoleCommand(TEXT("Shot showui"));
+		});
+	};
+	auto Clear = [this, G]()
+	{
+		Do(TEXT("clear the board"), [G]()
+		{
+			for (ATDEnemy* Enemy : TArray<TObjectPtr<ATDEnemy>>(G()->GetEnemies()))
+			{
+				for (int32 i = 0; i < 8 && Enemy && Enemy->IsAlive(); ++i)
+				{
+					Enemy->DealDamage(1e9f, nullptr);
+				}
+			}
+		});
+		Wait(1.5f);
+	};
+	auto Spawn = [this, G](ETDEnemyType Type, float Health = 1000.0f, float Speed = 1.0f)
+	{
+		Do(TEXT("spawn"), [G, Type, Health, Speed]() { G()->DebugSpawnEnemy(Type, Health, Speed); });
+	};
+	TSharedRef<float> Mark = MakeShared<float>(0.0f);
+	TSharedRef<int32> Walls = MakeShared<int32>(0);
+
+	Do(TEXT("new game"), [G]() { G()->StartNewGame(); G()->DebugAddPearls(1000000); G()->DebugSetLives(1000); });
+	Wait(2.0f);
+
+	Spawn(ETDEnemyType::HorseshoeCrab);
+	Wait(0.7f);	// (its first burrow comes after a second at the earliest)
+	Shot(TEXT("horseshoe crab"), ETDEnemyType::HorseshoeCrab, 620.0f);
+	Check(TEXT("Horseshoe Crab: starts above the sand"), [Find]() { ATDEnemy* E = Find(ETDEnemyType::HorseshoeCrab); return E && E->IsTargetable(); });
+	WaitFor(TEXT("Horseshoe Crab: burrows"), [Find]() { ATDEnemy* E = Find(ETDEnemyType::HorseshoeCrab); return E && E->IsBuried(); }, 6.0f);
+	Check(TEXT("Horseshoe Crab: a hit does nothing while buried"), [Find]()
+	{
+		ATDEnemy* E = Find(ETDEnemyType::HorseshoeCrab);
+		const float Before = E->GetHealth();
+		FTDHit Hit;
+		Hit.Damage = 500.0f;
+		E->ApplyHit(Hit);
+		return E->GetHealth() == Before && !E->IsTargetable();
+	});
+	Wait(0.6f);
+	Shot(TEXT("horseshoe crab buried"), ETDEnemyType::HorseshoeCrab, 620.0f);
+	WaitFor(TEXT("Horseshoe Crab: comes up again"), [Find]() { ATDEnemy* E = Find(ETDEnemyType::HorseshoeCrab); return E && E->IsTargetable(); }, 4.0f);
+	Check(TEXT("Horseshoe Crab: hits land again"), [Find]()
+	{
+		ATDEnemy* E = Find(ETDEnemyType::HorseshoeCrab);
+		const float Before = E->GetHealth();
+		FTDHit Hit;
+		Hit.Damage = 500.0f;
+		E->ApplyHit(Hit);
+		return E->GetHealth() < Before;
+	});
+	Clear();
+
+	Spawn(ETDEnemyType::Turtle);
+	Spawn(ETDEnemyType::CleanerShrimp);
+	Do(TEXT("hurt both"), [Find, Mark]()
+	{
+		for (const ETDEnemyType Type : { ETDEnemyType::Turtle, ETDEnemyType::CleanerShrimp })
+		{
+			ATDEnemy* E = Find(Type);
+			E->DealDamage(E->GetMaxHealth() * 0.5f, nullptr);
+		}
+		*Mark = Find(ETDEnemyType::Turtle)->GetHealth();
+	});
+	Wait(2.0f);
+	Shot(TEXT("cleaner shrimp healing"), ETDEnemyType::CleanerShrimp, 620.0f);
+	Check(TEXT("Cleaner Shrimp: heals its neighbour"), [Find, Mark]() { ATDEnemy* E = Find(ETDEnemyType::Turtle); return E && E->GetHealth() > *Mark + E->GetMaxHealth() * 0.02f; });
+	Check(TEXT("Cleaner Shrimp: doesn't heal itself"), [Find]() { ATDEnemy* E = Find(ETDEnemyType::CleanerShrimp); return E && E->GetHealth() < E->GetMaxHealth() * 0.505f; });
+	Clear();
+
+	// walls all over: no creature may take one down
+	Do(TEXT("walls"), [G, Walls]()
+	{
+		for (int32 X = 1; X < TD::Cols; ++X)
+		{
+			for (int32 Y = 0; Y < TD::Rows; ++Y)
+			{
+				if ((X + 2 * Y) % 5 == 0)
+				{
+					G()->TryPlaceTower(FIntPoint(X, Y), ETDTowerType::Wall, true);
+				}
+			}
+		}
+		*Walls = G()->GetGrid()->GetTowers().Num();
+	});
+	Check(TEXT("Walls stand"), [Walls]() { return *Walls > 20; });
+	Spawn(ETDEnemyType::SeaStar);
+	Do(TEXT("split the sea star"), [Find]() { ATDEnemy* E = Find(ETDEnemyType::SeaStar); E->DealDamage(E->GetMaxHealth() * 0.6f, nullptr); });
+	Check(TEXT("Sea Star: splits"), [G]() { return G()->GetEnemies().Num() >= 2; });
+	Wait(8.0f);
+	Check(TEXT("Sea Star: its copies leave the walls alone"), [G, Walls]() { return G()->GetGrid()->GetTowers().Num() == *Walls; });
+	Clear();
+	Clear();
+	Spawn(ETDEnemyType::Parrotfish);
+	Wait(6.0f);
+	Shot(TEXT("parrotfish among walls"), ETDEnemyType::Parrotfish, 620.0f);
+	WaitFor(TEXT("Parrotfish: swims all the way to the reef"), [Find]() { return Find(ETDEnemyType::Parrotfish) == nullptr; }, 60.0f);
+	Check(TEXT("Parrotfish: leaves every wall standing"), [G, Walls]() { return G()->GetGrid()->GetTowers().Num() == *Walls; });
+
+	// slippery scales: everything slides off at first, then it holds like on any other creature
+	auto Hinder = [this, Find]()
+	{
+		Do(TEXT("slow, stun and poison it"), [Find]() { if (ATDEnemy* E = Find(ETDEnemyType::Parrotfish)) { E->ApplySlow(0.5f, 3.0f); E->ApplyStun(3.0f); E->ApplyPoison(1.0f, 3.0f, nullptr); } });
+	};
+	auto Count = [Find]() { TArray<ETDStatus> On; if (ATDEnemy* E = Find(ETDEnemyType::Parrotfish)) { E->GetStatuses(On); } return (On.Contains(ETDStatus::Slow) ? 1 : 0) + (On.Contains(ETDStatus::Stun) ? 1 : 0) + (On.Contains(ETDStatus::Poison) ? 1 : 0); };
+	Spawn(ETDEnemyType::Parrotfish);
+	Wait(1.5f);
+	Hinder();
+	Check(TEXT("Parrotfish: shakes off the first slow, stun and poison"), [Find, Count]() { return Find(ETDEnemyType::Parrotfish) && Count() == 0; });
+	Shot(TEXT("parrotfish slips free"), ETDEnemyType::Parrotfish, 620.0f);
+	Wait(2.0f);
+	Hinder();
+	Check(TEXT("Parrotfish: the next ones hold"), [Count]() { return Count() == 3; });
+	Clear();
+
+	Do(TEXT("new game"), [G]() { G()->StartNewGame(); G()->DebugAddPearls(1000000); G()->DebugSetLives(1000); });
+	Wait(1.0f);
+	Spawn(ETDEnemyType::Nautilus);
+	Wait(4.0f);
+	Shot(TEXT("elder nautilus"), ETDEnemyType::Nautilus, 800.0f);
+	WaitFor(TEXT("Elder Nautilus: withdraws"), [Find]() { ATDEnemy* E = Find(ETDEnemyType::Nautilus); return E && E->IsWithdrawn(); }, 9.0f);
+	Check(TEXT("Elder Nautilus: takes a quarter of the damage"), [Find]()
+	{
+		ATDEnemy* E = Find(ETDEnemyType::Nautilus);
+		const float Before = E->GetHealth(), Amount = E->GetMaxHealth() * 0.1f;
+		E->DealDamage(Amount, nullptr);
+		return FMath::IsNearlyEqual(Before - E->GetHealth(), Amount * ATDEnemy::WithdrawDamage, Amount * 0.01f);
+	});
+	Wait(1.0f);
+	Shot(TEXT("elder nautilus withdrawn"), ETDEnemyType::Nautilus, 800.0f);
+	WaitFor(TEXT("Elder Nautilus: comes out"), [Find]() { ATDEnemy* E = Find(ETDEnemyType::Nautilus); return E && !E->IsWithdrawn(); }, 4.0f);
+	Clear();
+
+	Spawn(ETDEnemyType::Anglerfish, 1000.0f, 0.6f);
+	Wait(3.0f);
+	Do(TEXT("towers near the angler"), [G, Find]()
+	{
+		const FIntPoint At = Find(ETDEnemyType::Anglerfish)->GetCurrentCell();
+		G()->TryPlaceTower(At + FIntPoint(1, 1), ETDTowerType::Archerfish, true);
+		G()->TryPlaceTower(At + FIntPoint(1, -1), ETDTowerType::Archerfish, true);
+		G()->TryPlaceTower(At + FIntPoint(6, 3), ETDTowerType::Archerfish, true);
+	});
+	auto Asleep = [G]()
+	{
+		int32 Count = 0;
+		for (const ATDTower* Tower : G()->GetGrid()->GetTowers())
+		{
+			Count += Tower && Tower->IsLulled();
+		}
+		return Count;
+	};
+	Shot(TEXT("gloom angler"), ETDEnemyType::Anglerfish, 800.0f);
+	WaitFor(TEXT("Gloom Angler: lulls the towers near it"), [Asleep]() { return Asleep() == 2; }, 9.0f);
+	Wait(0.3f);
+	Shot(TEXT("gloom angler lull"), ETDEnemyType::Anglerfish, 800.0f);
+	WaitFor(TEXT("Gloom Angler: the towers wake up"), [Asleep]() { return Asleep() == 0; }, 4.0f);
+	Clear();
+
+	Spawn(ETDEnemyType::Megalodon);
+	Wait(2.0f);
+	Do(TEXT("cruising speed"), [Find, Mark]() { *Mark = Find(ETDEnemyType::Megalodon)->GetCurrentSpeed(); });
+	Shot(TEXT("megalodon"), ETDEnemyType::Megalodon, 800.0f);
+	WaitFor(TEXT("Megalodon: charges"), [Find]() { ATDEnemy* E = Find(ETDEnemyType::Megalodon); return E && E->IsCharging(); }, 9.0f);
+	Wait(0.7f);
+	Check(TEXT("Megalodon: much faster while charging"), [Find, Mark]() { ATDEnemy* E = Find(ETDEnemyType::Megalodon); return E && E->GetCurrentSpeed() > *Mark * 2.0f; });
+	Shot(TEXT("megalodon charging"), ETDEnemyType::Megalodon, 800.0f);
+	Clear();
+
+	// the boss waves as they are released
+	for (const int32 Number : { 25, 50, 75 })
+	{
+		Do(TEXT("boss wave"), [G, Number]() { G()->DebugSetWave(Number - 1); G()->ReleaseNextWave(); });
+		Wait(2.0f);
+		Do(TEXT("boss wave shot"), [WeakPC, Number]()
+		{
+			UE_LOG(LogAquaticTowerDefense, Display, TEXT("UITEST SHOT: wave %d"), Number);
+			WeakPC->ConsoleCommand(TEXT("Shot showui"));
+		});
+		Wait(1.0f);
+	}
+	Do(TEXT("quit"), [this]()
+	{
+		UE_LOG(LogAquaticTowerDefense, Display, TEXT("UITEST SUMMARY: %d passed, %d failed%s%s"), Passed, Failed, Failures.Num() > 0 ? TEXT(" -> ") : TEXT(""), *FString::Join(Failures, TEXT(", ")));
+		FPlatformMisc::RequestExit(false);
+	});
 }
 
 void FTDUITest::Do(const FString& Name, TFunction<void()> Action)
@@ -712,8 +945,16 @@ void FTDUITest::BuildScript()
 		return Grid()->GetVisibleRangeCount() == 1 && FMath::IsNearlyEqual(Grid()->GetFirstRangeTiles(), TD::TowerRange(ETDTowerType::Archerfish, 1), 0.05f)
 			&& Grid()->GetTintedTileCount() > 0;
 	});
+	auto FacesEntrance = [](const ATDTower* T, const FIntPoint& Cell)
+	{
+		const float Yaw = (TD::CellToWorld(TD::NearestSpawnCell(Cell)) - TD::CellToWorld(Cell)).Rotation().Yaw;
+		return T && FMath::Abs(FMath::FindDeltaAngleDegrees(T->GetFacingYaw(), Yaw)) < 1.0f;
+	};
+	Check(TEXT("placement ghost faces the entrance"), [Grid, FacesEntrance]() { return FacesEntrance(Grid()->GetGhost(), FIntPoint(11, 4)); });
 	Do(TEXT("place archerfish at (11,4)"), [ClickCell]() { ClickCell(FIntPoint(11, 4)); });
 	Check(TEXT("archerfish placed"), [TowerAt]() { return TowerAt(FIntPoint(11, 4)) && TowerAt(FIntPoint(11, 4))->GetTowerType() == ETDTowerType::Archerfish; });
+
+	Check(TEXT("placed archerfish faces the entrance"), [TowerAt, FacesEntrance]() { return FacesEntrance(TowerAt(FIntPoint(11, 4)), FIntPoint(11, 4)); });
 
 	// ---------------- building a tower straight onto a wall ----------------
 	static int32 RouteBeforeWallBuild = 0;
@@ -779,6 +1020,7 @@ void FTDUITest::BuildScript()
 	Check(TEXT("first click only arms the form"), [P, TowerAt]() { return TowerAt(FIntPoint(11, 4))->GetForm() == 0 && P()->GetArmedForm() == 1; });
 	Do(TEXT("click Twin Archers again"), [Click]() { Click(EB::ChooseForm, 1); });
 	Check(TEXT("archerfish became the Twin Archers"), [TowerAt]() { return TowerAt(FIntPoint(11, 4))->GetForm() == 1 && !TowerAt(FIntPoint(11, 4))->CanChooseForm(); });
+	Check(TEXT("the new form still faces the entrance"), [TowerAt, FacesEntrance]() { return FacesEntrance(TowerAt(FIntPoint(11, 4)), FIntPoint(11, 4)); });
 	Do(TEXT("click Stats tab"), [Click]() { Click(EB::Tab, 0); });
 	Check(TEXT("stats tab shown"), [P]() { return P()->GetPanelTab() == 0; });
 	Do(TEXT("add a jellyfish, deselect, hold Alt"), [G, WeakPC]()
@@ -1230,18 +1472,25 @@ namespace
 		return Total;
 	}
 
+	/** Every lane's route, one after the other (a tile two lanes share counts for both) */
 	void CurrentRoute(const ATDGrid* Grid, TArray<FIntPoint>& OutRoute)
 	{
-		TArray<int32> Field;
-		Field.SetNum(TD::Cols * TD::Rows);
-		for (int32 Y = 0; Y < TD::Rows; ++Y)
+		OutRoute.Reset();
+		for (int32 Lane = 0; Lane < TD::LaneCount(); ++Lane)
 		{
-			for (int32 X = 0; X < TD::Cols; ++X)
-			{
-				Field[TD::CellIndex(FIntPoint(X, Y))] = Grid->GetDistance(FIntPoint(X, Y));
-			}
+			OutRoute.Append(Grid->GetRoute(Lane));
 		}
-		TD::TraceRoute(Field, OutRoute);
+	}
+
+	void TraceRoutes(const FTDLaneFields& Fields, TArray<FIntPoint>& OutRoute)
+	{
+		OutRoute.Reset();
+		TArray<FIntPoint> LaneRoute;
+		for (int32 Lane = 0; Lane < Fields.Num(); ++Lane)
+		{
+			TD::TraceRoute(Fields[Lane], LaneRoute, Lane);
+			OutRoute.Append(LaneRoute);
+		}
 	}
 }
 
@@ -1288,8 +1537,15 @@ void FTDSim::PickBoon()
 		ETDBoon::DeepPockets, ETDBoon::TreasureCurrents, ETDBoon::LuckyFind, ETDBoon::CoralMasons,
 	};
 	ATDGameMode* M = GM(PC.Get());
-	const TArray<int32> Offer = M->GetBoonOffer();
 	int32 Pick = INDEX_NONE;
+	// -ATDSimBoon=N (an ETDBoon number) puts that boon in the first offer and takes it, to test boons that rarely come up
+	int32 Forced = INDEX_NONE;
+	if (FParse::Value(FCommandLine::Get(), TEXT("ATDSimBoon="), Forced) && Forced >= 0 && Forced < TD::BoonCount && !TD::Run().Has((ETDBoon)Forced))
+	{
+		M->DebugSetLastOffer(Forced);
+		Pick = Forced;
+	}
+	const TArray<int32> Offer = M->GetBoonOffer();
 	// -ATDSimCursed takes a cursed boon whenever one is on offer, to test what the curses do to a run
 	if (FParse::Param(FCommandLine::Get(), TEXT("ATDSimCursed")))
 	{
@@ -1331,12 +1587,13 @@ void FTDSim::SampleDanger()
 {
 	ATDGameMode* M = GM(PC.Get());
 	const ATDGrid* Grid = M->GetGrid();
-	const float RouteLength = FMath::Max(1.0f, (float)Grid->GetRouteLength());
-	const float FlightLength = FMath::Max(1.0f, FVector::Dist2D(TD::CellToWorld(TD::SpawnCell()), TD::CellToWorld(TD::GoalCell())) / TD::TileSize);
 	for (const ATDEnemy* Enemy : M->GetEnemies())
 	{
 		if (Enemy && !Enemy->IsDying())
 		{
+			const int32 Lane = Enemy->GetLane();
+			const float RouteLength = FMath::Max(1.0f, (float)Grid->GetLaneLength(Lane));
+			const float FlightLength = FMath::Max(1.0f, FVector::Dist2D(TD::CellToWorld(TD::SpawnCell(Lane)), TD::CellToWorld(TD::GoalCell(Lane))) / TD::TileSize);
 			const float Share = 1.0f - Enemy->GetGoalDistance() / (Enemy->IsFlying() ? FlightLength : RouteLength);
 			WaveDanger = FMath::Max(WaveDanger, FMath::Clamp(Share, 0.0f, 1.0f));
 		}
@@ -1355,10 +1612,11 @@ void FTDSim::BuildAdaptive()
 		NaturalPath = Grid->GetRouteLength();
 	}
 
-	// the tiles under the swimmers' straight line from the trench to the reef
+	// the tiles under the swimmers' straight lines from trench to reef
 	TArray<FIntPoint> Flight;
+	for (int32 Lane = 0; Lane < TD::LaneCount(); ++Lane)
 	{
-		const FVector2D From(TD::SpawnCell()), To(TD::GoalCell());
+		const FVector2D From(TD::SpawnCell(Lane)), To(TD::GoalCell(Lane));
 		const int32 Steps = FMath::CeilToInt(FVector2D::Distance(From, To) * 2.0f);
 		for (int32 i = 0; i <= Steps; ++i)
 		{
@@ -1400,7 +1658,7 @@ void FTDSim::BuildAdaptive()
 		// best tile for the next tower; ties go to tiles off the route so the maze isn't cut short
 		FIntPoint TowerCell(-1, -1);
 		float TowerScore = -1.0f;
-		TArray<int32> NewField;
+		FTDLaneFields NewField;
 		TArray<FIntPoint> NewRoute;
 		for (int32 Y = 0; Y < TD::Rows; ++Y)
 		{
@@ -1416,7 +1674,7 @@ void FTDSim::BuildAdaptive()
 				const TArray<FIntPoint>* After = &Route;
 				if (bOnRoute)
 				{
-					TD::TraceRoute(NewField, NewRoute);
+					TraceRoutes(NewField, NewRoute);
 					After = &NewRoute;
 				}
 
@@ -1456,7 +1714,7 @@ void FTDSim::BuildAdaptive()
 		// best wall: score = coverage gain + 3 x route tiles added, +1 when it extends a wall line, rock or the
 		// board edge (so walls form serpentines instead of scattered blocks). Only walls that lengthen the
 		// route count; a tile off the route can't change it, so only route tiles are tried.
-		const int32 PathBefore = FMath::Max(0, Route.Num() - 1);
+		const int32 PathBefore = FMath::Max(0, Route.Num() - TD::LaneCount());
 		FIntPoint WallCell(-1, -1);
 		float WallScore = 0.0f;
 		if (Attackers.Num() >= 3 && Walls < MaxWallShare * TD::Cols * TD::Rows && PathBefore < MazeTarget * NaturalPath)
@@ -1467,8 +1725,8 @@ void FTDSim::BuildAdaptive()
 				{
 					continue;
 				}
-				TD::TraceRoute(NewField, NewRoute);
-				const int32 PathGain = FMath::Max(0, NewRoute.Num() - 1) - PathBefore;
+				TraceRoutes(NewField, NewRoute);
+				const int32 PathGain = FMath::Max(0, NewRoute.Num() - TD::LaneCount()) - PathBefore;
 				const int32 CoverGain = RouteCoverage(NewRoute, Attackers) - BaseCoverage;
 				const float Score = CoverGain + 3.0f * PathGain + (ExtendsLine(Grid, Cell) ? 1.0f : 0.0f);
 				if (PathGain > 0 && Score > WallScore)
@@ -1745,11 +2003,11 @@ void FTDSim::LogBoard(const TCHAR* Label)
 			const FIntPoint Cell(X, Y);
 			const ATDTower* Tower = Grid->GetTowerAt(Cell);
 			TCHAR C = TEXT(' ');
-			if (Cell == TD::SpawnCell())
+			if (TD::IsSpawnCell(Cell))
 			{
 				C = TEXT('X');
 			}
-			else if (Cell == TD::GoalCell())
+			else if (TD::IsGoalCell(Cell))
 			{
 				C = TEXT('G');
 			}
@@ -1835,12 +2093,48 @@ void FTDSim::LogWave(int32 WaveNumber)
 	UE_LOG(LogAquaticTowerDefense, Display, TEXT("SIM wave %2d: lives %2d  pearls %5d  towers %2d (+%d walls)  avg level %.1f  max level %d  path %d  danger %.0f%%  lost %d"),
 		WaveNumber, M->GetLives(), M->GetPearls(), Attack, M->GetGrid()->GetTowers().Num() - Attack, Attack > 0 ? LevelSum / Attack : 0.0f, MaxLevel,
 		M->GetGrid()->GetRouteLength(), 100.0f * WaveDanger, WaveLivesStart >= 0 ? FMath::Max(0, WaveLivesStart - M->GetLives()) : 0);
+	// which creatures got through so far, so a lost wave can be traced to one kind
+	FString Leaks;
+	for (int32 i = 0; i < M->GetLeaksByType().Num(); ++i)
+	{
+		if (M->GetLeaksByType()[i] > 0)
+		{
+			Leaks += FString::Printf(TEXT("  %s %d"), TD::Enemy((ETDEnemyType)i).Name, M->GetLeaksByType()[i]);
+		}
+	}
+	UE_LOG(LogAquaticTowerDefense, Display, TEXT("SIM   leaks so far:%s"), Leaks.IsEmpty() ? TEXT("  none") : *Leaks);
 	WaveDanger = 0.0f;
 	WaveLivesStart = M->GetLives();
 }
 
+void FTDSim::CheckStall()
+{
+	const ATDGameMode* M = GM(PC.Get());
+	const float Now = M->GetWorld()->GetTimeSeconds();
+	if (StallWave != LastLoggedWave)
+	{
+		StallWave = LastLoggedWave;
+		StallFrom = Now;
+	}
+	if (Now - StallFrom < 400.0f)
+	{
+		return;
+	}
+	StallFrom = Now;
+	int32 Shown = 0;
+	for (const ATDEnemy* Enemy : M->GetEnemies())
+	{
+		if (Enemy && Enemy->IsAlive() && Shown++ < 8)
+		{
+			UE_LOG(LogAquaticTowerDefense, Warning, TEXT("SIM STALL after wave %d: %s at (%d,%d), health %.0f of %.0f, speed %.2f, %.1f tiles to go"), LastLoggedWave, *Enemy->GetDisplayName(),
+				Enemy->GetCurrentCell().X, Enemy->GetCurrentCell().Y, Enemy->GetHealth(), Enemy->GetMaxHealth(), Enemy->GetCurrentSpeed(), Enemy->GetGoalDistance());
+		}
+	}
+}
+
 void FTDSim::SamplePerformance(float RealDeltaTime)
 {
+	CheckStall();
 	const float FrameMs = RealDeltaTime * 1000.0f;
 	FrameMsSum += FrameMs;
 	GameMsSum += FPlatformTime::ToMilliseconds(GGameThreadTime);

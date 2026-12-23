@@ -25,6 +25,8 @@ enum class ETDStatus : uint8
 	Stun,
 	ArmorUp,		// cuttlefish aura
 	ArmorDown,		// acid vent aura
+	Healing,		// cleaner shrimp aura
+	Withdrawn,		// Elder Nautilus in its shell
 	Count
 };
 
@@ -60,7 +62,7 @@ public:
 	ATDEnemy();
 
 	/** Sets up stats and visuals. Must be called right after spawning. */
-	void InitEnemy(ETDEnemyType InType, float HealthMultiplier, int32 InWave, ATDGrid* InGrid);
+	void InitEnemy(ETDEnemyType InType, float HealthMultiplier, int32 InWave, ATDGrid* InGrid, int32 InLane = 0);
 
 	/** Turns this enemy into a smaller, faster copy of a splitting parent, continuing from its position */
 	void InitAsSplit(const ATDEnemy* Parent);
@@ -81,7 +83,7 @@ public:
 	static constexpr float ShieldedShieldFraction = 0.5f;
 
 	/** Abyssal Kraken: health multiplier over a regular kraken of the same wave, its shield (share of max health) and extra armor */
-	static constexpr float TitanHealthFactor = 4.0f;
+	static constexpr float TitanHealthFactor = 3.4f;
 	static constexpr float TitanShieldFraction = 0.05f;
 	static constexpr float TitanArmorBonus = 20.0f;
 
@@ -104,6 +106,36 @@ public:
 	bool IsFlying() const { return GetDef().bFlying; }
 	bool IsAlive() const { return !bFinished && Health > 0.0f; }
 
+	/** Towers can aim at it and hit it: alive and not a buried Horseshoe Crab (poison and auras still reach that one) */
+	bool IsTargetable() const { return IsAlive() && !IsBuried(); }
+	bool IsBuried() const { return bAbilityOn && Type == ETDEnemyType::HorseshoeCrab; }
+	bool IsWithdrawn() const { return bAbilityOn && Type == ETDEnemyType::Nautilus; }
+	bool IsCharging() const { return bAbilityOn && Type == ETDEnemyType::Megalodon; }
+
+	// ---- what the later creatures do (seconds, tiles, shares) ----
+
+	/** Horseshoe Crab: time on the sand, then time under it */
+	static constexpr float BurrowEvery = 3.5f;
+	static constexpr float BurrowSeconds = 2.0f;
+	/** Cleaner Shrimp: share of max health healed per second (the strongest aura counts), less on bosses and elites */
+	static constexpr float HealShare = 0.03f;
+	static constexpr float HealBossShare = 0.004f;
+	/** The most one creature is ever healed, as a share of its max health: without a limit a crowd that slows and stuns hold in place could outheal the towers for good, and the wave would never end */
+	static constexpr float HealLimit = 0.5f;
+	/** Parrotfish: once in its life, slows, stuns and poison slide off for this long, from the first one that lands */
+	static constexpr float SlipSeconds = 1.5f;
+	/** Elder Nautilus: time out of its shell, time inside, and the damage that still gets through */
+	static constexpr float WithdrawEvery = 7.0f;
+	static constexpr float WithdrawSeconds = 2.5f;
+	static constexpr float WithdrawDamage = 0.25f;
+	/** Gloom Angler: how often the lure flashes */
+	static constexpr float LullEvery = 7.0f;
+	/** Megalodon: seconds between charges (unhurt and nearly dead), their length and speed */
+	static constexpr float ChargeEvery = 7.0f;
+	static constexpr float ChargeEveryHurt = 3.0f;
+	static constexpr float ChargeSeconds = 1.6f;
+	static constexpr float ChargeSpeed = 2.4f;
+
 	/** Killed: plays the death animation as a visual-only remnant (already out of the game's creature list), then goes */
 	void StartDying();
 	bool IsDying() const { return bDying; }
@@ -111,6 +143,9 @@ public:
 	float GetMaxHealth() const { return MaxHealth; }
 	bool IsSlowed() const { return SlowTime > 0.0f || AuraSlow < 1.0f; }
 	int32 GetWave() const { return Wave; }
+
+	/** Which of the map's lanes it follows (its trench and reef) */
+	int32 GetLane() const { return Lane; }
 
 	/** Base armor at this wave (without auras) */
 	float GetBaseArmor() const;
@@ -178,6 +213,7 @@ public:
 		AuraSlow = 1.0f;
 		bMethane = false;
 		BurnShare = 0.0f;
+		HealRate = 0.0f;
 		// Sulfur Plume: armor it cut stays off for a while after the creature leaves the aura
 		if (SulfurTime > 0.0f)
 		{
@@ -186,6 +222,8 @@ public:
 	}
 	void ApplyArmorAura(float Amount) { ArmorAura.Add(Amount); }
 	void ApplySlowAura(float Factor) { AuraSlow = FMath::Min(AuraSlow, Factor); }
+	/** Cleaner Shrimp: heals a share of max health per second while near one */
+	void ApplyHealAura() { HealRate = IsBossOrElite() ? HealBossShare : HealShare; }
 
 	// advanced vent auras
 	/** Methane Seep: a slowed creature in the aura takes more damage */
@@ -205,8 +243,27 @@ protected:
 	void TickEffects(float DeltaTime);
 	void ReachGoal();
 
+	/** Burrowing, withdrawing, charging and the lure: each runs on AbilityTime */
+	void TickAbility(float DeltaTime);
+	void TickHealing(float DeltaTime);
+
+	bool bAbilityOn = false;
+	/** Seconds until the ability switches on or off */
+	float AbilityTime = 0.0f;
+	/** 0..1, how far the body has eased into it (buried, withdrawn, mid-charge, or the lure's flash fading) */
+	float AbilityPose = 0.0f;
+	float DigPuffTime = 0.0f;
+	float HealRate = 0.0f;
+	/** Healed so far, as a share of max health (see HealLimit) */
+	float HealedShare = 0.0f;
+	/** When its slippery scales stop working; below zero until something first lands */
+	double SlipUntil = -1.0;
+	/** Parrotfish: true while a slow, stun or poison slides off (the first one starts the clock) */
+	bool SlipsFree();
+
 	ETDEnemyType Type = ETDEnemyType::Crab;
 	int32 Wave = 0;
+	int32 Lane = 0;
 	float Health = 1.0f;
 	float MaxHealth = 1.0f;
 
@@ -216,6 +273,10 @@ protected:
 
 	UPROPERTY()
 	TObjectPtr<UStaticMeshComponent> ShieldBubble;
+
+	/** The dark disc on the ground under the creature */
+	UPROPERTY()
+	TObjectPtr<UStaticMeshComponent> ShadowBlob;
 	bool bFinished = false;
 
 	// sea star splitting
@@ -282,6 +343,9 @@ protected:
 	TArray<float> LimbYaws;
 	/** Where each limb sits on its parent at rest (the model's pivot offsets) */
 	TArray<FVector> LimbRest;
+
+	/** Where a section of the Megalodon's rear body (or its tail fin) sits in a swing of the tail */
+	FTransform SharkTailPose(int32 Index, float Phase, float Amount) const;
 
 	/** Poses shock eel segment Index on a sideways wave (WavePhase - Index * PhaseStep, amplitude growing towards the tail), turned
 	 *  to follow the wave's curve, and Height above its rest */

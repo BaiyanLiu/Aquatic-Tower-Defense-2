@@ -27,7 +27,8 @@ public:
 class FTDUITest : public FTDDevTask
 {
 public:
-	explicit FTDUITest(ATDPlayerController* InPC);
+	/** bCreatures: the script for the later creatures' abilities in place of the interface one */
+	explicit FTDUITest(ATDPlayerController* InPC, bool bCreatures = false);
 	virtual bool Tick(float RealDeltaTime) override;
 
 private:
@@ -47,6 +48,7 @@ private:
 	void Wait(float Seconds);
 
 	void BuildScript();
+	void BuildCreatureScript();
 	void Report(const FString& Name, bool bPassed, const FString& Extra = FString());
 
 	TWeakObjectPtr<ATDPlayerController> PC;
@@ -104,6 +106,10 @@ private:
 	float WaveDanger = 0.0f;
 	int32 WaveLivesStart = -1;
 	int32 LastLoggedWave = 0;
+	/** Logs what the creatures are doing when a wave drags on for minutes of game time */
+	void CheckStall();
+	int32 StallWave = -1;
+	float StallFrom = 0.0f;
 	float BuildTimer = 0.0f;
 	double StartTime = 0.0;
 
@@ -161,6 +167,24 @@ private:
 	float CompareTime = 0.0f;
 	TArray<float> FrameTimes;
 	double Frames = 0.0, FrameMs = 0.0, GameMs = 0.0, RenderMs = 0.0, GpuMs = 0.0, DrawCalls = 0.0, Primitives = 0.0, WorstMs = 0.0;
+};
+
+/** Films one creature on the board (see ATDFilm) */
+class FTDFilm : public FTDDevTask
+{
+public:
+	FTDFilm(ATDPlayerController* InPC, const FString& InCreature, float InSeconds) : PC(InPC), Creature(InCreature), Seconds(InSeconds) {}
+	virtual bool Tick(float RealDeltaTime) override;
+
+private:
+	TWeakObjectPtr<ATDPlayerController> PC;
+	FString Creature;
+	float Seconds = 6.0f;
+	TWeakObjectPtr<class ATDEnemy> Star;
+	TWeakObjectPtr<class ACameraActor> Camera;
+	FVector LookAt = FVector::ZeroVector;
+	int32 Step = 0;
+	int32 Frame = 0;
 };
 
 /** Model gallery: models as the game builds them, laid out away from the board, one screenshot per page */

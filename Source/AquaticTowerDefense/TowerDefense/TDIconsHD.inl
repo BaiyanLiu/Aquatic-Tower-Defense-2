@@ -38,9 +38,11 @@
 		}
 	}
 
-	/** A glossy cartoon eye: white ball, coloured iris, pupil, two catch lights. Look is the pupil offset (units of R). */
-	void HDEye(FPainter& P, FV C, float R, const FLinearColor& Iris, FV Look = FV(0.0f, 0.0f), float IrisScale = 0.62f)
+	/** A glossy cartoon eye: white ball, coloured iris, pupil, two catch lights. Look is the pupil offset (units of R).
+	 *  Down is the way the face's chin points and Flip = -1 mirrors the catch lights, so a pair on a tilted face matches. */
+	void HDEye(FPainter& P, FV C, float R, const FLinearColor& Iris, FV Look = FV(0.0f, 0.0f), float IrisScale = 0.62f, FV Down = FV(0.0f, 1.0f), float Flip = 1.0f)
 	{
+		const FV Right = FV(Down.Y, -Down.X) * Flip;
 		P.Ball(C, R, Hex(0xF6FAFC), 0.3f);
 		FClip Clip(P, [C, R](FV Q) { return SdCircle(Q, C, R); });
 		const FV I = C + Look * R;
@@ -52,20 +54,26 @@
 			P.MCapsule(I + Dir * R * IrisScale * 0.5f, I + Dir * R * IrisScale * 0.9f, R * 0.025f, Alpha(Tone(Iris, 1.5f), 0.45f));
 		}
 		P.MCircle(I, R * IrisScale * 0.52f, Hex(0x081014));
-		P.MEllipse(C + FV(0.0f, R * 0.55f), R * 0.9f, R * 0.4f, Hex(0x5A7080, 0.18f), R * 0.25f);
-		P.MCircle(I + FV(-R * 0.22f, -R * 0.24f), R * 0.17f, Hex(0xFFFFFF, 0.95f));
-		P.MCircle(I + FV(R * 0.2f, R * 0.2f), R * 0.07f, Hex(0xFFFFFF, 0.7f));
+		P.Mark([C, R, Down, Right](FV Q)
+		{
+			const FV L = Q - C - Down * (R * 0.55f);
+			return SdEllipse(FV(FV::DotProduct(L, Right), FV::DotProduct(L, Down)), FV(0.0f, 0.0f), R * 0.9f, R * 0.4f);
+		}, Hex(0x5A7080, 0.18f), R * 0.25f);
+		P.MCircle(I - Right * (R * 0.22f) - Down * (R * 0.24f), R * 0.17f, Hex(0xFFFFFF, 0.95f));
+		P.MCircle(I + Right * (R * 0.2f) + Down * (R * 0.2f), R * 0.07f, Hex(0xFFFFFF, 0.7f));
 	}
 
 	/**
 	 *  An angry glare over an eye: a heavy lid slanting down towards the inner side (Inner = +1 or -1 in X),
 	 *  with a dark lash edge, and a raised brow ridge above it angled the same way.
+	 *  Down is the way the face's chin points: for a face drawn at an angle, both lids then tilt with it and stay mirrored.
 	 */
-	void HDAngryLid(FPainter& P, FV C, float R, float Inner, const FLinearColor& Skin, float Slant = 0.75f, float Drop = 0.05f)
+	void HDAngryLid(FPainter& P, FV C, float R, float Inner, const FLinearColor& Skin, float Slant = 0.75f, float Drop = 0.05f, FV Down = FV(0.0f, 1.0f))
 	{
-		const auto Lid = [C, R, Inner, Slant, Drop](FV Q)
+		const FV Right(Down.Y, -Down.X);
+		const auto Lid = [C, R, Inner, Slant, Drop, Down, Right](FV Q)
 		{
-			const FV L = Q - C;
+			const FV L(FV::DotProduct(Q - C, Right), FV::DotProduct(Q - C, Down));
 			// the lid edge: a line that sinks towards the inner corner
 			const float Edge = (L.Y - (-R * Drop + Inner * L.X * Slant)) / FMath::Sqrt(1.0f + Slant * Slant);
 			return FMath::Max(SdCircle(Q, C, R * 1.02f), Edge);
@@ -78,15 +86,15 @@
 		}
 		{
 			FClip Clip(P, [C, R](FV Q) { return SdCircle(Q, C, R * 1.02f); });
-			P.Mark([C, R, Inner, Slant, Drop](FV Q)
+			P.Mark([C, R, Inner, Slant, Drop, Down, Right](FV Q)
 			{
-				const FV L = Q - C;
+				const FV L(FV::DotProduct(Q - C, Right), FV::DotProduct(Q - C, Down));
 				return FMath::Abs((L.Y - (-R * Drop + Inner * L.X * Slant)) / FMath::Sqrt(1.0f + Slant * Slant)) - R * 0.07f;
 			}, Hex(0x10080A, 0.95f));
 		}
 		// the brow: a thick wedge over the eye, low and heavy on the inner side
-		const FV In = C + FV(Inner * R * 1.05f, -R * 0.55f), Out = C + FV(-Inner * R * 1.1f, -R * 1.45f);
-		const TArray<FV> Brow = Smooth({ Out, (In + Out) * 0.5f + FV(0.0f, -R * 0.12f), In });
+		const FV In = C + Right * (Inner * R * 1.05f) - Down * (R * 0.55f), Out = C - Right * (Inner * R * 1.1f) - Down * (R * 1.45f);
+		const TArray<FV> Brow = Smooth({ Out, (In + Out) * 0.5f - Down * (R * 0.12f), In });
 		P.Fill([Brow, R](FV Q) { return SdRibbon(Q, Brow, R * 0.18f, R * 0.34f); }, Tone(Skin, 0.6f));
 	}
 
@@ -1009,6 +1017,405 @@
 		HDLightning(P, FV(0.36f, 0.24f), FV(0.3f, 0.06f), 733, 0.004f);
 	}
 
+	/** A fang from Base to Tip, thick at the root */
+	void HDFang(FPainter& P, FV Base, FV Tip, float R)
+	{
+		const FV N = FV(-(Tip - Base).Y, (Tip - Base).X).GetSafeNormal() * R;
+		// painted flat, ivory with one shaded side: a shape this small is all bevel when it's lit, and looks like chrome
+		const FV Rim = N.GetSafeNormal() * 0.006f, Over = (Tip - Base).GetSafeNormal() * 0.012f;
+		P.MPoly({ Base - N - Rim, Base + N + Rim, Tip + Over }, Hex(0x3A1018, 0.85f));
+		P.MPoly({ Base - N, Base + N, Tip }, Hex(0xFFFBEA));
+		P.MPoly({ Base + N * 0.2f, Base + N, Tip }, Hex(0xD9CDB0));
+	}
+
+	void HDHorseshoeCrab(FPainter& P)
+	{
+		const FLinearColor Shell = Hex(0xA8823C), Deep = Hex(0x4E3818), Pale = Hex(0xE8C880);
+		// seen from above, crawling down to the left: tail spike, toothed rear shield, then the great front shield over both
+		const FV Dir = FV(-0.55f, 0.6f).GetSafeNormal(), Side(-Dir.Y, Dir.X);
+		const FV Front(0.4f, 0.57f);
+		auto At = [=](float Along, float Across) { return Front + Dir * Along + Side * Across; };
+		{
+			const TArray<FV> Tail = Smooth({ At(-0.38f, 0.0f), At(-0.55f, 0.012f), At(-0.74f, -0.01f) });
+			P.Fill([&Tail](FV Q) { return SdRibbon(Q, Tail, 0.03f, 0.004f); }, Tone(Shell, 0.75f));
+		}
+		for (int32 k = 0; k < 5; ++k)
+		{
+			for (const float F : { -1.0f, 1.0f })
+			{
+				P.Capsule(At(-0.2f - k * 0.045f, F * (0.19f - k * 0.02f)), At(-0.27f - k * 0.045f, F * (0.245f - k * 0.022f)), 0.009f, Pale);
+			}
+		}
+		const TArray<FV> RearPts = Smooth({ At(-0.08f, -0.2f), At(-0.24f, -0.21f), At(-0.4f, -0.09f), At(-0.43f, 0.0f), At(-0.4f, 0.09f), At(-0.24f, 0.21f), At(-0.08f, 0.2f) }, true, 5);
+		const auto Rear = [&RearPts](FV Q) { return SdPoly(Q, RearPts); };
+		const TArray<FV> ShieldPts = Smooth({ At(0.3f, 0.0f), At(0.25f, -0.18f), At(0.08f, -0.31f), At(-0.12f, -0.32f), At(-0.24f, -0.3f), At(-0.13f, -0.2f), At(-0.11f, 0.0f), At(-0.13f, 0.2f), At(-0.24f, 0.3f), At(-0.12f, 0.32f), At(0.08f, 0.31f), At(0.25f, 0.18f) }, true, 5);
+		const auto Shield = [&ShieldPts](FV Q) { return SdPoly(Q, ShieldPts); };
+		{
+			FWith With(P);
+			P.Look.Dome = 0.16f;
+			P.Look.Spec = 0.5f;
+			P.Look.Grain = 0.05f;
+			P.Fill(Rear, Tone(Shell, 0.85f));
+		}
+		{
+			FClip Clip(P, Rear);
+			for (int32 k = 0; k < 4; ++k)
+			{
+				P.MEllipse(At(-0.17f - k * 0.06f, 0.0f), 0.016f - k * 0.002f, 0.016f - k * 0.002f, Alpha(Pale, 0.55f), 0.006f);	// blunt spines down the ridge
+			}
+			for (int32 k = 0; k < 5; ++k)
+			{
+				for (const float F : { -1.0f, 1.0f })
+				{
+					P.MCircle(At(-0.16f - k * 0.05f, F * 0.075f), 0.011f, Alpha(Deep, 0.8f));
+				}
+			}
+			Speckle(P, FV(0.3f, 0.1f), FV(0.95f, 0.75f), 80, 0.002f, 0.005f, Alpha(Deep, 0.5f), 801);
+		}
+		{
+			FWith With(P);
+			P.Look.Dome = 0.24f;
+			P.Look.Spec = 0.65f;
+			P.Look.Grain = 0.05f;
+			P.Fill(Shield, Shell);
+		}
+		{
+			FClip Clip(P, Shield);
+			P.Mark([&Shield](FV Q) { return FMath::Abs(Shield(Q) + 0.012f) - 0.009f; }, Alpha(Pale, 0.75f));
+			P.Mark([&Shield](FV Q) { return FMath::Abs(Shield(Q) + 0.032f) - 0.005f; }, Alpha(Deep, 0.55f));
+			// a ridge down the middle, tapering out towards the front, and a fold on each side behind the eye
+			const TArray<FV> Ridge = { At(-0.1f, 0.0f), At(0.02f, 0.0f), At(0.14f, 0.0f) };
+			P.Mark([&Ridge](FV Q) { return SdRibbon(Q, Ridge, 0.016f, 0.002f); }, Alpha(Deep, 0.45f), 0.008f);
+			P.Mark([&Ridge](FV Q) { return SdRibbon(Q, Ridge, 0.007f, 0.001f); }, Alpha(Pale, 0.6f), 0.004f);
+			for (const float F : { -1.0f, 1.0f })
+			{
+				const TArray<FV> Fold = Smooth({ At(-0.02f, F * 0.2f), At(-0.09f, F * 0.225f), At(-0.16f, F * 0.255f) });
+				P.Mark([&Fold](FV Q) { return SdRibbon(Q, Fold, 0.012f, 0.002f); }, Alpha(Deep, 0.5f), 0.008f);
+			}
+			Speckle(P, FV(0.05f, 0.25f), FV(0.8f, 0.95f), 130, 0.002f, 0.006f, Alpha(Deep, 0.45f), 802);
+			Speckle(P, FV(0.05f, 0.25f), FV(0.8f, 0.95f), 50, 0.003f, 0.006f, Alpha(Pale, 0.5f), 803);
+		}
+		for (const float F : { -1.0f, 1.0f })
+		{
+			const FV Eye = At(0.05f, F * 0.17f);
+			HDEye(P, Eye, 0.042f, Hex(0xC8A030), Dir * 0.25f, 0.6f, Dir, F);
+			HDAngryLid(P, Eye, 0.042f, F, Tone(Shell, 0.75f), 0.6f, 0.05f, Dir);
+		}
+	}
+
+	void HDCleanerShrimp(FPainter& P)
+	{
+		const FLinearColor Red = Hex(0xE02A34), Deep = Hex(0x8E1420), Milk = Hex(0xFFF8EE), Amber = Hex(0xF6C07A);
+		// long white feelers
+		for (const TArray<FV>& Pts : { TArray<FV>{ FV(0.72f, 0.37f), FV(0.86f, 0.2f), FV(0.8f, 0.07f), FV(0.56f, 0.05f) }, TArray<FV>{ FV(0.74f, 0.4f), FV(0.93f, 0.32f), FV(0.96f, 0.16f), FV(0.86f, 0.06f) } })
+		{
+			const TArray<FV> Feeler = Smooth(Pts);
+			P.Fill([&Feeler](FV Q) { return SdRibbon(Q, Feeler, 0.013f, 0.005f); }, Milk);
+		}
+		// walking legs and swimmerets
+		for (int32 k = 0; k < 4; ++k)
+		{
+			// mid-stride: every other leg reaches forward, the rest push back
+			const float X = 0.66f - k * 0.075f, Reach = (k % 2 ? 0.01f : -0.01f) - k * 0.015f;
+			const TArray<FV> Leg = Smooth({ FV(X, 0.52f), FV(X + 0.045f + Reach * 0.5f, 0.68f), FV(X + 0.01f + Reach, 0.79f), FV(X + 0.02f + Reach * 1.5f, 0.89f) });
+			P.Fill([&Leg](FV Q) { return SdRibbon(Q, Leg, 0.02f, 0.005f); }, k % 2 ? Tone(Amber, 0.85f) : Amber);
+		}
+		for (int32 k = 0; k < 4; ++k)
+		{
+			P.Ellipse(FV(0.36f - k * 0.05f, 0.58f + k * 0.035f), 0.019f, 0.05f, Tone(Amber, 0.9f));
+		}
+		// tail fan
+		for (int32 k = 0; k < 4; ++k)
+		{
+			// broad leaves, white towards the rim
+			const float A = 28.0f - k * 34.0f;
+			const FV Root(0.175f, 0.665f), Mid = Root + Spin(FV(-0.075f, 0.0f), A), Tip = Root + Spin(FV(-0.15f, 0.0f), A);
+			const auto Leaf = [=](FV Q) { return SdEllipse(Spin(Q - Mid, -A), FV(0.0f, 0.0f), 0.088f, 0.042f); };
+			P.Fill(Leaf, Red);
+			FClip Clip(P, Leaf);
+			P.MEllipse(Tip, 0.05f, 0.05f, Milk, 0.03f);
+			P.MLine({ Root, FMath::Lerp(Root, Tip, 0.8f) }, 0.004f, Alpha(Deep, 0.6f));
+		}
+		// the arched body, thick at the chest
+		const TArray<FV> Spine = Smooth({ FV(0.76f, 0.42f), FV(0.62f, 0.42f), FV(0.45f, 0.4f), FV(0.29f, 0.5f), FV(0.16f, 0.68f) }, false, 8);
+		const auto Body = [&Spine](FV Q) { return SMin(SdRibbon(Q, Spine, 0.11f, 0.045f), SdEllipse(Q, FV(0.63f, 0.43f), 0.17f, 0.125f), 0.05f); };
+		{
+			FWith With(P);
+			P.Look.Dome = 0.14f;
+			P.Look.Spec = 0.75f;
+			P.Fill(Body, Red);
+		}
+		{
+			FClip Clip(P, Body);
+			TArray<FV> Back, Belly;
+			for (int32 k = 0; k <= 12; ++k)
+			{
+				FV Pos, Tan;
+				Along(Spine, k / 12.0f, Pos, Tan);
+				const FV N(-Tan.Y, Tan.X);
+				const float R = FMath::Lerp(0.115f, 0.045f, k / 12.0f);
+				const float Up = N.Y < 0.0f ? 1.0f : -1.0f;
+				Back.Add(Pos + N * Up * R * 0.72f);
+				Belly.Add(Pos - N * Up * R * 0.8f);
+			}
+			P.MLine(Belly, 0.035f, Alpha(Amber, 0.95f));
+			P.MLine(Back, 0.022f, Milk);
+			for (int32 k = 6; k < 12; ++k)
+			{
+				// the plates of the tail, each rim bowed backwards
+				FV Pos, Tan;
+				Along(Spine, k / 12.0f, Pos, Tan);
+				P.MLine(Smooth({ Back[k] * 1.3f - Belly[k] * 0.3f, Pos + Tan * 0.014f, Belly[k] * 1.3f - Back[k] * 0.3f }), 0.004f, Alpha(Deep, 0.6f));
+			}
+			P.MLine(Smooth({ FV(0.5f, 0.3f), FV(0.475f, 0.42f), FV(0.52f, 0.56f) }), 0.005f, Alpha(Deep, 0.6f));	// the rear edge of the head shield
+		}
+		// rostrum, white-gloved claws
+		P.Poly({ FV(0.74f, 0.35f), FV(0.92f, 0.36f), FV(0.76f, 0.4f) }, Red);
+		for (const float Y : { 0.0f, 0.1f })
+		{
+			const TArray<FV> Arm = Smooth({ FV(0.71f, 0.51f), FV(0.77f, 0.61f + Y), FV(0.87f, 0.56f + Y) });
+			P.Fill([&Arm](FV Q) { return SdRibbon(Q, Arm, 0.018f, 0.014f); }, Red);
+			// little pincers: a palm with two curved fingers
+			const TArray<FV> Upper = Smooth({ FV(0.87f, 0.555f + Y), FV(0.915f, 0.52f + Y), FV(0.97f, 0.535f + Y) });
+			const TArray<FV> Lower = Smooth({ FV(0.87f, 0.565f + Y), FV(0.92f, 0.585f + Y), FV(0.965f, 0.56f + Y) });
+			P.Fill([&Lower](FV Q) { return SdRibbon(Q, Lower, 0.017f, 0.004f); }, Tone(Milk, 0.92f));
+			P.Fill([&Upper](FV Q) { return SdRibbon(Q, Upper, 0.019f, 0.004f); }, Milk);
+		}
+		HDEye(P, FV(0.75f, 0.4f), 0.05f, Hex(0x304048), FV(0.2f, 0.1f), 0.66f);
+	}
+
+	void HDParrotfish(FPainter& P)
+	{
+		const FLinearColor Teal = Hex(0x1EC0B0), Blue = Hex(0x2C78DC), Pink = Hex(0xF4709A), Yellow = Hex(0xF8CC46), Ray = Hex(0x7A2050, 0.7f);
+		HDFin(P, FV(0.24f, 0.5f), { FV(0.16f, 0.34f), FV(0.05f, 0.2f), FV(0.09f, 0.36f), FV(0.11f, 0.5f), FV(0.09f, 0.64f), FV(0.05f, 0.8f), FV(0.16f, 0.66f) }, Yellow, Ray);
+		HDFin(P, FV(0.5f, 0.38f), { FV(0.27f, 0.36f), FV(0.3f, 0.2f), FV(0.42f, 0.13f), FV(0.56f, 0.14f), FV(0.68f, 0.28f) }, Pink, Ray);
+		HDFin(P, FV(0.44f, 0.62f), { FV(0.28f, 0.64f), FV(0.29f, 0.79f), FV(0.42f, 0.82f), FV(0.52f, 0.72f) }, Pink, Ray);
+		const TArray<FV> Outline = Smooth({ FV(0.2f, 0.44f), FV(0.36f, 0.3f), FV(0.55f, 0.22f), FV(0.72f, 0.24f), FV(0.85f, 0.35f), FV(0.9f, 0.49f), FV(0.85f, 0.63f), FV(0.7f, 0.74f), FV(0.52f, 0.75f), FV(0.35f, 0.68f), FV(0.2f, 0.56f) }, true, 6);
+		const auto Body = [&Outline](FV Q) { return SdPoly(Q, Outline); };
+		{
+			FWith With(P);
+			P.Look.Dome = 0.24f;
+			P.Look.Spec = 0.7f;
+			P.Fill(Body, Teal);
+		}
+		{
+			FClip Clip(P, Body);
+			P.MEllipse(FV(0.58f, 0.24f), 0.4f, 0.14f, Blue, 0.1f);
+			P.MEllipse(FV(0.55f, 0.76f), 0.3f, 0.09f, Hex(0x9CF0C4, 0.9f), 0.06f);
+			// pink-edged scales
+			for (int32 Row = 0; Row < 8; ++Row)
+			{
+				for (int32 Col = 0; Col < 8; ++Col)
+				{
+					P.MArc(FV(0.25f + Col * 0.055f + (Row % 2) * 0.027f, 0.3f + Row * 0.055f), 0.034f, 0.005f, -70.0f, 70.0f, Alpha(Pink, 0.85f));
+				}
+			}
+			P.MEllipse(FV(0.76f, 0.6f), 0.11f, 0.075f, Alpha(Yellow, 0.6f), 0.075f);	// a warm blush, not a spot
+			P.MLine(Smooth({ FV(0.62f, 0.36f), FV(0.75f, 0.36f), FV(0.9f, 0.44f) }), 0.011f, Pink);
+			P.MLine(Smooth({ FV(0.62f, 0.5f), FV(0.76f, 0.47f), FV(0.9f, 0.5f) }), 0.011f, Pink);
+		}
+		// the beak, in pink lips
+		P.Ellipse(FV(0.865f, 0.55f), 0.045f, 0.1f, Pink);
+		{
+			const TArray<FV> Upper = Smooth({ FV(0.85f, 0.475f), FV(0.915f, 0.47f), FV(0.965f, 0.51f), FV(0.982f, 0.592f), FV(0.945f, 0.558f), FV(0.86f, 0.556f) }, true, 5);	// hooked over the lower one
+			const TArray<FV> Lower = Smooth({ FV(0.86f, 0.568f), FV(0.95f, 0.575f), FV(0.925f, 0.62f), FV(0.85f, 0.635f) }, true, 5);
+			P.Poly(Upper, Hex(0xF2FAF0));
+			P.Poly(Lower, Hex(0xD8ECE0));
+			for (int32 k = 0; k < 3; ++k)
+			{
+				P.MLine({ FV(0.885f + k * 0.025f, 0.5f), FV(0.89f + k * 0.025f, 0.548f) }, 0.002f, Hex(0x5A9A90, 0.7f));
+			}
+		}
+		HDFin(P, FV(0.63f, 0.55f), { FV(0.55f, 0.48f), FV(0.44f, 0.52f), FV(0.42f, 0.62f), FV(0.52f, 0.67f) }, Yellow, Ray);
+		HDEye(P, FV(0.77f, 0.41f), 0.052f, Hex(0xF08A20), FV(0.2f, 0.15f), 0.66f);
+		HDAngryLid(P, FV(0.77f, 0.41f), 0.052f, 1.0f, Tone(Blue, 0.8f), 0.6f, 0.15f);
+	}
+
+	void HDNautilus(FPainter& P)
+	{
+		const FLinearColor Cream = Hex(0xFAEBD0), Rust = Hex(0xC8481C), Hood = Hex(0xA04E28), Skin = Hex(0xF0B890);
+		const FV Eye(0.41f, 0.41f);	// the middle of the coil
+		// arms first: they reach out of the opening to the right
+		for (int32 k = 0; k < 8; ++k)
+		{
+			const float T = k / 7.0f, A = FMath::Lerp(-24.0f, 58.0f, T);
+			const FV Root = FV(0.66f, 0.62f + T * 0.17f), Dir = Spin(FV(1.0f, 0.0f), A), N(-Dir.Y, Dir.X);
+			const float L = 0.27f + 0.05f * FMath::Sin(k * 2.3f), Curl = k % 2 ? 0.05f : -0.045f;
+			const TArray<FV> Arm = Smooth({ Root - Dir * 0.08f, Root + Dir * L * 0.4f, Root + Dir * L * 0.75f + N * Curl * 0.4f, Root + Dir * L + N * Curl * 1.5f }, false, 6);
+			const auto Shape = [&Arm](FV Q) { return SdRibbon(Q, Arm, 0.03f, 0.009f); };
+			P.Fill(Shape, k % 2 ? Tone(Skin, 0.88f) : Skin);
+			FClip Clip(P, Shape);
+			for (int32 j = 3; j < 14; ++j)
+			{
+				FV Pos, Tan;
+				Along(Arm, j / 14.0f, Pos, Tan);
+				P.MLine({ Pos + FV(-Tan.Y, Tan.X) * 0.03f, Pos - FV(-Tan.Y, Tan.X) * 0.03f }, 0.004f, Hex(0xB85A38, 0.75f));
+			}
+		}
+		// the head, under its hood
+		{
+			FWith With(P);
+			P.Look.Dome = 0.12f;
+			P.Fill([](FV Q) { return SdEllipse(Spin(Q - FV(0.63f, 0.68f), -30.0f), FV(0.0f, 0.0f), 0.13f, 0.165f); }, Skin);
+		}
+		// the shell: a disc whose opening is cut away towards the head
+		// the rim of the opening bows out over the head
+		const auto RimAngle = [](float R) { return 62.0f - 12.0f * FMath::Sin(PI * FMath::Clamp((R - 0.2f) / 0.25f, 0.0f, 1.0f)); };
+		const auto Shell = [Eye, RimAngle](FV Q)
+		{
+			const FV L = Q - Eye;
+			// the radius grows round the coil, largest just above the opening
+			const float A = FMath::Frac((FMath::RadiansToDegrees(FMath::Atan2(L.Y, L.X)) - RimAngle(L.Size())) / 360.0f);
+			// towards the middle the radius evens out, or the jump at the rim would crease the lighting all the way in
+			const float Out = 0.45f * FMath::Pow(2.0f, -A) * (1.0f - 0.07f * FMath::Exp(-A * 60.0f));
+			return (L.Size() - FMath::Lerp(0.36f, Out, FMath::SmoothStep(0.1f, 0.21f, (float)L.Size()))) * 0.85f;	// (the lip's corner is rounded)
+		};
+		{
+			FWith With(P);
+			P.Look.Dome = 0.24f;
+			P.Look.Spec = 0.8f;
+			P.Fill(Shell, Cream);
+		}
+		{
+			FClip Clip(P, Shell);
+			for (int32 k = 0; k < 12; ++k)
+			{
+				const float A = 105.0f + k * 24.0f;
+				const FV D = Spin(FV(1.0f, 0.0f), A), D2 = Spin(FV(1.0f, 0.0f), A - 14.0f);
+				const TArray<FV> Flame = Smooth({ Eye + D * 0.5f, Eye + D2 * 0.28f, Eye + D2 * 0.13f }, false, 5);
+				P.Mark([&Flame](FV Q) { return SdRibbon(Q, Flame, 0.036f, 0.007f); }, Alpha(Rust, 0.95f), 0.006f);
+			}
+			// the inner whorl's seam and the dark eye of the coil
+			TArray<FV> Seam;
+			for (int32 k = 0; k <= 48; ++k)
+			{
+				Seam.Add(Eye + Spin(FV(1.0f, 0.0f), 62.0f - k * 15.0f) * 0.225f * FMath::Pow(2.4f, -k / 24.0f));
+			}
+			P.MLine(Seam, 0.008f, Hex(0x5A2A18, 0.8f));
+			P.MCircle(Eye, 0.05f, Hex(0x2A1814, 0.85f));
+			TArray<FV> Rim;
+			for (int32 k = 0; k <= 10; ++k)
+			{
+				const float R = 0.2f + 0.024f * k;
+				Rim.Add(Eye + Spin(FV(1.0f, 0.0f), RimAngle(R)) * R);
+			}
+			P.Mark([&Rim](FV Q) { return SdRibbon(Q, Rim, 0.022f, 0.022f); }, Hex(0xFFF8E6, 0.9f), 0.012f);	// a thick pale lip
+			P.MEllipse(FV(0.3f, 0.18f), 0.16f, 0.05f, Hex(0xFFFFFF, 0.35f), 0.05f);
+		}
+		{
+			const TArray<FV> Cap = Smooth({ FV(0.57f, 0.55f), FV(0.68f, 0.45f), FV(0.82f, 0.48f), FV(0.88f, 0.6f), FV(0.8f, 0.63f), FV(0.68f, 0.6f) }, true, 6);
+			const auto HoodD = [&Cap](FV Q) { return SdPoly(Q, Cap); };
+			FWith With(P);
+			P.Look.Dome = 0.1f;
+			P.Fill(HoodD, Hood);
+			FClip Clip(P, HoodD);
+			Speckle(P, FV(0.55f, 0.42f), FV(0.9f, 0.66f), 45, 0.005f, 0.012f, Alpha(Cream, 0.8f), 821);
+			Speckle(P, FV(0.55f, 0.42f), FV(0.9f, 0.66f), 45, 0.004f, 0.01f, Hex(0x5A2410, 0.7f), 822);
+		}
+		HDEye(P, FV(0.67f, 0.68f), 0.07f, Hex(0xE8BE48), FV(0.15f, 0.1f), 0.7f);
+		HDAngryLid(P, FV(0.67f, 0.68f), 0.07f, 1.0f, Tone(Hood, 0.9f), 0.5f, 0.2f);
+	}
+
+	void HDAnglerfish(FPainter& P)
+	{
+		const FLinearColor Skin = Hex(0x6E4A78), Deep = Hex(0x35204A), Pale = Hex(0xB88CA0), Lure = Hex(0x9CFFD8), Ray = Hex(0x1E1028, 0.85f);
+		HDFin(P, FV(0.2f, 0.55f), { FV(0.1f, 0.4f), FV(0.04f, 0.36f), FV(0.05f, 0.55f), FV(0.04f, 0.74f), FV(0.1f, 0.7f) }, Deep, Ray);
+		HDFin(P, FV(0.4f, 0.38f), { FV(0.24f, 0.38f), FV(0.24f, 0.22f), FV(0.34f, 0.17f), FV(0.46f, 0.27f) }, Deep, Ray);
+		const TArray<FV> Outline = Smooth({ FV(0.17f, 0.5f), FV(0.3f, 0.34f), FV(0.5f, 0.26f), FV(0.7f, 0.29f), FV(0.86f, 0.4f), FV(0.945f, 0.53f), FV(0.95f, 0.575f), FV(0.915f, 0.635f), FV(0.95f, 0.7f), FV(0.935f, 0.765f), FV(0.85f, 0.86f), FV(0.62f, 0.92f), FV(0.4f, 0.84f), FV(0.24f, 0.68f) }, true, 6);
+		// the mouth: a wide grim crescent, its corners turned down
+		const TArray<FV> Gape = Smooth({ FV(0.42f, 0.76f), FV(0.55f, 0.61f), FV(0.74f, 0.55f), FV(0.97f, 0.57f), FV(0.98f, 0.7f), FV(0.76f, 0.72f), FV(0.58f, 0.75f) }, true, 6);
+		const auto Body = [&Outline](FV Q) { return SdPoly(Q, Outline); };
+		{
+			FWith With(P);
+			P.Look.Dome = 0.24f;
+			P.Look.Spec = 0.45f;
+			P.Look.Grain = 0.06f;
+			P.Fill(Body, Skin);
+		}
+		{
+			FClip Clip(P, Body);
+			P.MEllipse(FV(0.45f, 0.3f), 0.4f, 0.12f, Alpha(Deep, 0.75f), 0.1f);
+			P.MEllipse(FV(0.66f, 0.92f), 0.32f, 0.09f, Alpha(Pale, 0.7f), 0.06f);
+			Granules(P, Body, FV(0.18f, 0.3f), FV(0.9f, 0.9f), 60, 0.006f, 0.014f, Alpha(Deep, 0.7f), Pale, 831);
+			P.MPoly(Gape, Hex(0x4A0C1E));
+			P.MEllipse(FV(0.78f, 0.7f), 0.14f, 0.035f, Hex(0xB02A48), 0.02f);
+			P.Mark([&Gape](FV Q) { return FMath::Abs(SdPoly(Q, Gape)) - 0.009f; }, Pale);
+		}
+		for (int32 k = 0; k < 6; ++k)
+		{
+			const float X = 0.54f + k * 0.075f;
+			HDFang(P, FV(X, 0.612f - FMath::Min(k, 3) * 0.02f), FV(X + 0.008f, 0.612f - FMath::Min(k, 3) * 0.02f + (k % 2 ? 0.1f : 0.07f)), 0.014f);
+			HDFang(P, FV(X - 0.02f, 0.75f - k * 0.008f), FV(X - 0.012f, 0.75f - k * 0.008f - (k % 2 ? 0.075f : 0.115f)), 0.015f);
+		}
+		HDFin(P, FV(0.36f, 0.66f), { FV(0.27f, 0.6f), FV(0.17f, 0.68f), FV(0.19f, 0.79f), FV(0.31f, 0.8f) }, Tone(Skin, 0.75f), Ray);
+		HDEye(P, FV(0.69f, 0.42f), 0.062f, Hex(0x5CE8B4), FV(0.15f, 0.12f), 0.5f);
+		HDAngryLid(P, FV(0.69f, 0.42f), 0.062f, 1.0f, Tone(Skin, 0.7f), 0.6f, 0.1f);
+		// the rod and its light
+		const TArray<FV> Rod = Smooth({ FV(0.54f, 0.29f), FV(0.55f, 0.13f), FV(0.7f, 0.05f), FV(0.86f, 0.09f), FV(0.89f, 0.19f) }, false, 6);
+		P.Fill([&Rod](FV Q) { return SdRibbon(Q, Rod, 0.02f, 0.011f); }, Tone(Skin, 1.15f));
+		const FV Bulb(0.89f, 0.23f);
+		P.Glow([Bulb](FV Q) { return SdCircle(Q, Bulb, 0.055f); }, Lure, 0.12f, 0.9f);
+		P.Ball(Bulb, 0.06f, Lure, 0.9f);
+		P.MCircle(Bulb, 0.03f, Hex(0xF4FFF8));
+	}
+
+	void HDMegalodon(FPainter& P)
+	{
+		const FLinearColor Back = Hex(0x5A7896), Deep = Hex(0x2C4058), Belly = Hex(0xF0F0EA), Ray = Hex(0x1A2838, 0.5f);
+		// lunging up out of the lower left, jaws wide
+		HDFin(P, FV(0.16f, 0.72f), { FV(0.13f, 0.6f), FV(0.03f, 0.44f), FV(0.05f, 0.62f), FV(0.05f, 0.76f), FV(0.06f, 0.95f), FV(0.17f, 0.82f) }, Deep, Ray);
+		HDFin(P, FV(0.4f, 0.4f), { FV(0.27f, 0.44f), FV(0.22f, 0.15f), FV(0.29f, 0.12f), FV(0.38f, 0.2f), FV(0.5f, 0.32f) }, Deep, Ray);
+		HDFin(P, FV(0.5f, 0.72f), { FV(0.42f, 0.74f), FV(0.27f, 0.95f), FV(0.33f, 0.96f), FV(0.48f, 0.88f), FV(0.58f, 0.76f) }, Deep, Ray);
+		const TArray<FV> Outline = Smooth({ FV(0.13f, 0.68f), FV(0.26f, 0.5f), FV(0.45f, 0.33f), FV(0.66f, 0.22f), FV(0.85f, 0.19f), FV(0.965f, 0.26f), FV(0.955f, 0.345f), FV(0.9f, 0.42f), FV(0.875f, 0.53f), FV(0.9f, 0.63f), FV(0.95f, 0.68f), FV(0.915f, 0.755f), FV(0.76f, 0.795f), FV(0.56f, 0.78f), FV(0.34f, 0.77f), FV(0.17f, 0.76f) }, true, 6);
+		const TArray<FV> Gape = Smooth({ FV(0.61f, 0.6f), FV(0.68f, 0.44f), FV(0.82f, 0.355f), FV(0.95f, 0.355f), FV(1.02f, 0.5f), FV(0.95f, 0.66f), FV(0.86f, 0.7f), FV(0.71f, 0.68f) }, true, 6);
+		const auto Whole = [&Outline](FV Q) { return SdPoly(Q, Outline); };
+		{
+			FWith With(P);
+			P.Look.Dome = 0.24f;
+			P.Look.Spec = 0.6f;
+			P.Fill(Whole, Back);
+		}
+		{
+			FClip Clip(P, Whole);
+			const TArray<FV> Under = Smooth({ FV(0.05f, 0.74f), FV(0.3f, 0.66f), FV(0.5f, 0.6f), FV(0.62f, 0.44f), FV(0.8f, 0.31f), FV(1.0f, 0.3f), FV(1.0f, 0.9f), FV(0.5f, 0.95f), FV(0.05f, 0.9f) }, true, 5);
+			P.MPoly(Under, Belly);
+			P.MEllipse(FV(0.45f, 0.32f), 0.34f, 0.08f, Alpha(Deep, 0.6f), 0.08f);
+			// gills and old scars
+			for (int32 k = 0; k < 4; ++k)
+			{
+				P.MLine(Smooth({ FV(0.42f + k * 0.036f, 0.5f - k * 0.012f), FV(0.405f + k * 0.036f, 0.58f - k * 0.008f), FV(0.42f + k * 0.036f, 0.66f) }), 0.006f, Hex(0x1C2A3A, 0.9f));
+			}
+			P.MLine({ FV(0.56f, 0.31f), FV(0.66f, 0.38f) }, 0.006f, Hex(0xD8D0CC, 0.85f));
+			P.MLine({ FV(0.59f, 0.28f), FV(0.69f, 0.35f) }, 0.005f, Hex(0xD8D0CC, 0.85f));
+			P.MLine({ FV(0.27f, 0.56f), FV(0.36f, 0.52f) }, 0.005f, Hex(0xD8D0CC, 0.7f));
+			P.MPoly(Gape, Hex(0x5A0E1A));
+			P.MEllipse(FV(0.83f, 0.62f), 0.12f, 0.06f, Hex(0xD0485A), 0.03f);
+			P.Mark([&Gape](FV Q) { return FMath::Abs(SdPoly(Q, Gape)) - 0.012f; }, Hex(0xD87A84));
+		}
+		// two rows of teeth round the gape
+		const TArray<FV> Upper = Smooth({ FV(0.65f, 0.5f), FV(0.7f, 0.42f), FV(0.82f, 0.355f), FV(0.95f, 0.355f) }, false, 6);
+		const TArray<FV> Lower = Smooth({ FV(0.66f, 0.65f), FV(0.72f, 0.68f), FV(0.86f, 0.7f), FV(0.935f, 0.665f) }, false, 6);
+		for (int32 k = 0; k < 8; ++k)
+		{
+			FV Pos, Tan;
+			Along(Upper, (k + 0.5f) / 8.0f, Pos, Tan);
+			const FV In = (FV(0.83f, 0.53f) - Pos).GetSafeNormal();
+			HDFang(P, Pos - In * 0.004f, Pos + In * (0.05f + 0.022f * (k / 7.0f)), 0.019f);
+			if (k < 7)
+			{
+				Along(Lower, (k + 0.5f) / 7.0f, Pos, Tan);
+				const FV Up = (FV(0.83f, 0.5f) - Pos).GetSafeNormal();
+				HDFang(P, Pos - Up * 0.004f, Pos + Up * (0.045f + 0.018f * (k / 6.0f)), 0.018f);
+			}
+		}
+		// a small black eye
+		const FV EyeC(0.77f, 0.275f);
+		P.Ball(EyeC, 0.03f, Hex(0x12141A), 0.9f);
+		P.MCircle(EyeC + FV(-0.009f, -0.01f), 0.007f, Hex(0xFFFFFF, 0.95f));
+		HDAngryLid(P, EyeC, 0.032f, 1.0f, Tone(Back, 0.7f), 0.5f, 0.35f);
+		P.MCircle(FV(0.92f, 0.265f), 0.007f, Hex(0x1A2430));
+	}
+
 	bool PaintEnemyHD(FPainter& P, ETDEnemyType Type)
 	{
 		switch (Type)
@@ -1021,6 +1428,12 @@
 		case ETDEnemyType::SeaStar:	HDSeaStar(P); return true;
 		case ETDEnemyType::Cuttlefish:	HDCuttlefish(P); return true;
 		case ETDEnemyType::ShockEel:	HDShockEel(P); return true;
+		case ETDEnemyType::HorseshoeCrab:	HDHorseshoeCrab(P); return true;
+		case ETDEnemyType::CleanerShrimp:	HDCleanerShrimp(P); return true;
+		case ETDEnemyType::Parrotfish:	HDParrotfish(P); return true;
+		case ETDEnemyType::Nautilus:	HDNautilus(P); return true;
+		case ETDEnemyType::Anglerfish:	HDAnglerfish(P); return true;
+		case ETDEnemyType::Megalodon:	HDMegalodon(P); return true;
 		default:					return false;
 		}
 	}

@@ -147,8 +147,11 @@ public:
 	/** Enemy groups (type, count) of wave N, in spawn order */
 	static void GetWaveComposition(int32 N, TArray<TPair<ETDEnemyType, int32>>& Out);
 
+	/** How wave N's creatures of a type split between the map's two lanes, and where its elite or titan goes (empty on single-lane maps) */
+	static FString GetWaveLaneText(int32 N, ETDEnemyType Type);
+
 	/** Waves that bring an elite mini-boss (every 5th wave that isn't a boss wave) */
-	static bool IsMiniBossWave(int32 N) { return N % 5 == 0 && N % 10 != 0; }
+	static bool IsMiniBossWave(int32 N) { return N % 5 == 0 && !TD::IsBossWave(N); }
 
 	/** Waves where the groups arrive together instead of one after another */
 	static bool IsMixedWave(int32 N) { return N >= 5 && N % 3 == 2; }
@@ -329,6 +332,9 @@ public:
 	/** Spawns a smaller, faster copy of a splitting sea star */
 	void SpawnSplit(ATDEnemy* Parent);
 
+	/** The Gloom Angler's lure flashes: the attack towers near it fall asleep for a moment */
+	void LullTowers(ATDEnemy* Angler);
+
 	// ---- Player actions (return false and toast the reason on failure) ----
 
 	/** Places a tower. With bOntoWall a non-wall tower may replace the Coral Wall on the tile (the player's click does this). */
@@ -475,7 +481,7 @@ protected:
 	/** Builds the spawn schedule for wave N */
 	static void BuildWave(int32 N, TArray<FPendingSpawn>& OutSpawns);
 
-	void SpawnEnemy(const FPendingSpawn& Spawn, FWaveRun& Run);
+	void SpawnEnemy(const FPendingSpawn& Spawn, FWaveRun& Run, int32 Lane);
 	void UpdateAuras();
 	void LoadSettings();
 	void ApplyAntiAliasing() const;
@@ -600,6 +606,9 @@ protected:
 
 	static constexpr float CuttlefishAuraRange = 2.5f;	// tiles
 	static constexpr float ShockEelAuraRange = 1.5f;	// tiles
+	static constexpr float ShrimpAuraRange = 2.0f;		// tiles
+	static constexpr float LullRange = 2.5f;			// tiles
+	static constexpr float LullSeconds = 2.0f;
 	// save slots, the run that owns the current slot, and the confirm dialog
 	FTDSlotInfo SlotInfos[SaveSlotCount];
 	int32 CurrentSlot = 0;

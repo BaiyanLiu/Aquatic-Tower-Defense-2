@@ -170,6 +170,10 @@ public:
 	UFUNCTION(Exec)
 	void ATDSetWave(int32 Wave, int32 bRelease = 0);
 
+	/** Dev: sends one creature (ETDEnemyType number) out of the trench, tough enough to stay for screenshots */
+	UFUNCTION(Exec)
+	void ATDSpawn(int32 EnemyType, float HealthMultiplier = 1000.0f);
+
 	/** Dev: sets a tower type's lifetime kills (mastery trim and the Mastery page) */
 	UFUNCTION(Exec)
 	void ATDMastery(int32 TowerType, int32 Kills);
@@ -199,6 +203,15 @@ public:
 	/** Console helper: drives every HUD path through simulated clicks and logs PASS / FAIL */
 	UFUNCTION(Exec)
 	void ATDUITest();
+
+	/** Console helper: plays out what each of the later creatures does, with checks (UITEST lines in the log) and close-up screenshots, then quits */
+	UFUNCTION(Exec)
+	void ATDCreatureTest();
+
+	/** Follows one creature (its name without spaces) up close as it swims, turns, uses its ability and dies, a picture every 0.1 s in
+	 *  Saved/Film/<Name>_<nnn>.png, then quits. -ATDFilmPitch=, -ATDFilmYaw= and -ATDFilmWidth= set the view; run it with -UseFixedTimeStep -FPS=30. */
+	UFUNCTION(Exec)
+	void ATDFilm(const FString& Creature, float Seconds = 6.0f);
 
 	/** Console helper: acts as if Alt were held (1) or not (0), for screenshots */
 	UFUNCTION(Exec)

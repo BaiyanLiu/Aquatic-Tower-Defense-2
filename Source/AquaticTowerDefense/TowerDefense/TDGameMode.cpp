@@ -289,6 +289,14 @@ void ATDGameMode::BuildWave(int32 N, TArray<FPendingSpawn>& OutSpawns)
 		Group(ETDEnemyType::Manta, 2 + N / 4, 0.9f);
 	};
 
+	// the wave's own boss, alone at the end, Gaps group gaps after everything else
+	auto AddLeader = [&OutSpawns](ETDEnemyType Type, float Gaps, uint8 Mods)
+	{
+		OutSpawns.StableSort([](const FPendingSpawn& A, const FPendingSpawn& B) { return A.Time < B.Time; });
+		const float Last = OutSpawns.Num() > 0 ? OutSpawns.Last().Time : 0.0f;
+		OutSpawns.Add({ Type, Last + Gaps * SpawnGroupGap, Mods });
+	};
+
 	if (TD::IsTitanWave(N))
 	{
 		// the final wave (and every 50th endless wave): a big escort, then the Abyssal Kraken alone at the end
@@ -297,13 +305,23 @@ void ATDGameMode::BuildWave(int32 N, TArray<FPendingSpawn>& OutSpawns)
 		Group(ETDEnemyType::ShockEel, 3, 1.5f);
 		Group(ETDEnemyType::Kraken, N / 25, 5.0f);
 		AddAbyssFlyers();
-		float Last = 0.0f;
-		for (const FPendingSpawn& Spawn : OutSpawns)
+		AddLeader(ETDEnemyType::Kraken, 3.0f, TDMod::Titan);
+		return;
+	}
+
+	const ETDEnemyType Milestone = TD::MilestoneBoss(N);
+	if (Milestone != ETDEnemyType::Count)
+	{
+		// every 25th wave: an escort, then its own boss alone at the end
+		Group(ETDEnemyType::Crab, 6 + N, 0.5f);
+		Group(ETDEnemyType::HorseshoeCrab, 3 + N / 25, 1.2f);
+		Group(ETDEnemyType::CleanerShrimp, 1 + N / 25, 1.5f);
+		if (N >= 50)
 		{
-			Last = FMath::Max(Last, Spawn.Time);
+			Group(ETDEnemyType::ShockEel, 2, 1.5f);
 		}
-		OutSpawns.StableSort([](const FPendingSpawn& A, const FPendingSpawn& B) { return A.Time < B.Time; });
-		OutSpawns.Add({ ETDEnemyType::Kraken, Last + 3.0f * SpawnGroupGap, TDMod::Titan });
+		AddAbyssFlyers();
+		AddLeader(Milestone, 2.0f, 0);
 		return;
 	}
 
@@ -344,6 +362,18 @@ void ATDGameMode::BuildWave(int32 N, TArray<FPendingSpawn>& OutSpawns)
 	{
 		Group(ETDEnemyType::ShockEel, 1 + N / 8, 2.0f);
 	}
+	if (N >= 11 && N % 5 == 1)
+	{
+		Group(ETDEnemyType::HorseshoeCrab, 2 + N / 9, 1.3f);
+	}
+	if (N >= 14 && N % 5 == 4)
+	{
+		Group(ETDEnemyType::CleanerShrimp, 1 + N / 20, 2.0f);
+	}
+	if (N >= 17 && N % 5 == 2)
+	{
+		Group(ETDEnemyType::Parrotfish, 1 + N / 25, 2.0f);
+	}
 	AddAbyssFlyers();
 
 	if (bMixed)
@@ -354,7 +384,7 @@ void ATDGameMode::BuildWave(int32 N, TArray<FPendingSpawn>& OutSpawns)
 	// every 5th wave ends with an elite mini-boss
 	if (IsMiniBossWave(N))
 	{
-		const ETDEnemyType Elites[] = { ETDEnemyType::Turtle, ETDEnemyType::Cuttlefish, ETDEnemyType::ShockEel, ETDEnemyType::SeaStar };
+		const ETDEnemyType Elites[] = { ETDEnemyType::Turtle, ETDEnemyType::Cuttlefish, ETDEnemyType::ShockEel, ETDEnemyType::SeaStar, ETDEnemyType::HorseshoeCrab };
 		const float Last = OutSpawns.Num() > 0 ? OutSpawns.Last().Time : 0.0f;
 		OutSpawns.Add({ Elites[(N / 5) % UE_ARRAY_COUNT(Elites)], Last + SpawnGroupGap, TDMod::Elite });
 	}
@@ -397,17 +427,19 @@ void ATDGameMode::ReleaseNextWave()
 	{
 		// the build phase ends: full refunds expire
 		++BuildPhaseId;
-		Toast(TD::IsTitanWave(Wave + 1) ? FString::Printf(TEXT("Wave %d: the Abyssal Kraken rises!"), Wave + 1) : FString::Printf(TEXT("Wave %d incoming!"), Wave + 1),
-			TD::IsTitanWave(Wave + 1) ? FLinearColor(1.0f, 0.4f, 0.45f) : FLinearColor(0.6f, 1.0f, 0.95f), (TD::IsTitanWave(Wave + 1) || (Wave + 1) % 10 == 0) ? ETDToast::Important : ETDToast::Info);
-		if ((Wave + 1) % 10 != 0)
+		const ETDEnemyType Milestone = TD::MilestoneBoss(Wave + 1);
+		const bool bLeader = TD::IsTitanWave(Wave + 1) || Milestone != ETDEnemyType::Count;
+		Toast(bLeader ? FString::Printf(TEXT("Wave %d: the %s rises!"), Wave + 1, Milestone != ETDEnemyType::Count ? TD::Enemy(Milestone).Name : TEXT("Abyssal Kraken")) : FString::Printf(TEXT("Wave %d incoming!"), Wave + 1),
+			bLeader ? FLinearColor(1.0f, 0.4f, 0.45f) : FLinearColor(0.6f, 1.0f, 0.95f), TD::IsBossWave(Wave + 1) ? ETDToast::Important : ETDToast::Info);
+		if (!TD::IsBossWave(Wave + 1))
 		{
 			TDAudio::Play(this, ETDSound::WaveStart, 0.8f);
 		}
 	}
 	// a boss wave (sent early or not) announces itself with a deep horn and drum hit instead of the usual horn
-	if ((Wave + 1) % 10 == 0)
+	if (TD::IsBossWave(Wave + 1))
 	{
-		TDAudio::Play(this, ETDSound::BossSting, TD::IsTitanWave(Wave + 1) ? 1.0f : 0.85f);
+		TDAudio::Play(this, ETDSound::BossSting, TD::IsTitanWave(Wave + 1) || TD::MilestoneBoss(Wave + 1) != ETDEnemyType::Count ? 1.0f : 0.85f);
 	}
 
 	++Wave;
@@ -418,16 +450,16 @@ void ATDGameMode::ReleaseNextWave()
 	BuildWave(Wave, Run.Spawns);
 }
 
-void ATDGameMode::SpawnEnemy(const FPendingSpawn& Spawn, FWaveRun& Run)
+void ATDGameMode::SpawnEnemy(const FPendingSpawn& Spawn, FWaveRun& Run, int32 Lane)
 {
 	const ETDEnemyType Type = Spawn.Type;
 	FActorSpawnParameters Params;
 	Params.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::AlwaysSpawn;
-	ATDEnemy* Enemy = GetWorld()->SpawnActor<ATDEnemy>(ATDEnemy::StaticClass(), TD::CellToWorld(TD::SpawnCell()), FRotator::ZeroRotator, Params);
+	ATDEnemy* Enemy = GetWorld()->SpawnActor<ATDEnemy>(ATDEnemy::StaticClass(), TD::CellToWorld(TD::SpawnCell(Lane)), FRotator::ZeroRotator, Params);
 	if (Enemy)
 	{
 		// (Frenzied Currents, a cursed boon: more health)
-		Enemy->InitEnemy(Type, Run.HealthMultiplier * EnemyHealthPercent / 100.0f * Spawn.HealthScale * TD::Run().EnemyHealthScale(), Run.Number, Grid);
+		Enemy->InitEnemy(Type, Run.HealthMultiplier * EnemyHealthPercent / 100.0f * Spawn.HealthScale * TD::Run().EnemyHealthScale(), Run.Number, Grid, Lane);
 		// Rising Tide (mutator)
 		const float SpeedScale = TD::Run().RisingTideScale(Run.Number);
 		if (SpeedScale != 1.0f)
@@ -484,11 +516,11 @@ void ATDGameMode::Tick(float DeltaTime)
 {
 	Super::Tick(DeltaTime);
 
-	// the boss loop plays while a Kraken wave (every 10th, the Abyssal Kraken's included) is out
+	// the boss loop plays while a boss wave (every 10th and every 25th) is out
 	bool bBossWave = false;
 	for (const FWaveRun& Active : ActiveWaves)
 	{
-		bBossWave |= Active.Number % 10 == 0;
+		bBossWave |= TD::IsBossWave(Active.Number);
 	}
 	TDAudio::SetBossMusic(bBossWave && !bGameOver);
 
@@ -543,7 +575,7 @@ void ATDGameMode::Tick(float DeltaTime)
 		Run.Elapsed += DeltaTime;
 		while (Run.NextSpawn < Run.Spawns.Num() && Run.Spawns[Run.NextSpawn].Time <= Run.Elapsed)
 		{
-			SpawnEnemy(Run.Spawns[Run.NextSpawn], Run);
+			SpawnEnemy(Run.Spawns[Run.NextSpawn], Run, TD::SpawnLane(Run.Number, Run.NextSpawn));
 			++Run.NextSpawn;
 		}
 	}
@@ -821,7 +853,7 @@ void ATDGameMode::OnEnemyLeaked(ATDEnemy* Enemy)
 	TDAudio::Play(this, ETDSound::Leak);
 	if (ATDHUD* HUD = GetTDHUD())
 	{
-		HUD->AddFloatingText(TD::CellToWorld(TD::GoalCell(), 90.0f), FString::Printf(TEXT("-%d"), Lost), FLinearColor(1.0f, 0.3f, 0.3f));
+		HUD->AddFloatingText(TD::CellToWorld(TD::GoalCell(Enemy->GetLane()), 90.0f), FString::Printf(TEXT("-%d"), Lost), FLinearColor(1.0f, 0.3f, 0.3f));
 		HUD->FlashLivesLost(Lost);
 	}
 	RemoveEnemy(Enemy);
@@ -1496,7 +1528,35 @@ void ATDGameMode::UpdateAuras()
 				}
 			}
 		}
+		else if (Source->GetEnemyType() == ETDEnemyType::CleanerShrimp && !Source->IsBuried())
+		{
+			for (ATDEnemy* Other : Enemies)
+			{
+				if (Other && Other != Source && Other->IsAlive() && FVector::Dist2D(Other->GetActorLocation(), At) <= ShrimpAuraRange * TD::TileSize)
+				{
+					Other->ApplyHealAura();
+				}
+			}
+		}
 	}
+}
+
+void ATDGameMode::LullTowers(ATDEnemy* Angler)
+{
+	if (!Angler || !Grid)
+	{
+		return;
+	}
+	const FVector At = Angler->GetActorLocation();
+	for (ATDTower* Tower : Grid->GetTowers())
+	{
+		if (Tower && Tower->IsAttackTower() && FVector::Dist2D(Tower->GetActorLocation(), At) <= LullRange * TD::TileSize)
+		{
+			Tower->ApplyLull(LullSeconds);
+		}
+	}
+	ATDFx::SpawnRing(GetWorld(), At + FVector(0, 0, 40), LullRange * TD::TileSize, FLinearColor(0.55f, 1.0f, 0.8f));
+	TDAudio::Play(this, ETDSound::Lull);
 }
 
 void ATDGameMode::SpawnSplit(ATDEnemy* Parent)
@@ -1547,6 +1607,44 @@ void ATDGameMode::GetWaveComposition(int32 N, TArray<TPair<ETDEnemyType, int32>>
 			Out.Add(TPair<ETDEnemyType, int32>(Spawn.Type, 1));
 		}
 	}
+}
+
+FString ATDGameMode::GetWaveLaneText(int32 N, ETDEnemyType Type)
+{
+	if (TD::LaneCount() < 2)
+	{
+		return FString();
+	}
+	TArray<FPendingSpawn> Spawns;
+	BuildWave(N, Spawns);
+	int32 Counts[TD::MaxLanes] = {};
+	int32 LeaderLane = -1;
+	for (int32 i = 0; i < Spawns.Num(); ++i)
+	{
+		if (Spawns[i].Type == Type)
+		{
+			const int32 Lane = TD::SpawnLane(N, i);
+			++Counts[Lane];
+			LeaderLane = (Spawns[i].Mods & (TDMod::Elite | TDMod::Titan)) ? Lane : LeaderLane;
+		}
+	}
+	FString Out;
+	for (int32 Lane = 0; Lane < TD::LaneCount(); ++Lane)
+	{
+		if (Counts[Lane] > 0)
+		{
+			Out += FString::Printf(TEXT("%s%s x%d"), Out.IsEmpty() ? TEXT("") : TEXT("  \u00B7  "), TD::MapLaneName(TD::GetMap(), Lane), Counts[Lane]);
+		}
+	}
+	if (LeaderLane >= 0)
+	{
+		Out += FString::Printf(TEXT("  \u00B7  %s: %s"), TD::IsTitanWave(N) ? TEXT("Abyssal Kraken") : TEXT("elite"), TD::MapLaneName(TD::GetMap(), LeaderLane));
+	}
+	if (!Out.IsEmpty())
+	{
+		Out[0] = FChar::ToUpper(Out[0]);
+	}
+	return Out;
 }
 
 float ATDGameMode::GetCurrentWaveProgress() const
@@ -1673,6 +1771,11 @@ void ATDGameMode::StartSetupGame()
 	RunId = NewRunId();
 	CloseMenu();
 	OfferBoons();
+	// a map with a rule of its own says so (a Random pick may land on one unseen)
+	if (TD::MapHasFeature(TD::GetMap()))
+	{
+		Toast(FString::Printf(TEXT("%s: %s"), TD::MapName(TD::GetMap()), TD::MapDescription(TD::GetMap())), FLinearColor(0.6f, 1.0f, 0.95f), ETDToast::Important);
+	}
 }
 
 void ATDGameMode::RequestStartSetupGame()

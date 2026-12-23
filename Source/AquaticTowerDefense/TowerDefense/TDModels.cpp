@@ -990,7 +990,8 @@ namespace
 	const TCHAR* const BakedModelFiles[] = {
 		TEXT("Archerfish"), TEXT("Jelly"), TEXT("Puffer"), TEXT("Eel"), TEXT("Mantis"), TEXT("Octopus"), TEXT("Lionfish"), TEXT("Thresher"),
 		TEXT("Humpback"), TEXT("AcidVent"), TEXT("Crab"), TEXT("Piranha"), TEXT("Turtle"), TEXT("Manta"), TEXT("Kraken"), TEXT("SeaStar"),
-		TEXT("Cuttlefish"), TEXT("ShockEel"), TEXT("Boulders"), TEXT("Trench"), TEXT("Goal"), TEXT("KelpShort"), TEXT("KelpMid"), TEXT("KelpTall"),
+		TEXT("Cuttlefish"), TEXT("ShockEel"), TEXT("HorseshoeCrab"), TEXT("CleanerShrimp"), TEXT("Parrotfish"), TEXT("Nautilus"), TEXT("Anglerfish"), TEXT("Megalodon"),
+		TEXT("Boulders"), TEXT("Trench"), TEXT("Goal"), TEXT("KelpShort"), TEXT("KelpMid"), TEXT("KelpTall"),
 		TEXT("ShotArcherfish"), TEXT("ShotRock"), TEXT("ShotLionfish"), TEXT("ShotThresher"), TEXT("ShotBomb"), TEXT("Spines"),
 		TEXT("DropShell"), TEXT("DropPearl"), TEXT("DropCharm"),
 		TEXT("ArcherfishTwin"), TEXT("ArcherfishDeadeye"), TEXT("JellyBox"), TEXT("JellyMoon"), TEXT("PufferCluster"), TEXT("PufferLobber"),
@@ -1383,6 +1384,12 @@ namespace
 		case ETDModel::SeaStar:		return ETDSurface::Knobs;
 		case ETDModel::Cuttlefish:	return ETDSurface::Mottle;
 		case ETDModel::ShockEel:	return ETDSurface::Net;
+		case ETDModel::HorseshoeCrab:	return ETDSurface::Chitin;
+		case ETDModel::CleanerShrimp:	return ETDSurface::Plain;
+		case ETDModel::Parrotfish:	return ETDSurface::Scales;
+		case ETDModel::Nautilus:	return ETDSurface::Plain;
+		case ETDModel::Anglerfish:	return ETDSurface::MottleLarge;
+		case ETDModel::Megalodon:	return ETDSurface::Speckle;
 		case ETDModel::Trench: case ETDModel::Goal:
 		case ETDModel::ShotArcherfish: case ETDModel::ShotRock: case ETDModel::ShotLionfish: case ETDModel::ShotThresher: case ETDModel::ShotBomb:
 		case ETDModel::Spines: case ETDModel::DropShell: case ETDModel::DropPearl: case ETDModel::DropCharm:
@@ -1444,16 +1451,18 @@ namespace
 		const bool bPalette = !bVertexMaterial && Baked.Palette.Num() > 0;
 		TArray<int32> SlotOfLook;
 		SlotOfLook.Init(INDEX_NONE, Baked.Looks.Num());
-		int32 VertexSlot = INDEX_NONE;
+		int32 VertexSlots[2] = { INDEX_NONE, INDEX_NONE };	// with the model's surface pattern, and smooth
 		int32 FirstPaletteSlot = INDEX_NONE;
 		for (int32 l = 0; l < Baked.Looks.Num(); ++l)
 		{
 			const FBakedLook& Look = Baked.Looks[l];
 			if (Look.bVertex && bVertexMaterial)
 			{
+				const bool bSmooth = (Look.Flags & TDPartFlag::Smooth) != 0;
+				int32& VertexSlot = VertexSlots[bSmooth ? 1 : 0];
 				if (VertexSlot == INDEX_NONE)
 				{
-					VertexSlot = Out.Slots.Add({ FLinearColor::White, ETDPartMaterial::Lit, 0, VertexSurface, VertexBaseZ });
+					VertexSlot = Out.Slots.Add({ FLinearColor::White, ETDPartMaterial::Lit, 0, bSmooth ? ETDSurface::Plain : VertexSurface, VertexBaseZ });
 				}
 				SlotOfLook[l] = VertexSlot;
 			}
@@ -1836,7 +1845,7 @@ namespace
 			TArray<FPrewarmRequest> Requests;
 			GatherModelRequests(ETDModel::Archerfish, ETDModel::AcidVent, 2.5f, Requests);
 			GatherModelRequests(ETDModel::ArcherfishTwin, ETDModel::AcidVentBlack, 2.5f, Requests);
-			GatherModelRequests(ETDModel::Crab, ETDModel::ShockEel, 3.0f, Requests);
+			GatherModelRequests(ETDModel::Crab, ETDModel::Megalodon, 3.0f, Requests);
 			GatherModelRequests(ETDModel::ShotArcherfish, ETDModel::ShotBomb, 0.0f, Requests);
 			GatherModelRequests(ETDModel::DropShell, ETDModel::DropCharm, 0.0f, Requests);
 			Prewarm.NumRequests = Requests.Num();
@@ -1933,7 +1942,8 @@ const TCHAR* TD::ModelName(ETDModel Id)
 	static const TCHAR* const Names[] = {
 		TEXT("Archerfish"), TEXT("Jelly"), TEXT("Puffer"), TEXT("Eel"), TEXT("Mantis Shrimp"), TEXT("Octopus"), TEXT("Lionfish"), TEXT("Thresher Shark"),
 		TEXT("Humpback"), TEXT("Acid Vent"), TEXT("Crab"), TEXT("Piranha"), TEXT("Turtle"), TEXT("Manta"), TEXT("Kraken"), TEXT("Sea Star"),
-		TEXT("Cuttlefish"), TEXT("Shock Eel"), TEXT("Boulders"), TEXT("Trench"), TEXT("Goal"), TEXT("Kelp Short"), TEXT("Kelp Mid"), TEXT("Kelp Tall"),
+		TEXT("Cuttlefish"), TEXT("Shock Eel"), TEXT("Horseshoe Crab"), TEXT("Cleaner Shrimp"), TEXT("Parrotfish"), TEXT("Elder Nautilus"), TEXT("Gloom Angler"), TEXT("Megalodon"),
+		TEXT("Boulders"), TEXT("Trench"), TEXT("Goal"), TEXT("Kelp Short"), TEXT("Kelp Mid"), TEXT("Kelp Tall"),
 		TEXT("Shot Water Jet"), TEXT("Shot Rock"), TEXT("Shot Lionfish"), TEXT("Shot Shark Tooth"), TEXT("Shot Bomb"), TEXT("Spines"),
 		TEXT("Drop Shell"), TEXT("Drop Pearl"), TEXT("Drop Charm"),
 		TEXT("Archerfish: Twin Archers"), TEXT("Archerfish: Deadeye"), TEXT("Jelly: Box"), TEXT("Jelly: Moon"), TEXT("Puffer: Cluster"), TEXT("Puffer: Lobber"),

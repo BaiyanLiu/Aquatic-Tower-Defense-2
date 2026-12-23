@@ -30,10 +30,11 @@ ATDEnemy::ATDEnemy()
 	RootComponent = CreateDefaultSubobject<USceneComponent>(TEXT("Root"));
 }
 
-void ATDEnemy::InitEnemy(ETDEnemyType InType, float HealthMultiplier, int32 InWave, ATDGrid* InGrid)
+void ATDEnemy::InitEnemy(ETDEnemyType InType, float HealthMultiplier, int32 InWave, ATDGrid* InGrid, int32 InLane)
 {
 	Type = InType;
 	Wave = InWave;
+	Lane = InLane;
 	Grid = InGrid;
 	MaxHealth = GetDef().Health * HealthMultiplier;
 	if (GetDef().bFlying)
@@ -48,22 +49,32 @@ void ATDEnemy::InitEnemy(ETDEnemyType InType, float HealthMultiplier, int32 InWa
 	// each creature starts its stride at its own point, so a group (or a split's copies) doesn't step in lockstep
 	GaitTime = FMath::FRandRange(0.0f, 10.0f);
 	Lateral = GetDef().bBoss ? 0.0f : FMath::FRandRange(-17.0f, 17.0f);
+	switch (Type)
+	{
+	case ETDEnemyType::HorseshoeCrab:	AbilityTime = FMath::FRandRange(1.0f, BurrowEvery); break;
+	// (the milestone bosses also stand out by size)
+	case ETDEnemyType::Nautilus:		AbilityTime = WithdrawEvery; SetActorScale3D(GetActorScale3D() * 1.4f); break;
+	case ETDEnemyType::Anglerfish:		AbilityTime = LullEvery; SetActorScale3D(GetActorScale3D() * 1.3f); break;
+	case ETDEnemyType::Megalodon:		AbilityTime = ChargeEvery; SetActorScale3D(GetActorScale3D() * 1.2f); break;
+	default:							break;
+	}
 
-	CurrentCell = TD::SpawnCell();
+	CurrentCell = TD::SpawnCell(Lane);
+	MoveDir = TD::SpawnDir(Lane);
 	NextCell = CurrentCell;
 	PathPos = TD::CellToWorld(CurrentCell);
 
 	if (!IsFlying() && Grid)
 	{
 		FIntPoint First;
-		if (Grid->GetNextStep(CurrentCell, MoveDir, First))
+		if (Grid->GetNextStep(CurrentCell, MoveDir, First, Lane))
 		{
 			NextCell = First;
 		}
 	}
 
 	VisualLocation = PathPos;
-	VisualRotation = FRotator(0, 90, 0);	// spawn faces down the board (+col = +Y)
+	VisualRotation = TD::GridDirToWorld(MoveDir).Rotation();	// spawn faces into the board
 	SetActorLocationAndRotation(VisualLocation, VisualRotation);
 	BuildVisuals();
 }
@@ -72,6 +83,7 @@ void ATDEnemy::InitAsSplit(const ATDEnemy* Parent)
 {
 	Type = Parent->Type;
 	Wave = Parent->Wave;
+	Lane = Parent->Lane;
 	Grid = Parent->Grid;
 
 	// original rule: a copy has 1/(2*splits) of the parent's max health, is 1.5x faster and splits half as often
@@ -116,6 +128,10 @@ namespace
 		case ETDEnemyType::Manta:		return 80.0f;
 		case ETDEnemyType::Kraken:		return 130.0f;
 		case ETDEnemyType::ShockEel:	return 58.0f;
+		case ETDEnemyType::CleanerShrimp:	return 50.0f;
+		case ETDEnemyType::Nautilus:	return 120.0f;
+		case ETDEnemyType::Anglerfish:	return 120.0f;
+		case ETDEnemyType::Megalodon:	return 140.0f;
 		default:						return 62.0f;
 		}
 	}
@@ -142,7 +158,7 @@ void ATDEnemy::BuildVisuals()
 			Blob.Size = FVector(D, D, 0.4f);
 			Blob.Color = FLinearColor(0.0f, 0.02f, 0.03f, Opacity * (0.18f + 0.04f * i));
 		}
-		TD::AddMergedMesh(this, Root, TD::GetMergedMesh(TD::MakeMergedKey(ShadowBlobKey + (uint64)Type + 64ull), Blobs), false);
+		ShadowBlob = TD::AddMergedMesh(this, Root, TD::GetMergedMesh(TD::MakeMergedKey(ShadowBlobKey + (uint64)Type + 64ull), Blobs), false);
 	}
 
 	ETDModel Model = ETDModel::Crab;
@@ -155,6 +171,12 @@ void ATDEnemy::BuildVisuals()
 	case ETDEnemyType::SeaStar:		Model = ETDModel::SeaStar; break;
 	case ETDEnemyType::Cuttlefish:	Model = ETDModel::Cuttlefish; break;
 	case ETDEnemyType::ShockEel:	Model = ETDModel::ShockEel; break;
+	case ETDEnemyType::HorseshoeCrab:	Model = ETDModel::HorseshoeCrab; break;
+	case ETDEnemyType::CleanerShrimp:	Model = ETDModel::CleanerShrimp; break;
+	case ETDEnemyType::Parrotfish:	Model = ETDModel::Parrotfish; break;
+	case ETDEnemyType::Nautilus:	Model = ETDModel::Nautilus; break;
+	case ETDEnemyType::Anglerfish:	Model = ETDModel::Anglerfish; break;
+	case ETDEnemyType::Megalodon:	Model = ETDModel::Megalodon; break;
 	default:						break;
 	}
 
@@ -238,6 +260,28 @@ void ATDEnemy::PoseEelSegment(int32 Index, float WavePhase, float PhaseStep, flo
 	const float Yaw = FMath::RadiansToDegrees(FMath::Atan(-PerSegment / Spacing));
 	const FVector& Rest = LimbRest[Index];
 	PivotLocal[LimbPivots[Index]] = FTransform(FRotator(0.0f, Yaw, 0.0f), FVector(Rest.X, Rest.Y + Offset, Rest.Z + Height));
+}
+
+FTransform ATDEnemy::SharkTailPose(int32 Index, float Phase, float Amount) const
+{
+	// the rear body bends section by section, each turning a little further than the one before and a little later, so the
+	// swing travels down to the tail fin (limb 0) as a curve
+	static constexpr int32 Chain[] = { 4, 5, 6, 0 };
+	static constexpr float Turn[] = { 3.0f, 4.5f, 5.5f, 7.0f };
+	FTransform Pose = FTransform::Identity;
+	FVector RestBefore = FVector::ZeroVector;
+	for (int32 k = 0; k < UE_ARRAY_COUNT(Chain) && LimbRest.IsValidIndex(Chain[k]); ++k)
+	{
+		const FVector& Rest = LimbRest[Chain[k]];
+		const float Yaw = FMath::Sin(Phase - 0.25f * k) * Turn[k] * Amount;
+		Pose = FTransform(FRotator(0.0f, Yaw, 0.0f), Rest - RestBefore) * Pose;
+		RestBefore = Rest;
+		if (Chain[k] == Index)
+		{
+			break;
+		}
+	}
+	return Pose;
 }
 
 void ATDEnemy::UpdateVisuals()
@@ -330,7 +374,11 @@ float ATDEnemy::GetCurrentSpeed() const
 		Slow = 1.0f - (1.0f - Slow) * 0.5f;
 		Enrage = (MaxHealth > 0.0f && Health < MaxHealth * 0.5f) ? 1.5f : 1.0f;
 	}
-	return GetDef().Speed * SpeedMultiplier * Slow * Enrage;
+	// currents sweep crawlers along or hold them back; swimmers pass above
+	const float Current = IsFlying() ? 1.0f : TD::CurrentSpeedScale(TD::WorldToCell(PathPos), NextCell != CurrentCell ? NextCell - CurrentCell : MoveDir);
+	// the Megalodon's charge; the Elder Nautilus only drifts on while it is shut in its shell
+	const float Ability = IsCharging() ? ChargeSpeed : (IsWithdrawn() ? 0.5f : 1.0f);
+	return GetDef().Speed * SpeedMultiplier * Slow * Enrage * Current * Ability;
 }
 
 void ATDEnemy::Tick(float DeltaTime)
@@ -377,6 +425,13 @@ void ATDEnemy::Tick(float DeltaTime)
 	if (!IsAlive())
 	{
 		return;
+	}
+
+	TickHealing(DeltaTime);
+	// a stun holds back the next burrow, flash or charge, but doesn't stretch one that has begun
+	if (StunTime <= 0.0f || bAbilityOn)
+	{
+		TickAbility(DeltaTime);
 	}
 
 	if (StunTime > 0.0f)
@@ -518,6 +573,148 @@ void ATDEnemy::Tick(float DeltaTime)
 			PoseEelSegment(i, G * 7.0f, 0.6f, 2.0f, 0.9f, FMath::Sin(G * 3.0f - i * 0.4f) * 1.5f);
 		}
 		break;
+	case ETDEnemyType::HorseshoeCrab:
+	{
+		// the domed shell glides low over its scurrying legs, the tail spine steering behind; it noses down into the sand to dig in
+		const float Step = G * 14.0f;
+		BodyOffset.Z = FMath::Abs(FMath::Sin(Step)) * 1.0f - 25.0f * AbilityPose;	// (the top of the dome stays out, or only a shadow would slide along)
+		BodyRot = FRotator(-20.0f * FMath::Sin(PI * AbilityPose), FMath::Sin(G * 3.0f) * 3.0f, FMath::Sin(Step) * 1.5f);
+		if (ShadowBlob)
+		{
+			// a crab in the sand casts no shadow on it
+			ShadowBlob->SetRelativeScale3D(FVector(FMath::Max(0.01f, 1.0f - AbilityPose)));
+		}
+		for (int32 i = 0; i < LimbPivots.Num(); ++i)
+		{
+			if (i == 0)
+			{
+				PivotLocal[LimbPivots[i]].SetRotation(FRotator(FMath::Sin(G * 2.0f) * 4.0f, FMath::Sin(G * 3.0f - 1.0f) * 12.0f, 0).Quaternion());
+				continue;
+			}
+			const float Side = LimbRest[i].Y >= 0.0f ? 1.0f : -1.0f;
+			const float Phase = Step + (((i - 1) % 3 + (Side > 0.0f ? 1 : 0)) % 2) * PI;
+			PivotLocal[LimbPivots[i]].SetRotation(FRotator(0, -Side * FMath::Sin(Phase) * 18.0f, -Side * FMath::Max(0.0f, FMath::Cos(Phase)) * 10.0f).Quaternion());
+		}
+		break;
+	}
+	case ETDEnemyType::CleanerShrimp:
+	{
+		// a light-footed walk on six thin legs, with the long white feelers waving to draw its customers in
+		const float Step = G * 16.0f;
+		BodyOffset.Z = FMath::Abs(FMath::Sin(Step * 0.5f)) * 2.0f;
+		BodyRot = FRotator(FMath::Sin(G * 4.0f) * 2.5f, FMath::Sin(G * 2.3f) * 4.0f, 0);
+		for (int32 i = 0; i < LimbPivots.Num(); ++i)
+		{
+			const float Side = LimbRest[i].Y >= 0.0f ? 1.0f : -1.0f;
+			FRotator Pose = FRotator::ZeroRotator;
+			if (i == 0)
+			{
+				Pose.Pitch = FMath::Sin(G * 4.0f + 1.0f) * 9.0f;
+			}
+			else if (i <= 2)
+			{
+				Pose = FRotator(FMath::Sin(G * 3.1f + i * 1.7f) * 10.0f, FMath::Sin(G * 2.4f + i * 2.1f) * 14.0f, 0);
+			}
+			else
+			{
+				const float Phase = Step + (((i - 3) % 3 + (Side > 0.0f ? 1 : 0)) % 2) * PI;
+				Pose = FRotator(FMath::Sin(Phase) * 16.0f, 0, -Side * FMath::Max(0.0f, FMath::Cos(Phase)) * 12.0f);
+			}
+			PivotLocal[LimbPivots[i]].SetRotation(Pose.Quaternion());
+		}
+		break;
+	}
+	case ETDEnemyType::Parrotfish:
+	{
+		// rows with its side fins, the tail trailing
+		BodyOffset.Z = FMath::Sin(G * 3.5f) * 2.5f;
+		BodyRot.Yaw = FMath::Sin(G * 7.0f + PI) * 3.0f;
+		for (int32 i = 0; i < LimbPivots.Num(); ++i)
+		{
+			const float Side = LimbRest[i].Y >= 0.0f ? 1.0f : -1.0f;
+			PivotLocal[LimbPivots[i]].SetRotation((i == 0 ? FRotator(0, FMath::Sin(G * 7.0f - 0.6f) * 20.0f, 0)
+				: FRotator(FMath::Cos(G * 9.0f) * 12.0f, -Side * (12.0f + FMath::Sin(G * 9.0f) * 28.0f), -Side * FMath::Sin(G * 9.0f + 1.0f) * 16.0f)).Quaternion());
+		}
+		break;
+	}
+	case ETDEnemyType::Nautilus:
+	{
+		// rocks in the water as it jets along, arms rippling; withdrawn, arms and head pull in, then the leathery hood folds down over
+		// the opening like a door, and the shell tips forward and settles
+		const float PullIn = FMath::SmoothStep(0.0f, 0.7f, AbilityPose);
+		const float Shut = FMath::SmoothStep(0.3f, 1.0f, AbilityPose);
+		const FVector IntoShell(-0.978f, 0.0f, -0.208f);
+		const float Jet = FMath::Sin(G * 2.2f);
+		BodyOffset = FVector(Jet * 3.0f, 0, FMath::Sin(G * 1.6f) * 5.0f - 10.0f * AbilityPose);
+		BodyRot = FRotator(Jet * 4.0f - 10.0f * AbilityPose, 0, FMath::Sin(G * 1.3f) * 2.5f);
+		if (AbilityPose > 0.5f)
+		{
+			BodyRot.Roll += FMath::Sin(AnimTime * 17.0f) * 1.2f;	// it rattles under the blows
+		}
+		for (int32 i = 0; i < LimbPivots.Num(); ++i)
+		{
+			FTransform& Arm = PivotLocal[LimbPivots[i]];
+			if (i == 10)	// the head
+			{
+				Arm.SetTranslation(LimbRest[i] + IntoShell * 32.0f * PullIn);
+				Arm.SetScale3D(FVector(1.0f - 0.35f * PullIn));
+				continue;
+			}
+			if (i == 11)	// the hood
+			{
+				Arm.SetRotation(FRotator(FMath::Sin(G * 2.2f + 0.6f) * 2.0f * (1.0f - Shut) - 78.0f * Shut, 0, 0).Quaternion());
+				Arm.SetTranslation(FMath::Lerp(LimbRest[i], FVector(11.0f, 0.0f, -33.5f), Shut));
+				Arm.SetScale3D(FVector(1.0f - 0.12f * Shut, 1.0f + 0.32f * Shut, 1.0f));
+				continue;
+			}
+			Arm.SetRotation(FRotator(FMath::Sin(G * 3.0f + i * 0.9f) * 12.0f, FMath::Sin(G * 2.6f + i * 1.7f) * 12.0f, 0).Quaternion());
+			Arm.SetTranslation(LimbRest[i] - FVector(34.0f * PullIn, 0, 0));
+			Arm.SetScale3D(FVector(1.0f - 0.85f * PullIn, 1.0f - 0.4f * PullIn, 1.0f - 0.4f * PullIn));
+		}
+		break;
+	}
+	case ETDEnemyType::Anglerfish:
+	{
+		// hangs in the water, tail sculling lazily under the swaying lure; it rears up and gapes as the lure flashes
+		BodyOffset.Z = FMath::Sin(G * 1.5f) * 5.0f;
+		BodyRot = FRotator(FMath::Sin(G * 1.5f + 0.8f) * 2.0f + 9.0f * AbilityPose, FMath::Sin(G * 4.0f + PI) * 3.0f, 0);
+		for (int32 i = 0; i < LimbPivots.Num(); ++i)
+		{
+			const float Side = LimbRest[i].Y >= 0.0f ? 1.0f : -1.0f;
+			FRotator Pose = FRotator::ZeroRotator;
+			switch (i)
+			{
+			case 0:		Pose.Yaw = FMath::Sin(G * 4.0f - 0.5f) * 18.0f; break;
+			case 1:
+			case 2:		Pose = FRotator(0, -Side * FMath::Sin(G * 5.0f) * 16.0f, -Side * FMath::Cos(G * 5.0f) * 10.0f); break;
+			case 3:		Pose = FRotator(FMath::Sin(G * 2.2f) * 7.0f - 12.0f * AbilityPose, FMath::Sin(G * 1.7f) * 9.0f, 0); break;
+			default:	Pose.Pitch = -3.0f - FMath::Sin(G * 1.5f) * 3.0f - 20.0f * AbilityPose; break;
+			}
+			PivotLocal[LimbPivots[i]].SetRotation(Pose.Quaternion());
+		}
+		break;
+	}
+	case ETDEnemyType::Megalodon:
+	{
+		// slow heavy sweeps of the tail; a charge drives them harder, with the jaws open
+		const float Beat = G * 5.0f;
+		const float Drive = 1.0f + 0.5f * AbilityPose;
+		BodyOffset.Z = FMath::Sin(G * 1.4f) * 4.0f - 6.0f * AbilityPose;
+		BodyRot = FRotator(FMath::Sin(G * 1.4f + 0.8f) * 1.5f + 4.0f * AbilityPose, FMath::Sin(Beat + PI) * 6.0f * Drive, 0);
+		BodyOffset.Y = FMath::Sin(Beat + 1.6f) * 3.0f * Drive;	// the whole body swings against the tail
+		for (int32 i = 0; i < LimbPivots.Num(); ++i)
+		{
+			const float Side = LimbRest[i].Y >= 0.0f ? 1.0f : -1.0f;
+			if (i == 0 || i >= 4)
+			{
+				PivotLocal[LimbPivots[i]] = SharkTailPose(i, Beat - 0.2f, Drive);
+				continue;
+			}
+			PivotLocal[LimbPivots[i]].SetRotation((i <= 2 ? FRotator(0, -Side * 14.0f * AbilityPose, -Side * FMath::Sin(G * 1.4f) * 6.0f)
+				: FRotator(-2.0f - FMath::Sin(G * 1.4f) * 2.0f - 20.0f * AbilityPose, 0, 0)).Quaternion());
+		}
+		break;
+	}
 	default:
 		break;
 	}
@@ -559,14 +756,14 @@ void ATDEnemy::TickGround(float DeltaTime)
 		}
 		CurrentCell = NextCell;
 
-		if (CurrentCell == TD::GoalCell())
+		if (CurrentCell == TD::GoalCell(Lane))
 		{
 			ReachGoal();
 			return;
 		}
 
 		FIntPoint Step;
-		if (!Grid->GetNextStep(CurrentCell, MoveDir, Step))
+		if (!Grid->GetNextStep(CurrentCell, MoveDir, Step, Lane))
 		{
 			break;	// no route (placement rules should prevent this); wait in place
 		}
@@ -580,10 +777,11 @@ void ATDEnemy::TickGround(float DeltaTime)
 	const FVector Desired = PathPos + Side * Lateral;
 	VisualLocation = FMath::VInterpTo(VisualLocation, Desired, DeltaTime, 10.0f);
 	const float OldYaw = VisualRotation.Yaw;
-	VisualRotation = FMath::RInterpTo(VisualRotation, Forward.Rotation(), DeltaTime, 8.0f);
+	VisualRotation = FMath::RInterpTo(VisualRotation, Forward.Rotation(), DeltaTime, GetDef().bBoss ? 4.5f : 8.0f);	// something that big swings round, it doesn't snap
 
 	// lean into the turn: swimmers bank harder than crawlers
-	const bool bSwimmer = Type == ETDEnemyType::Piranha || Type == ETDEnemyType::Cuttlefish || Type == ETDEnemyType::ShockEel;
+	const bool bSwimmer = Type == ETDEnemyType::Piranha || Type == ETDEnemyType::Cuttlefish || Type == ETDEnemyType::ShockEel
+		|| Type == ETDEnemyType::Parrotfish || Type == ETDEnemyType::Anglerfish || Type == ETDEnemyType::Megalodon;
 	const float TurnRate = DeltaTime > 0.0f ? FMath::FindDeltaAngleDegrees(OldYaw, VisualRotation.Yaw) / DeltaTime : 0.0f;
 	const float MaxBank = bSwimmer ? 20.0f : 8.0f;
 	Bank = FMath::FInterpTo(Bank, FMath::Clamp(TurnRate * (bSwimmer ? 0.09f : 0.04f), -MaxBank, MaxBank), DeltaTime, 8.0f);
@@ -591,7 +789,7 @@ void ATDEnemy::TickGround(float DeltaTime)
 
 void ATDEnemy::TickFlying(float DeltaTime)
 {
-	const FVector Goal = TD::CellToWorld(TD::GoalCell());
+	const FVector Goal = TD::CellToWorld(TD::GoalCell(Lane));
 	const float Move = GetCurrentSpeed() * TD::TileSize * DeltaTime;
 	const FVector ToGoal = Goal - PathPos;
 	const float Remaining = ToGoal.Size2D();
@@ -609,6 +807,83 @@ void ATDEnemy::TickFlying(float DeltaTime)
 	const FVector Side(-Dir.Y, Dir.X, 0.0f);
 	VisualLocation = PathPos + Side * Lateral;
 	VisualRotation = Dir.Rotation();
+}
+
+void ATDEnemy::TickAbility(float DeltaTime)
+{
+	if (Type == ETDEnemyType::Anglerfish)
+	{
+		// the lure: a flash that lulls the towers around it, then a slow fade
+		AbilityPose = FMath::Max(0.0f, AbilityPose - DeltaTime / 1.2f);
+		AbilityTime -= DeltaTime;
+		if (AbilityTime <= 0.0f)
+		{
+			AbilityTime = LullEvery;
+			AbilityPose = 1.0f;
+			if (ATDGameMode* GameMode = GetWorld()->GetAuthGameMode<ATDGameMode>())
+			{
+				GameMode->LullTowers(this);
+			}
+		}
+		return;
+	}
+
+	float OffSeconds = 0.0f, OnSeconds = 0.0f;
+	switch (Type)
+	{
+	case ETDEnemyType::HorseshoeCrab:	OffSeconds = BurrowEvery; OnSeconds = BurrowSeconds; break;
+	case ETDEnemyType::Nautilus:		OffSeconds = WithdrawEvery; OnSeconds = WithdrawSeconds; break;
+	case ETDEnemyType::Megalodon:		OffSeconds = FMath::Lerp(ChargeEveryHurt, ChargeEvery, MaxHealth > 0.0f ? Health / MaxHealth : 1.0f); OnSeconds = ChargeSeconds; break;
+	default:							return;
+	}
+
+	AbilityTime -= DeltaTime;
+	const FVector Ground(VisualLocation.X, VisualLocation.Y, 6.0f);
+	const FLinearColor Sand(0.78f, 0.68f, 0.5f);
+	if (AbilityTime <= 0.0f)
+	{
+		bAbilityOn = !bAbilityOn;
+		AbilityTime = bAbilityOn ? OnSeconds : OffSeconds;
+		if (Type == ETDEnemyType::HorseshoeCrab)
+		{
+			ATDFx::SpawnSplash(GetWorld(), Ground, Sand, 0.7f);
+		}
+		else if (bAbilityOn && Type == ETDEnemyType::Nautilus)
+		{
+			ATDFx::SpawnBurst(GetWorld(), GetAimLocation(), 60.0f, FLinearColor(1.0f, 0.85f, 0.65f));
+			TDAudio::Play(this, ETDSound::ShellShut);
+		}
+		else if (bAbilityOn && Type == ETDEnemyType::Megalodon)
+		{
+			ATDFx::SpawnBurst(GetWorld(), GetAimLocation() - VisualRotation.Vector() * 90.0f, 55.0f, FLinearColor(0.8f, 0.95f, 1.0f));
+			TDAudio::Play(this, ETDSound::Charge);
+		}
+	}
+	AbilityPose = FMath::FInterpConstantTo(AbilityPose, bAbilityOn ? 1.0f : 0.0f, DeltaTime, 3.5f);
+
+	// puffs of sand trail a buried crab, so the eye can follow it
+	if (IsBuried())
+	{
+		DigPuffTime -= DeltaTime;
+		if (DigPuffTime <= 0.0f)
+		{
+			DigPuffTime = 0.4f;
+			ATDFx::SpawnSplash(GetWorld(), Ground, Sand, 0.35f);
+		}
+	}
+}
+
+void ATDEnemy::TickHealing(float DeltaTime)
+{
+	if (HealRate <= 0.0f || Health >= MaxHealth || HealedShare >= HealLimit)
+	{
+		return;
+	}
+	// a sea star heals no further than its last split, or it would split there again
+	const float Cap = SplitsLeft > 1 && SplitHealth > 0.0f ? FMath::Min(MaxHealth, FMath::CeilToFloat(Health / SplitHealth) * SplitHealth) : MaxHealth;
+	const float Before = Health;
+	Health = FMath::Max(Health, FMath::Min(Cap, Health + MaxHealth * HealRate * DeltaTime));
+	HealedShare += (Health - Before) / MaxHealth;
 }
 
 void ATDEnemy::ReachGoal()
@@ -667,7 +942,7 @@ void ATDEnemy::ApplyModifiers(uint8 InMods)
 	}
 	if (Mods & TDMod::Titan)
 	{
-		// final boss: 4x the health behind a shield of 5% of that, heavier armor, resists slows and bleed, immune to stuns,
+		// final boss: several times the health (TitanHealthFactor) behind a shield of 5% of that, heavier armor, resists slows and bleed, immune to stuns,
 		// and enrages below half health. Leaking it costs every remaining life.
 		// the wave pressure factor keeps regular waves up with the towers; the titan is tuned on its own
 		MaxHealth *= TitanHealthFactor / TD::WavePressure(Wave);
@@ -723,10 +998,10 @@ float ATDEnemy::GetGoalDistance() const
 {
 	if (IsFlying() || !Grid)
 	{
-		return FVector::Dist2D(PathPos, TD::CellToWorld(TD::GoalCell())) / TD::TileSize;
+		return FVector::Dist2D(PathPos, TD::CellToWorld(TD::GoalCell(Lane))) / TD::TileSize;
 	}
 
-	const int32 Steps = Grid->GetDistance(NextCell);
+	const int32 Steps = Grid->GetDistance(NextCell, Lane);
 	const float ToNext = FVector::Dist2D(PathPos, TD::CellToWorld(NextCell)) / TD::TileSize;
 	return (Steps >= 0 ? Steps : 999) + ToNext;
 }
@@ -751,6 +1026,10 @@ float ATDEnemy::GetBarHeight() const
 	case ETDEnemyType::Turtle:	return 70.0f * Scale;
 	case ETDEnemyType::Manta:	return (FlyHeight + 40.0f) * Scale;
 	case ETDEnemyType::Kraken:	return 175.0f * Scale;
+	case ETDEnemyType::Parrotfish:	return 68.0f * Scale;
+	case ETDEnemyType::Nautilus:	return 135.0f * Scale;
+	case ETDEnemyType::Anglerfish:	return 130.0f * Scale;
+	case ETDEnemyType::Megalodon:	return 125.0f * Scale;
 	default:					return 60.0f * Scale;
 	}
 }
@@ -782,6 +1061,14 @@ void ATDEnemy::GetStatuses(TArray<ETDStatus>& OutStatuses) const
 	{
 		OutStatuses.Add(ETDStatus::ArmorDown);
 	}
+	if (HealRate > 0.0f && Health < MaxHealth && HealedShare < HealLimit)
+	{
+		OutStatuses.Add(ETDStatus::Healing);
+	}
+	if (IsWithdrawn())
+	{
+		OutStatuses.Add(ETDStatus::Withdrawn);
+	}
 }
 
 float ATDEnemy::GetStatusTime(ETDStatus Status) const
@@ -792,6 +1079,7 @@ float ATDEnemy::GetStatusTime(ETDStatus Status) const
 	case ETDStatus::Stun:	return FMath::Max(0.0f, StunTime);
 	case ETDStatus::Poison:	return Dots.LongestRemaining(ETDDot::Poison);
 	case ETDStatus::Bleed:	return Dots.LongestRemaining(ETDDot::Bleed);
+	case ETDStatus::Withdrawn:	return IsWithdrawn() ? FMath::Max(0.0f, AbilityTime) : 0.0f;
 	default:				return 0.0f;
 	}
 }
@@ -826,7 +1114,7 @@ void ATDEnemy::DeliverHit(ATDEnemy* Target, const FTDHit& Hit)
 		float Best = TD::TearArcRange * TD::TileSize;
 		for (ATDEnemy* Other : ArcMode->GetEnemies())
 		{
-			if (Other && Other != Target && Other->IsAlive())
+			if (Other && Other != Target && Other->IsTargetable())
 			{
 				const float Distance = FVector::Dist2D(Other->GetActorLocation(), At);
 				if (Distance <= Best)
@@ -863,7 +1151,7 @@ void ATDEnemy::DeliverHit(ATDEnemy* Target, const FTDHit& Hit)
 	TArray<TPair<float, ATDEnemy*>> ChainCandidates;
 	for (ATDEnemy* Other : GameMode->GetEnemies())
 	{
-		if (!Other || Other == Target || !Other->IsAlive())
+		if (!Other || Other == Target || !Other->IsTargetable())
 		{
 			continue;
 		}
@@ -944,7 +1232,7 @@ void ATDEnemy::TickDying(float DeltaTime)
 	const float Alpha = DyingTime / TD::DeathSeconds;
 	const TD::FTDDeathPose Pose = TD::DeathPose(Alpha, IsFlying());
 	// the whole creature spirals, hops and sinks; the kraken is tall, so it sinks further to be gone by the end
-	const float SinkScale = (Type == ETDEnemyType::Kraken ? 2.6f : 1.0f) * GetActorScale3D().Z;
+	const float SinkScale = (Type == ETDEnemyType::Kraken ? 2.6f : (GetDef().bBoss ? 2.2f : 1.0f)) * GetActorScale3D().Z;
 	VisualLocation = DeathLocation + FVector(0, 0, Pose.Hop - Pose.Sink * SinkScale);
 	VisualRotation = DeathRotation + FRotator(0, Pose.Spin, 0);
 	// the body rolls over about its own middle (not the ground under it), so it flips in place instead of swinging into the floor;
@@ -992,6 +1280,29 @@ void ATDEnemy::TickDying(float DeltaTime)
 			// a spasm runs down the body and dies away, leaving it slack
 			PoseEelSegment(i, DyingTime * 22.0f, 0.9f, 2.0f * Twitch, 1.2f * Twitch, 0.0f);
 			break;
+		case ETDEnemyType::HorseshoeCrab:
+		case ETDEnemyType::CleanerShrimp:
+			// the legs fold in, and the tail (and the shrimp's feelers) droop
+			Limb.SetRotation((i == 0 || (Type == ETDEnemyType::CleanerShrimp && i <= 2) ? FRotator(-22.0f * L + Jerk * 14.0f, 0, 0) : FRotator(Jerk * 16.0f, 0, Side * L * 40.0f)).Quaternion());
+			break;
+		case ETDEnemyType::Parrotfish:
+		case ETDEnemyType::Megalodon:
+		case ETDEnemyType::Anglerfish:
+			// a last thrash of the tail, the fins going slack, the lure drooping and the jaw falling open
+			if (Type == ETDEnemyType::Megalodon && (i == 0 || i >= 4))
+			{
+				Limb = SharkTailPose(i, DyingTime * 24.0f, 1.3f * Twitch);
+				break;
+			}
+			Limb.SetRotation((i == 0 ? FRotator(0, FMath::Sin(DyingTime * 24.0f) * 24.0f * Twitch, 0)
+				: i <= 2 ? FRotator(0, 0, Side * (24.0f * L + Jerk * 12.0f)) : FRotator(-24.0f * L + Jerk * 6.0f, 0, 0)).Quaternion());
+			break;
+		case ETDEnemyType::Nautilus:
+			// the arms spill out and hang
+			Limb.SetRotation((i < 10 ? FRotator(-38.0f * L + Jerk * 10.0f, Side * 14.0f * L, 0) : FRotator(i == 11 ? -8.0f * L : 0.0f, 0, 0)).Quaternion());
+			Limb.SetTranslation(LimbRest[i]);
+			Limb.SetScale3D(FVector::OneVector);
+			break;
 		default:
 			break;
 		}
@@ -1013,9 +1324,9 @@ void ATDEnemy::TickDying(float DeltaTime)
 
 void ATDEnemy::ApplyHit(const FTDHit& Hit)
 {
-	if (!IsAlive())
+	if (!IsTargetable())
 	{
-		return;
+		return;	// (a buried Horseshoe Crab: the shot hits only sand)
 	}
 	// hits never recolor the creature (no hit or crit flash, by request)
 	TDAudio::Play(this, ETDSound::Hit, 0.5f);
@@ -1104,6 +1415,10 @@ void ATDEnemy::DealDamage(float Amount, ATDTower* Source, float XpScale)
 	if (!IsAlive() || Amount <= 0.0f)
 	{
 		return;
+	}
+	if (IsWithdrawn())
+	{
+		Amount *= WithdrawDamage;
 	}
 
 	// a shield soaks damage first and pops when empty
@@ -1239,7 +1554,7 @@ void ATDEnemy::Knockback(float Tiles)
 {
 	// (the Abyssal Kraken can't be moved, as it can't be stunned)
 	const double Now = GetWorld()->GetTimeSeconds();
-	if (IsFlying() || IsTitan() || !IsAlive() || !Grid || Now < KnockbackReadyAt)
+	if (IsFlying() || IsTitan() || !IsTargetable() || !Grid || Now < KnockbackReadyAt)
 	{
 		return;
 	}
@@ -1306,7 +1621,7 @@ void ATDEnemy::ApplyBleed(float Percent, float Duration, ATDTower* Source)
 
 void ATDEnemy::AddDot(ETDDot Kind, float Amount, float Duration, ATDTower* Source, int32 Stacks)
 {
-	if (!IsAlive())
+	if (!IsAlive() || (Kind == ETDDot::Poison && SlipsFree()))
 	{
 		return;
 	}
@@ -1380,10 +1695,25 @@ void ATDEnemy::TickEffects(float DeltaTime)
 	});
 }
 
+bool ATDEnemy::SlipsFree()
+{
+	if (Type != ETDEnemyType::Parrotfish || !IsAlive())
+	{
+		return false;
+	}
+	const double Now = GetWorld()->GetTimeSeconds();
+	if (SlipUntil < 0.0)
+	{
+		SlipUntil = Now + SlipSeconds;
+		ATDFx::SpawnSplash(GetWorld(), GetAimLocation(), FLinearColor(1.0f, 0.5f, 0.8f), 0.9f);	// a puff of pink scales
+	}
+	return Now < SlipUntil;
+}
+
 void ATDEnemy::ApplyStun(float Duration)
 {
 	// bosses shrug off half of it, the Abyssal Kraken all of it
-	if (IsTitan())
+	if (IsTitan() || SlipsFree())
 	{
 		return;
 	}
@@ -1392,6 +1722,10 @@ void ATDEnemy::ApplyStun(float Duration)
 
 void ATDEnemy::ApplySlow(float Factor, float Duration)
 {
+	if (SlipsFree())
+	{
+		return;
+	}
 	if (GetDef().bBoss)
 	{
 		Factor = 1.0f - (1.0f - Factor) * 0.5f;
@@ -1419,6 +1753,8 @@ FLinearColor TD::StatusColor(ETDStatus Status)
 	case ETDStatus::Stun:		return FLinearColor(1.0f, 0.95f, 0.3f);
 	case ETDStatus::ArmorUp:	return FLinearColor(0.35f, 0.5f, 1.0f);
 	case ETDStatus::ArmorDown:	return FLinearColor(1.0f, 0.6f, 0.2f);
+	case ETDStatus::Healing:	return FLinearColor(1.0f, 0.55f, 0.8f);
+	case ETDStatus::Withdrawn:	return FLinearColor(0.95f, 0.85f, 0.7f);
 	default:					return FLinearColor::White;
 	}
 }
@@ -1433,6 +1769,8 @@ const TCHAR* TD::StatusName(ETDStatus Status)
 	case ETDStatus::Stun:		return TEXT("Stunned");
 	case ETDStatus::ArmorUp:	return TEXT("Armor raised");
 	case ETDStatus::ArmorDown:	return TEXT("Armor lowered");
+	case ETDStatus::Healing:	return TEXT("Healing");
+	case ETDStatus::Withdrawn:	return TEXT("Withdrawn");
 	default:					return TEXT("");
 	}
 }
@@ -1447,6 +1785,8 @@ const TCHAR* TD::StatusDescription(ETDStatus Status)
 	case ETDStatus::Stun:		return TEXT("Cannot move.");
 	case ETDStatus::ArmorUp:	return TEXT("A nearby Cuttlefish raises its armor.");
 	case ETDStatus::ArmorDown:	return TEXT("A nearby Acid Vent lowers its armor.");
+	case ETDStatus::Healing:	return TEXT("A nearby Cleaner Shrimp heals it.");
+	case ETDStatus::Withdrawn:	return TEXT("In its shell: takes a quarter of the damage.");
 	default:					return TEXT("");
 	}
 }

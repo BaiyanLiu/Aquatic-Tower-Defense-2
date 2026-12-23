@@ -342,7 +342,7 @@ namespace
 	FDetailContext ContextOf(ETDModel Id, int32 PivotIndex)
 	{
 		FDetailContext Ctx;
-		Ctx.bCreature = Id >= ETDModel::Crab && Id <= ETDModel::ShockEel;
+		Ctx.bCreature = Id >= ETDModel::Crab && Id <= ETDModel::Megalodon;
 		Ctx.bProp = Id >= ETDModel::Boulders && Id <= ETDModel::KelpTall;
 		Ctx.bRoot = PivotIndex == 0;
 		return Ctx;

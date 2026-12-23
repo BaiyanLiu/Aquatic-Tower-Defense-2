@@ -111,6 +111,10 @@ TDBoardSurface::FStyle TDBoardSurface::StyleFor(int32 Map, const FLinearColor& T
 	case 1: S.Algae = 0.4f; S.Shells = 0.5f; S.Pebbles = 1.6f; break;			// Twin Trench: gravelly
 	case 2: S.Algae = 2.2f; S.Shells = 0.8f; S.Pebbles = 1.0f; break;			// Kelp Crossing: green film at the edges
 	case 3: S.Algae = 0.8f; S.Shells = 0.6f; S.Pebbles = 0.7f; S.bRuins = true; break;	// Sunken Ruins: carved flagstones
+	case 4: S.Algae = 1.2f; S.Shells = 1.4f; S.Pebbles = 1.2f; break;			// Pincer Bay: a sheltered beach
+	case 5: S.Algae = 0.7f; S.Shells = 1.8f; S.Pebbles = 0.6f; break;			// Forked Reef: coral sand
+	case 6: S.Algae = 0.3f; S.Shells = 0.4f; S.Pebbles = 0.6f; break;			// Riptide Run: swept clean
+	case 7: S.Algae = 0.1f; S.Shells = 0.2f; S.Pebbles = 2.2f; break;			// Ember Vents: cinders
 	default: break;
 	}
 	return S;

@@ -328,7 +328,7 @@ void ATDHUD::DrawWavePreview(ATDGameMode* GameMode)
 	const TArray<TPair<ETDEnemyType, int32>>& Groups = bShowPreview ? PreviewGroups : NoGroups;
 	const FString HiddenText = bShowPreview ? FString() : FString(TEXT("Hidden in murky water"));
 	const float HealthMul = TD::WaveHealthMultiplier(Next) * GameMode->GetEnemyHealthPercent() / 100.0f;
-	const TCHAR* Tag = !bShowPreview ? TEXT("") : (Next % 10 == 0 ? TEXT("BOSS") : (ATDGameMode::IsMiniBossWave(Next) ? TEXT("MINI-BOSS") : (ATDGameMode::IsMixedWave(Next) ? TEXT("MIXED") : TEXT(""))));
+	const TCHAR* Tag = !bShowPreview ? TEXT("") : (TD::IsBossWave(Next) ? TEXT("BOSS") : (ATDGameMode::IsMiniBossWave(Next) ? TEXT("MINI-BOSS") : (ATDGameMode::IsMixedWave(Next) ? TEXT("MIXED") : TEXT(""))));
 	const FString TagText = Tag;
 
 	// fast / shielded odds for each regular creature of the wave (bosses and the elite never roll them)
@@ -370,6 +370,11 @@ void ATDHUD::DrawWavePreview(ATDGameMode* GameMode)
 			const int32 Leak = Rules.LeakLives(Def.LivesLost);
 			Lines.Add({ FString::Printf(TEXT("%g %s  \u00B7  %d %s if it leaks  \u00B7  %g%% item drop"), Reward, Reward == 1.0f ? TEXT("pearl") : TEXT("pearls"),
 				Leak, Leak == 1 ? TEXT("life") : TEXT("lives"), FMath::RoundToFloat(Def.DropChance * TD::DropRateScale * Share * Rules.DropChanceScale() * 10000.0f) / 100.0f), DimText });
+			const FString LaneText = ATDGameMode::GetWaveLaneText(Next, Type);
+			if (!LaneText.IsEmpty())
+			{
+				Lines.Add({ LaneText, AccentColor });
+			}
 			SetTip(Lines);
 		}
 	};
@@ -476,7 +481,7 @@ void ATDHUD::DrawWavePreview(ATDGameMode* GameMode)
 		if (FBox2D(FVector2D(EX, Top), FVector2D(EX + WaveLabelW, Top + H)).IsInside(MousePos))
 		{
 			TArray<TPair<FString, FLinearColor>> Tip = { { TEXT("Wave"), FLinearColor::White },
-				{ TEXT("Waves released so far, with progress through the latest one along the bottom. Every 10th wave brings a boss, and beating wave 100 wins the game. Endless mode follows, where creatures grow much stronger every wave."), FLinearColor::White } };
+				{ TEXT("Waves released so far, with progress through the latest one along the bottom. Every 10th and every 25th wave brings a boss, and beating wave 100 wins the game. Endless mode follows, where creatures grow much stronger every wave."), FLinearColor::White } };
 			if (bWaveActive)
 			{
 				Tip.Add({ FString::Printf(TEXT("Wave %d is %d%% through"), WaveNumber, FMath::RoundToInt(FMath::Clamp(GameMode->GetCurrentWaveProgress(), 0.0f, 1.0f) * 100)), AccentColor });
@@ -751,6 +756,7 @@ void ATDHUD::DrawTowerPanel(ATDGameMode* GameMode, ATDPlayerController* PC, ATDT
 			}
 			if (Tower->GetAuraRateUp() > 0.0f) Chips.Add({ FString::Printf(TEXT("Aura +%d%% speed"), FMath::RoundToInt(Tower->GetAuraRateUp() * 100)), StatRate });
 			if (Tower->GetAuraDamageUp() > 0.0f) Chips.Add({ FString::Printf(TEXT("Aura +%d%% damage"), FMath::RoundToInt(Tower->GetAuraDamageUp() * 100)), StatDamage });
+			if (Tower->IsLulled()) Chips.Add({ TEXT("Lulled to sleep (Gloom Angler)"), StatLoss });
 			if (Tower->GetAuraDamageDown() < 0.0f) Chips.Add({ FString::Printf(TEXT("Aura %d%% damage (Shock Eel)"), FMath::RoundToInt(Tower->GetAuraDamageDown() * 100)), StatLoss });
 		}
 	}
@@ -958,7 +964,12 @@ void ATDHUD::DrawTowerPanel(ATDGameMode* GameMode, ATDPlayerController* PC, ATDT
 						}
 						else if (i == 1)
 						{
-							SetTip({ { TEXT("Attack speed"), StatRate }, { FString::Printf(TEXT("%.2f attacks per second"), Tower->GetRate()), FLinearColor::White } });
+							TArray<TPair<FString, FLinearColor>> RateTip = { { TEXT("Attack speed"), StatRate }, { FString::Printf(TEXT("%.2f attacks per second"), Tower->GetRate()), FLinearColor::White } };
+							if (Tower->IsOnWarmTile())
+							{
+								RateTip.Add({ FString::Printf(TEXT("Includes +%d%% from the warm vent tile"), FMath::RoundToInt(TD::WarmRateBonus * 100.0f)), DimText });
+							}
+							SetTip(RateTip);
 						}
 						else
 						{

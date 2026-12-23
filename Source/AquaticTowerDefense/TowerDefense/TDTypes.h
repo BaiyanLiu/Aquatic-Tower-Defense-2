@@ -38,6 +38,13 @@ enum class ETDEnemyType : uint8
 	SeaStar,		// splits when hurt
 	Cuttlefish,		// armor aura for nearby enemies
 	ShockEel,		// weakens nearby towers
+	// (new kinds go at the end: saves count leaks by index)
+	HorseshoeCrab,	// burrows out of reach now and then
+	CleanerShrimp,	// heals nearby creatures
+	Parrotfish,		// shakes off the first slow, stun or poison
+	Nautilus,		// boss of wave 25: withdraws into its shell
+	Anglerfish,		// boss of wave 50: its lure lulls nearby towers
+	Megalodon,		// boss of wave 75: charges, more often as it gets hurt
 	Count
 };
 
@@ -144,12 +151,30 @@ namespace TD
 	constexpr int32 EnemyTypeCount = (int32)ETDEnemyType::Count;
 
 	// ---- maps: each has its own trench (spawn), reef (goal) and starting rocks ----
-	constexpr int32 MapCount = 4;
+	constexpr int32 MapCount = 8;
 	const TCHAR* MapName(int32 Index);
 	const TCHAR* MapDescription(int32 Index);
 	const TArray<FIntPoint>& MapRocks(int32 Index);
-	FIntPoint MapSpawn(int32 Index);
-	FIntPoint MapGoal(int32 Index);
+
+	/** Lanes: some maps have two trenches or two reefs. Creatures take turns between the lanes, each with its own spawn, goal and route. */
+	constexpr int32 MaxLanes = 2;
+	int32 MapLaneCount(int32 Index);
+	const TArray<FIntPoint>& MapSpawns(int32 Index);
+	const TArray<FIntPoint>& MapGoals(int32 Index);
+	/** What sets a lane apart, e.g. "left trench" (empty on single-lane maps) */
+	const TCHAR* MapLaneName(int32 Index, int32 Lane);
+
+	/** Currents: the direction the water flows over a cell (zero where it is calm). Crawlers going with it hurry, against it they labour. */
+	FIntPoint MapCurrent(int32 Index, const FIntPoint& Cell);
+	constexpr float CurrentWithSpeed = 1.3f;
+	constexpr float CurrentAgainstSpeed = 0.65f;
+
+	/** Warm vent tiles: attack towers built on them attack faster */
+	bool IsMapWarm(int32 Index, const FIntPoint& Cell);
+	constexpr float WarmRateBonus = 0.3f;
+
+	/** True for maps with a special rule (two lanes, currents or warm tiles) */
+	bool MapHasFeature(int32 Index);
 
 	/** Faint per-map seabed tint (multiplies the sand, slab and open seafloor colors) */
 	FLinearColor MapTint(int32 Index);
@@ -164,8 +189,22 @@ namespace TD
 	void SetMap(int32 Index);
 	int32 GetMap();
 
-	FIntPoint SpawnCell();
-	FIntPoint GoalCell();
+	int32 LaneCount();
+	FIntPoint SpawnCell(int32 Lane = 0);
+	FIntPoint GoalCell(int32 Lane = 0);
+	bool IsSpawnCell(const FIntPoint& Cell);
+	/** The creature entrance closest to Cell (the first lane's on a tie) */
+	FIntPoint NearestSpawnCell(const FIntPoint& Cell);
+	bool IsGoalCell(const FIntPoint& Cell);
+	/** The direction a lane's creatures set off in, given the choice */
+	FIntPoint SpawnDir(int32 Lane);
+	/** The lane of a wave's Index-th creature: they take turns, starting with the other lane every wave */
+	inline int32 SpawnLane(int32 Wave, int32 Index) { return (Wave + Index) % LaneCount(); }
+
+	/** Speed factor of a crawler on Cell heading in Dir (see MapCurrent) */
+	float CurrentSpeedScale(const FIntPoint& Cell, const FIntPoint& Dir);
+	/** IsMapWarm for the map in play */
+	bool IsWarmCell(const FIntPoint& Cell);
 
 	/** Counts board resets (new game, restart, load) so views can react */
 	int32 BoardEpoch();
@@ -245,6 +284,21 @@ namespace TD
 
 	/** Waves that bring the Abyssal Kraken: the final wave, then every 50th endless wave */
 	inline bool IsTitanWave(int32 Wave) { return Wave == FinalWave || (Wave > FinalWave && Wave % 50 == 0); }
+
+	/** The lone boss that ends every 25th wave: the Elder Nautilus (25), the Gloom Angler (50) and the Megalodon (75), then in turn on the
+	 *  endless waves between Abyssal Krakens (125, 175, 225...). Count when the wave has none (the Abyssal Kraken's waves included). */
+	inline ETDEnemyType MilestoneBoss(int32 Wave)
+	{
+		if (Wave <= 0 || Wave % 25 != 0 || IsTitanWave(Wave))
+		{
+			return ETDEnemyType::Count;
+		}
+		const int32 Turn = Wave < FinalWave ? Wave / 25 - 1 : ((Wave - FinalWave) / 50) % 3;
+		return (ETDEnemyType)((int32)ETDEnemyType::Nautilus + Turn);
+	}
+
+	/** Waves led by any boss: Krakens every 10th, a milestone boss or the Abyssal Kraken every 25th */
+	inline bool IsBossWave(int32 Wave) { return Wave > 0 && (Wave % 10 == 0 || Wave % 25 == 0); }
 
 	/** Waves past the final one (0 before endless mode) */
 	inline int32 EndlessWaves(int32 Wave) { return FMath::Max(0, Wave - FinalWave); }

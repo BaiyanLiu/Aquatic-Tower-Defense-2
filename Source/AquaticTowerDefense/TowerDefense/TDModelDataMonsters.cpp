@@ -1249,6 +1249,155 @@ namespace
 		{ 1, 1, 0, 0, { 42.f, 8.85f, 7.f }, { 2.5f, 2.f, 4.f }, { 0.f, 0.f, 0.f, 1.f }, { 0.02f, 0.02f, 0.03f, 1.f } },
 		{ 1, 2, 0, 0, { 48.f, 7.85f, -1.f }, { 1.f, 1.f, 10.77f }, { -0.4968f, 0.6625f, 0.f, 0.5606f }, { 0.1f, 0.35f, 0.45f, 1.f } },
 	};
+
+	// the later creatures (Tools/monsters/build.py): their pivots, and rough shapes that stand in if a sculpted model is missing
+	const FTDModelPivot HorseshoeCrabPivots[] =
+	{
+		{ TEXT("Root"), -1, { 0.f, 0.f, 0.f }, { 0.f, 0.f, 0.f, 1.f } },
+		{ TEXT("Body"), 0, { 0.f, 0.f, 9.f }, { 0.f, 0.f, 0.f, 1.f } },
+		{ TEXT("Limb"), 1, { -31.f, 0.f, 5.f }, { 0.f, 0.f, 0.f, 1.f } },
+		{ TEXT("Limb"), 1, { 15.f, -19.f, -1.f }, { 0.f, 0.f, 0.f, 1.f } },
+		{ TEXT("Limb"), 1, { 3.f, -22.f, -1.f }, { 0.f, 0.f, 0.f, 1.f } },
+		{ TEXT("Limb"), 1, { -9.f, -20.f, -1.f }, { 0.f, 0.f, 0.f, 1.f } },
+		{ TEXT("Limb"), 1, { 15.f, 19.f, -1.f }, { 0.f, 0.f, 0.f, 1.f } },
+		{ TEXT("Limb"), 1, { 3.f, 22.f, -1.f }, { 0.f, 0.f, 0.f, 1.f } },
+		{ TEXT("Limb"), 1, { -9.f, 20.f, -1.f }, { 0.f, 0.f, 0.f, 1.f } },
+	};
+	const FTDModelPart HorseshoeCrabParts[] =
+	{
+		{ 1, 1, 0, 0, { -0.75f, 0.01f, 10.72f }, { 71.52f, 68.13f, 23.99f }, { 0.f, 0.f, 0.f, 1.f }, { 0.15f, 0.09f, 0.03f, 1.f } },
+		{ 2, 1, 0, 0, { -16.88f, 0.03f, 0.73f }, { 40.28f, 5.74f, 6.21f }, { 0.f, 0.f, 0.f, 1.f }, { 0.13f, 0.07f, 0.02f, 1.f } },
+		{ 3, 1, 0, 0, { 0.21f, -2.09f, -0.68f }, { 4.2f, 19.86f, 12.46f }, { 0.f, 0.f, 0.f, 1.f }, { 0.11f, 0.06f, 0.02f, 1.f } },
+		{ 4, 1, 0, 0, { 0.21f, -1.5f, -0.68f }, { 4.2f, 21.04f, 12.46f }, { 0.f, 0.f, 0.f, 1.f }, { 0.11f, 0.06f, 0.02f, 1.f } },
+		{ 5, 1, 0, 0, { 0.21f, -1.9f, -0.68f }, { 4.2f, 20.26f, 12.46f }, { 0.f, 0.f, 0.f, 1.f }, { 0.11f, 0.06f, 0.02f, 1.f } },
+		{ 6, 1, 0, 0, { 0.27f, 2.08f, -0.68f }, { 4.19f, 19.84f, 12.46f }, { 0.f, 0.f, 0.f, 1.f }, { 0.11f, 0.07f, 0.02f, 1.f } },
+		{ 7, 1, 0, 0, { 0.27f, 1.5f, -0.68f }, { 4.19f, 21.02f, 12.45f }, { 0.f, 0.f, 0.f, 1.f }, { 0.11f, 0.07f, 0.02f, 1.f } },
+		{ 8, 1, 0, 0, { 0.27f, 1.89f, -0.68f }, { 4.19f, 20.23f, 12.46f }, { 0.f, 0.f, 0.f, 1.f }, { 0.11f, 0.06f, 0.02f, 1.f } },
+	};
+
+	const FTDModelPivot CleanerShrimpPivots[] =
+	{
+		{ TEXT("Root"), -1, { 0.f, 0.f, 0.f }, { 0.f, 0.f, 0.f, 1.f } },
+		{ TEXT("Body"), 0, { 0.f, 0.f, 17.f }, { 0.f, 0.f, 0.f, 1.f } },
+		{ TEXT("Limb"), 1, { -27.f, 0.f, -1.f }, { 0.f, 0.f, 0.f, 1.f } },
+		{ TEXT("Limb"), 1, { 25.f, -3.f, 7.f }, { 0.f, 0.f, 0.f, 1.f } },
+		{ TEXT("Limb"), 1, { 25.f, 3.f, 7.f }, { 0.f, 0.f, 0.f, 1.f } },
+		{ TEXT("Limb"), 1, { 13.f, -3.f, 1.f }, { 0.f, 0.f, 0.f, 1.f } },
+		{ TEXT("Limb"), 1, { 5.f, -3.f, 1.f }, { 0.f, 0.f, 0.f, 1.f } },
+		{ TEXT("Limb"), 1, { -3.f, -3.f, 1.f }, { 0.f, 0.f, 0.f, 1.f } },
+		{ TEXT("Limb"), 1, { 13.f, 3.f, 1.f }, { 0.f, 0.f, 0.f, 1.f } },
+		{ TEXT("Limb"), 1, { 5.f, 3.f, 1.f }, { 0.f, 0.f, 0.f, 1.f } },
+		{ TEXT("Limb"), 1, { -3.f, 3.f, 1.f }, { 0.f, 0.f, 0.f, 1.f } },
+	};
+	const FTDModelPart CleanerShrimpParts[] =
+	{
+		{ 1, 1, 0, 0, { 8.52f, 0.f, 3.26f }, { 73.07f, 20.17f, 23.77f }, { 0.f, 0.f, 0.f, 1.f }, { 0.82f, 0.32f, 0.16f, 1.f } },
+		{ 2, 1, 0, 0, { -5.42f, 0.f, -1.45f }, { 14.64f, 29.14f, 3.1f }, { 0.f, 0.f, 0.f, 1.f }, { 0.73f, 0.09f, 0.1f, 1.f } },
+		{ 3, 1, 0, 0, { 6.21f, -21.23f, 10.89f }, { 26.64f, 44.02f, 23.1f }, { 0.f, 0.f, 0.f, 1.f }, { 0.96f, 0.92f, 0.85f, 1.f } },
+		{ 4, 1, 0, 0, { 6.21f, 21.26f, 10.89f }, { 26.63f, 43.99f, 23.1f }, { 0.f, 0.f, 0.f, 1.f }, { 0.96f, 0.92f, 0.85f, 1.f } },
+		{ 5, 1, 0, 0, { -0.02f, -7.27f, -8.23f }, { 4.85f, 16.34f, 18.66f }, { 0.f, 0.f, 0.f, 1.f }, { 0.93f, 0.61f, 0.26f, 1.f } },
+		{ 6, 1, 0, 0, { -0.02f, -7.26f, -7.1f }, { 4.86f, 16.35f, 20.91f }, { 0.f, 0.f, 0.f, 1.f }, { 0.93f, 0.61f, 0.26f, 1.f } },
+		{ 7, 1, 0, 0, { -0.02f, -7.25f, -6.32f }, { 4.85f, 16.35f, 22.48f }, { 0.f, 0.f, 0.f, 1.f }, { 0.93f, 0.61f, 0.26f, 1.f } },
+		{ 8, 1, 0, 0, { -0.02f, 7.27f, -8.23f }, { 4.85f, 16.34f, 18.66f }, { 0.f, 0.f, 0.f, 1.f }, { 0.93f, 0.61f, 0.26f, 1.f } },
+		{ 9, 1, 0, 0, { -0.02f, 7.26f, -7.1f }, { 4.86f, 16.35f, 20.91f }, { 0.f, 0.f, 0.f, 1.f }, { 0.93f, 0.61f, 0.26f, 1.f } },
+		{ 10, 1, 0, 0, { -0.02f, 7.25f, -6.32f }, { 4.85f, 16.35f, 22.48f }, { 0.f, 0.f, 0.f, 1.f }, { 0.93f, 0.61f, 0.26f, 1.f } },
+	};
+
+	const FTDModelPivot ParrotfishPivots[] =
+	{
+		{ TEXT("Root"), -1, { 0.f, 0.f, 0.f }, { 0.f, 0.f, 0.f, 1.f } },
+		{ TEXT("Body"), 0, { 0.f, 0.f, 34.f }, { 0.f, 0.f, 0.f, 1.f } },
+		{ TEXT("Limb"), 1, { -31.f, 0.f, 0.f }, { 0.f, 0.f, 0.f, 1.f } },
+		{ TEXT("Limb"), 1, { 9.f, -9.f, -3.f }, { 0.f, 0.f, 0.f, 1.f } },
+		{ TEXT("Limb"), 1, { 9.f, 9.f, -3.f }, { 0.f, 0.f, 0.f, 1.f } },
+	};
+	const FTDModelPart ParrotfishParts[] =
+	{
+		{ 1, 1, 0, 0, { 2.f, 0.f, 0.62f }, { 74.02f, 21.75f, 47.75f }, { 0.f, 0.f, 0.f, 1.f }, { 0.19f, 0.37f, 0.42f, 1.f } },
+		{ 2, 1, 0, 0, { -12.13f, 0.f, 0.5f }, { 28.27f, 5.5f, 37.f }, { 0.f, 0.f, 0.f, 1.f }, { 0.28f, 0.38f, 0.24f, 1.f } },
+		{ 3, 1, 0, 0, { -8.91f, -7.61f, -1.49f }, { 20.12f, 15.69f, 17.05f }, { 0.f, 0.f, 0.f, 1.f }, { 0.84f, 0.42f, 0.09f, 1.f } },
+		{ 4, 1, 0, 0, { -8.91f, 7.61f, -1.49f }, { 20.12f, 15.69f, 17.05f }, { 0.f, 0.f, 0.f, 1.f }, { 0.84f, 0.42f, 0.09f, 1.f } },
+	};
+
+	const FTDModelPivot NautilusPivots[] =
+	{
+		{ TEXT("Root"), -1, { 0.f, 0.f, 0.f }, { 0.f, 0.f, 0.f, 1.f } },
+		{ TEXT("Body"), 0, { 0.f, 0.f, 72.f }, { 0.f, 0.f, 0.f, 1.f } },
+		{ TEXT("Limb"), 1, { 35.f, 11.46f, -29.75f }, { 0.f, 0.f, 0.f, 1.f } },
+		{ TEXT("Limb"), 1, { 35.f, 7.19f, -24.19f }, { 0.f, 0.f, 0.f, 1.f } },
+		{ TEXT("Limb"), 1, { 35.f, 0.17f, -22.f }, { 0.f, 0.f, 0.f, 1.f } },
+		{ TEXT("Limb"), 1, { 35.f, -6.92f, -24.01f }, { 0.f, 0.f, 0.f, 1.f } },
+		{ TEXT("Limb"), 1, { 35.f, -11.36f, -29.45f }, { 0.f, 0.f, 0.f, 1.f } },
+		{ TEXT("Limb"), 1, { 35.f, -11.46f, -36.25f }, { 0.f, 0.f, 0.f, 1.f } },
+		{ TEXT("Limb"), 1, { 35.f, -7.19f, -41.81f }, { 0.f, 0.f, 0.f, 1.f } },
+		{ TEXT("Limb"), 1, { 35.f, -0.17f, -44.f }, { 0.f, 0.f, 0.f, 1.f } },
+		{ TEXT("Limb"), 1, { 35.f, 6.92f, -41.99f }, { 0.f, 0.f, 0.f, 1.f } },
+		{ TEXT("Limb"), 1, { 35.f, 11.36f, -36.55f }, { 0.f, 0.f, 0.f, 1.f } },
+		{ TEXT("Limb"), 1, { 17.f, 0.f, -32.f }, { 0.f, 0.f, 0.f, 1.f } },
+		{ TEXT("Limb"), 1, { 17.f, 0.f, -19.f }, { 0.f, 0.f, 0.f, 1.f } },
+	};
+	const FTDModelPart NautilusParts[] =
+	{
+		{ 1, 1, 0, 0, { -9.74f, 0.f, -13.45f }, { 72.73f, 65.03f, 97.12f }, { 0.f, 0.f, 0.f, 1.f }, { 0.61f, 0.35f, 0.23f, 1.f } },
+		{ 2, 1, 0, 0, { 19.f, 4.98f, -1.81f }, { 51.23f, 16.04f, 11.44f }, { 0.f, 0.f, 0.f, 1.f }, { 0.81f, 0.41f, 0.23f, 1.f } },
+		{ 3, 1, 0, 0, { 21.39f, 2.89f, 2.41f }, { 55.93f, 12.04f, 12.6f }, { 0.f, 0.f, 0.f, 1.f }, { 0.81f, 0.41f, 0.23f, 1.f } },
+		{ 4, 1, 0, 0, { 15.51f, 0.f, 4.f }, { 44.39f, 6.68f, 13.94f }, { 0.f, 0.f, 0.f, 1.f }, { 0.81f, 0.4f, 0.23f, 1.f } },
+		{ 5, 1, 0, 0, { 21.8f, -2.75f, 2.56f }, { 56.75f, 11.79f, 12.67f }, { 0.f, 0.f, 0.f, 1.f }, { 0.81f, 0.41f, 0.23f, 1.f } },
+		{ 6, 1, 0, 0, { 18.39f, -4.93f, -1.62f }, { 50.03f, 15.94f, 11.43f }, { 0.f, 0.f, 0.f, 1.f }, { 0.81f, 0.41f, 0.23f, 1.f } },
+		{ 7, 1, 0, 0, { 17.08f, -4.98f, -4.28f }, { 47.44f, 16.03f, 14.96f }, { 0.f, 0.f, 0.f, 1.f }, { 0.81f, 0.41f, 0.23f, 1.f } },
+		{ 8, 1, 0, 0, { 22.27f, -2.89f, -6.25f }, { 57.61f, 12.04f, 18.55f }, { 0.f, 0.f, 0.f, 1.f }, { 0.81f, 0.4f, 0.23f, 1.f } },
+		{ 9, 1, 0, 0, { 15.58f, -0.f, -7.25f }, { 44.46f, 6.68f, 20.46f }, { 0.f, 0.f, 0.f, 1.f }, { 0.81f, 0.4f, 0.23f, 1.f } },
+		{ 10, 1, 0, 0, { 20.08f, 2.75f, -6.33f }, { 53.31f, 11.78f, 18.7f }, { 0.f, 0.f, 0.f, 1.f }, { 0.81f, 0.4f, 0.23f, 1.f } },
+		{ 11, 1, 0, 0, { 20.3f, 4.92f, -4.39f }, { 53.76f, 15.95f, 15.16f }, { 0.f, 0.f, 0.f, 1.f }, { 0.81f, 0.4f, 0.23f, 1.f } },
+		{ 12, 1, 0, 0, { 5.87f, -0.02f, -1.41f }, { 56.36f, 40.33f, 40.29f }, { 0.f, 0.f, 0.f, 1.f }, { 0.86f, 0.49f, 0.29f, 1.f } },
+		{ 13, 1, 0, 0, { 0.45f, -0.04f, 0.57f }, { 60.5f, 43.15f, 25.22f }, { 0.f, 0.f, 0.f, 1.f }, { 0.38f, 0.09f, 0.03f, 1.f } },
+		{ 12, 1, 0, 0, { 5.7f, 0.11f, 3.39f }, { 18.15f, 45.22f, 17.11f }, { 0.f, 0.f, 0.f, 1.f }, { 0.51f, 0.38f, 0.17f, 1.f } },
+	};
+
+	const FTDModelPivot AnglerfishPivots[] =
+	{
+		{ TEXT("Root"), -1, { 0.f, 0.f, 0.f }, { 0.f, 0.f, 0.f, 1.f } },
+		{ TEXT("Body"), 0, { 0.f, 0.f, 56.f }, { 0.f, 0.f, 0.f, 1.f } },
+		{ TEXT("Limb"), 1, { -50.f, 0.f, 3.f }, { 0.f, 0.f, 0.f, 1.f } },
+		{ TEXT("Limb"), 1, { -8.f, -29.f, -10.f }, { 0.f, 0.f, 0.f, 1.f } },
+		{ TEXT("Limb"), 1, { -8.f, 29.f, -10.f }, { 0.f, 0.f, 0.f, 1.f } },
+		{ TEXT("Limb"), 1, { 26.f, 0.f, 33.f }, { 0.f, 0.f, 0.f, 1.f } },
+		{ TEXT("Limb"), 1, { 4.f, 0.f, -14.f }, { 0.f, 0.f, 0.f, 1.f } },
+	};
+	const FTDModelPart AnglerfishParts[] =
+	{
+		{ 1, 1, 0, 0, { -1.05f, 0.49f, 15.41f }, { 106.95f, 69.68f, 99.1f }, { 0.f, 0.f, 0.f, 1.f }, { 0.19f, 0.09f, 0.11f, 1.f } },
+		{ 2, 1, 0, 0, { -18.99f, 0.f, 0.99f }, { 46.f, 9.8f, 45.97f }, { 0.f, 0.f, 0.f, 1.f }, { 0.17f, 0.08f, 0.1f, 1.f } },
+		{ 3, 1, 0, 0, { -8.86f, -11.72f, -4.01f }, { 30.36f, 27.95f, 24.2f }, { 0.f, 0.f, 0.f, 1.f }, { 0.23f, 0.11f, 0.12f, 1.f } },
+		{ 4, 1, 0, 0, { -8.86f, 11.72f, -4.01f }, { 30.36f, 27.95f, 24.2f }, { 0.f, 0.f, 0.f, 1.f }, { 0.23f, 0.11f, 0.12f, 1.f } },
+		{ 5, 1, 0, 0, { 21.8f, 0.f, 12.33f }, { 54.88f, 15.66f, 36.86f }, { 0.f, 0.f, 0.f, 1.f }, { 0.17f, 0.27f, 0.22f, 1.f } },
+		{ 6, 1, 0, 0, { 20.82f, -0.14f, 6.27f }, { 63.02f, 69.73f, 53.4f }, { 0.f, 0.f, 0.f, 1.f }, { 0.22f, 0.11f, 0.13f, 1.f } },
+		{ 5, 1, 0, 0, { 42.f, 0.f, 12.f }, { 13.13f, 13.01f, 12.94f }, { 0.f, 0.f, 0.f, 1.f }, { 0.4f, 1.f, 0.72f, 1.f } },
+	};
+
+	const FTDModelPivot MegalodonPivots[] =
+	{
+		{ TEXT("Root"), -1, { 0.f, 0.f, 0.f }, { 0.f, 0.f, 0.f, 1.f } },
+		{ TEXT("Body"), 0, { 0.f, 0.f, 52.f }, { 0.f, 0.f, 0.f, 1.f } },
+		{ TEXT("Limb"), 1, { -90.42f, 0.f, 5.f }, { 0.f, 0.f, 0.f, 1.f } },
+		{ TEXT("Limb"), 1, { 22.f, -23.f, -11.f }, { 0.f, 0.f, 0.f, 1.f } },
+		{ TEXT("Limb"), 1, { 22.f, 23.f, -11.f }, { 0.f, 0.f, 0.f, 1.f } },
+		{ TEXT("Limb"), 1, { 44.f, 0.f, -13.f }, { 0.f, 0.f, 0.f, 1.f } },
+		{ TEXT("Limb"), 1, { -44.74f, 0.f, 1.5f }, { 0.f, 0.f, 0.f, 1.f } },
+		{ TEXT("Limb"), 1, { -55.65f, 0.f, 2.2f }, { 0.f, 0.f, 0.f, 1.f } },
+		{ TEXT("Limb"), 1, { -75.29f, 0.f, 3.5f }, { 0.f, 0.f, 0.f, 1.f } },
+	};
+	const FTDModelPart MegalodonParts[] =
+	{
+		{ 1, 1, 0, 0, { 20.03f, -0.f, 17.11f }, { 152.07f, 52.85f, 89.08f }, { 0.f, 0.f, 0.f, 1.f }, { 0.26f, 0.26f, 0.28f, 1.f } },
+		{ 2, 1, 0, 0, { -25.47f, -0.01f, 8.84f }, { 70.11f, 19.f, 123.65f }, { 0.f, 0.f, 0.f, 1.f }, { 0.05f, 0.08f, 0.12f, 1.f } },
+		{ 3, 1, 0, 0, { -14.52f, -21.82f, -3.24f }, { 49.05f, 49.73f, 9.f }, { 0.f, 0.f, 0.f, 1.f }, { 0.04f, 0.07f, 0.1f, 1.f } },
+		{ 4, 1, 0, 0, { -14.52f, 21.82f, -3.25f }, { 49.05f, 49.73f, 9.01f }, { 0.f, 0.f, 0.f, 1.f }, { 0.04f, 0.07f, 0.1f, 1.f } },
+		{ 5, 1, 0, 0, { 16.96f, 0.01f, 1.61f }, { 54.13f, 49.48f, 27.3f }, { 0.f, 0.f, 0.f, 1.f }, { 0.55f, 0.38f, 0.36f, 1.f } },
+		{ 6, 1, 0, 0, { 2.65f, -0.07f, -0.f }, { 35.87f, 41.01f, 43.8f }, { 0.f, 0.f, 0.f, 1.f }, { 0.18f, 0.23f, 0.27f, 1.f } },
+		{ 7, 1, 0, 0, { -2.63f, 0.02f, 1.1f }, { 41.54f, 36.15f, 45.98f }, { 0.f, 0.f, 0.f, 1.f }, { 0.13f, 0.17f, 0.21f, 1.f } },
+		{ 8, 1, 0, 0, { -2.44f, 0.02f, -0.05f }, { 30.59f, 25.6f, 29.17f }, { 0.f, 0.f, 0.f, 1.f }, { 0.08f, 0.12f, 0.17f, 1.f } },
+	};
 }
 
 TConstArrayView<FTDModel> TDModelData::Monsters()
@@ -1263,6 +1412,12 @@ TConstArrayView<FTDModel> TDModelData::Monsters()
 		{ SeaStarPivots, UE_ARRAY_COUNT(SeaStarPivots), SeaStarParts, UE_ARRAY_COUNT(SeaStarParts) },
 		{ CuttlefishPivots, UE_ARRAY_COUNT(CuttlefishPivots), CuttlefishParts, UE_ARRAY_COUNT(CuttlefishParts) },
 		{ ShockEelPivots, UE_ARRAY_COUNT(ShockEelPivots), ShockEelParts, UE_ARRAY_COUNT(ShockEelParts) },
+		{ HorseshoeCrabPivots, UE_ARRAY_COUNT(HorseshoeCrabPivots), HorseshoeCrabParts, UE_ARRAY_COUNT(HorseshoeCrabParts) },
+		{ CleanerShrimpPivots, UE_ARRAY_COUNT(CleanerShrimpPivots), CleanerShrimpParts, UE_ARRAY_COUNT(CleanerShrimpParts) },
+		{ ParrotfishPivots, UE_ARRAY_COUNT(ParrotfishPivots), ParrotfishParts, UE_ARRAY_COUNT(ParrotfishParts) },
+		{ NautilusPivots, UE_ARRAY_COUNT(NautilusPivots), NautilusParts, UE_ARRAY_COUNT(NautilusParts) },
+		{ AnglerfishPivots, UE_ARRAY_COUNT(AnglerfishPivots), AnglerfishParts, UE_ARRAY_COUNT(AnglerfishParts) },
+		{ MegalodonPivots, UE_ARRAY_COUNT(MegalodonPivots), MegalodonParts, UE_ARRAY_COUNT(MegalodonParts) },
 	};
 	return Models;
 }

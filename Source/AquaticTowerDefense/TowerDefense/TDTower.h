@@ -82,11 +82,19 @@ public:
 
 	virtual void Tick(float DeltaTime) override;
 
+	/** Turns an attack tower towards the creature entrance nearest to InCell. It holds that facing until it first aims at a creature. */
+	void FaceEntrance(const FIntPoint& InCell);
+
+	/** World yaw the turret faces */
+	float GetFacingYaw() const;
+
 	ETDTowerType GetTowerType() const { return Type; }
 	const FTDTowerDef& GetDef() const { return TD::Tower(Type); }
 	FIntPoint GetCell() const { return Cell; }
 	bool IsAttackTower() const { return GetDef().bAttacks; }
 	bool IsSupportTower() const { return GetDef().bSupport; }
+	/** An attack tower on a warm vent tile (see TD::WarmRateBonus) */
+	bool IsOnWarmTile() const { return IsAttackTower() && TD::IsWarmCell(Cell); }
 
 	/** Walls don't level, hold items or learn skills */
 	bool CanProgress() const { return Type != ETDTowerType::Wall; }
@@ -162,6 +170,10 @@ public:
 
 	/** Strongest positive and strongest negative aura apply (original rule) */
 	void ApplyTowerAura(float Rate, float Damage, float XpTrickle, float Range = 0.0f);
+	/** The Gloom Angler's lure: asleep for a while, so it doesn't attack */
+	void ApplyLull(float Seconds) { LullTime = FMath::Max(LullTime, Seconds); }
+	bool IsLulled() const { return LullTime > 0.0f; }
+
 	void ApplyDamageDebuff(float Amount) { AuraDamageDown = FMath::Min(AuraDamageDown, Amount); }
 
 	// ---- XP / levels / record ----
@@ -328,6 +340,7 @@ protected:
 	float AuraRateUp = 0.0f;
 	float AuraDamageUp = 0.0f;
 	float AuraDamageDown = 0.0f;
+	float LullTime = 0.0f;
 	float AuraXpTrickle = 0.0f;
 	float AuraRangeUp = 0.0f;
 	float AuraCritUp = 0.0f;

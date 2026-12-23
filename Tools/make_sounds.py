@@ -369,6 +369,25 @@ def make_creature_sounds(out):
                       + 0.25 * math.sin(2 * math.pi * 155.56 * t) * min(1.0, t / 0.6)) * env(t, 0.08, 1.1)
     drum = mix(gain(sweep(90, 34, 0.9, 0.3), 1.0), gain(noise(0.4, 0.08, 500, seed=94), 0.5))
     S['BossSting'] = mix(gain(lowpass(tone(2.4, horn), 1200), 0.55), drum, delay(gain(drum, 0.6), 0.75))
+    # horseshoe crab: a dry hollow crack over a sandy scrape
+    S['Death_HorseshoeCrab'] = mix(gain(noise(0.05, 0.008, 3200, seed=101), 0.9), gain(sweep(240, 110, 0.2, 0.05), 0.6), delay(gain(noise(0.3, 0.09, 1500, attack=0.03, seed=102), 0.4), 0.05))
+    # cleaner shrimp: two tiny pops and a chime
+    S['Death_CleanerShrimp'] = mix(gain(bubble(1100, 0.07), 0.6), delay(gain(bubble(1400, 0.06), 0.5), 0.05), delay(gain(tone(0.3, lambda t: math.sin(2 * math.pi * 1760 * t) * env(t, 0.002, 0.08)), 0.22), 0.04))
+    # parrotfish: a wet flap with a crunch in it
+    S['Death_Parrotfish'] = mix(gain(noise(0.16, 0.035, 2200, seed=103), 0.7), gain(sweep(620, 240, 0.14, 0.04), 0.45), delay(gain(noise(0.05, 0.01, 5200, seed=104), 0.45), 0.05))
+    # the milestone bosses: long, low and different from the Kraken's roar
+    S['Death_Nautilus'] = mix(gain(sweep(150, 40, 1.2, 0.4), 0.9), gain(noise(0.12, 0.02, 2600, seed=105), 0.7), delay(gain(noise(0.12, 0.025, 1800, seed=106), 0.6), 0.16),
+                              delay(gain(tone(1.3, lambda t: math.sin(2 * math.pi * (196 - 60 * t) * t) * env(t, 0.1, 0.4)), 0.35), 0.2), *[delay(gain(bubble(300 + 45 * k, 0.12), 0.25), 0.4 + k * 0.1) for k in range(8)])
+    moan = tone(1.6, lambda t: (saw_wave(2 * math.pi * (110 - 38 * t / 1.6) * t) * 0.5 + math.sin(2 * math.pi * (221 - 80 * t / 1.6) * t) * 0.4) * (0.7 + 0.3 * math.sin(2 * math.pi * 6 * t)) * env(t, 0.15, 0.5))
+    S['Death_Anglerfish'] = mix(gain(lowpass(moan, 900), 0.9), delay(gain(tone(0.9, lambda t: math.sin(2 * math.pi * (1320 * 2 ** (-1.6 * t)) * t) * env(t, 0.01, 0.3)), 0.25), 0.1), gain(noise(1.2, 0.4, 700, attack=0.1, seed=107), 0.4))
+    growl = tone(1.5, lambda t: (saw_wave(2 * math.pi * (58 - 18 * t / 1.5) * t) * 0.7 + math.sin(2 * math.pi * 29 * t)) * (0.65 + 0.35 * math.sin(2 * math.pi * 17 * t)) * env(t, 0.05, 0.5))
+    S['Death_Megalodon'] = mix(gain(lowpass(growl, 800), 1.0), gain(noise(0.1, 0.02, 2400, seed=108), 0.7), delay(gain(noise(1.1, 0.35, 1100, attack=0.15, seed=109), 0.5), 0.15), delay(gain(sweep(80, 32, 0.8, 0.3), 0.8), 0.5))
+    # the nautilus shuts itself in: a heavy hollow clop
+    S['ShellShut'] = mix(gain(sweep(210, 85, 0.35, 0.08), 0.9), gain(noise(0.06, 0.012, 1700, seed=121), 0.8), delay(gain(sweep(320, 160, 0.2, 0.04), 0.35), 0.07))
+    # the angler's lure: a soft falling shimmer
+    S['Lull'] = mix(*[delay(gain(tone(0.9, lambda t, f=f: math.sin(2 * math.pi * f * t + 0.8 * math.sin(2 * math.pi * 5 * t)) * env(t, 0.04, 0.28)), 0.24), k * 0.11) for k, f in enumerate([1174.7, 987.8, 784.0, 587.3])])
+    # the megalodon charges: a rising rush of water over a growl
+    S['Charge'] = mix(gain(noise(0.9, 0.3, 1500, attack=0.22, seed=122), 0.8), gain(lowpass(tone(0.8, lambda t: saw_wave(2 * math.pi * (48 + 34 * t) * t) * env(t, 0.1, 0.3)), 600), 0.7))
     for name, samples in S.items():
         write(os.path.join(out, 'S_%s.wav' % name), samples)
 

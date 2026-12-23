@@ -111,9 +111,9 @@ bool FATDPlacementTest::RunTest(const FString& Parameters)
 	const TArray<FTDWalker> Boxed = { { FIntPoint(10, 4), FIntPoint(11, 5) } };
 	TestEqual(TEXT("Sealing a creature in is refused"), TD::EvaluatePlacement(Box, FIntPoint(12, 5), Boxed), ETDPlaceResult::TrapsEnemy);
 
-	TArray<int32> NewField;
+	FTDLaneFields NewField;
 	TestEqual(TEXT("Ok placement returns a field"), TD::EvaluatePlacement(Box, FIntPoint(2, 2), Boxed, &NewField), ETDPlaceResult::Ok);
-	TestEqual(TEXT("Returned field size"), NewField.Num(), TD::Cols * TD::Rows);
+	TestTrue(TEXT("Returned field size"), NewField.Num() == 1 && NewField[0].Num() == TD::Cols * TD::Rows);
 	return true;
 }
 
@@ -795,6 +795,53 @@ bool FATDFinalWaveTest::RunTest(const FString& Parameters)
 	TestEqual(TEXT("Regular boss wave 90 krakens"), Krakens(90), 9);
 	TestEqual(TEXT("Wave 100: four krakens and the Abyssal Kraken"), Krakens(100), 5);
 	TestEqual(TEXT("Wave 200: eight krakens and the Abyssal Kraken"), Krakens(200), 9);
+
+	// every 25th wave has a boss of its own; the Abyssal Kraken keeps the 100th
+	TestTrue(TEXT("Wave 25 boss"), TD::MilestoneBoss(25) == ETDEnemyType::Nautilus);
+	TestTrue(TEXT("Wave 50 boss"), TD::MilestoneBoss(50) == ETDEnemyType::Anglerfish);
+	TestTrue(TEXT("Wave 75 boss"), TD::MilestoneBoss(75) == ETDEnemyType::Megalodon);
+	for (int32 N = 1; N <= 300; ++N)
+	{
+		const ETDEnemyType Boss = TD::MilestoneBoss(N);
+		const FString At = FString::Printf(TEXT(" on wave %d"), N);
+		TestEqual(TEXT("A milestone boss or the Abyssal Kraken every 25 waves, never both") + At, (Boss != ETDEnemyType::Count) != TD::IsTitanWave(N), N % 25 == 0);
+		TestFalse(TEXT("No mini-boss next to a boss") + At, TD::IsBossWave(N) && ATDGameMode::IsMiniBossWave(N));
+		TArray<TPair<ETDEnemyType, int32>> Groups;
+		ATDGameMode::GetWaveComposition(N, Groups);
+		int32 Milestones = 0;
+		for (const TPair<ETDEnemyType, int32>& Group : Groups)
+		{
+			if (Group.Key == ETDEnemyType::Nautilus || Group.Key == ETDEnemyType::Anglerfish || Group.Key == ETDEnemyType::Megalodon)
+			{
+				TestTrue(TEXT("The right boss") + At, Group.Key == Boss);
+				Milestones += Group.Value;
+			}
+		}
+		TestEqual(TEXT("Milestone bosses") + At, Milestones, Boss != ETDEnemyType::Count ? 1 : 0);
+		TestTrue(TEXT("Milestone waves have no krakens") + At, Boss == ETDEnemyType::Count || Krakens(N) == 0);
+	}
+	auto CountOf = [](int32 N, ETDEnemyType Type)
+	{
+		TArray<TPair<ETDEnemyType, int32>> Groups;
+		ATDGameMode::GetWaveComposition(N, Groups);
+		int32 Count = 0;
+		for (const TPair<ETDEnemyType, int32>& Group : Groups)
+		{
+			Count += Group.Key == Type ? Group.Value : 0;
+		}
+		return Count;
+	};
+	TestTrue(TEXT("Horseshoe Crabs from wave 11"), CountOf(6, ETDEnemyType::HorseshoeCrab) == 0 && CountOf(11, ETDEnemyType::HorseshoeCrab) > 0);
+	TestTrue(TEXT("Cleaner Shrimps from wave 14"), CountOf(9, ETDEnemyType::CleanerShrimp) == 0 && CountOf(14, ETDEnemyType::CleanerShrimp) > 0);
+	TestTrue(TEXT("Parrotfish from wave 17"), CountOf(12, ETDEnemyType::Parrotfish) == 0 && CountOf(17, ETDEnemyType::Parrotfish) > 0);
+	{
+		FTDRunRules Swarmed;
+		Swarmed.Mutators = 1u << (uint32)ETDMutator::Swarm;
+		TD::SetRun(Swarmed);
+		TestEqual(TEXT("Swarm leaves milestone bosses alone"), CountOf(25, ETDEnemyType::Nautilus), 1);
+		TD::SetRun(FTDRunRules());
+	}
+
 	TestTrue(TEXT("The final boss is far tougher than a kraken"), ATDEnemy::TitanHealthFactor >= 2.0f);
 	TestTrue(TEXT("The final boss has a shield to break"), ATDEnemy::TitanShieldFraction > 0.0f && ATDEnemy::TitanShieldFraction <= 1.0f);
 	TestTrue(TEXT("The final boss resists bleed more than other bosses"), ATDEnemy::TitanBleedScale < ATDEnemy::BossBleedScale && ATDEnemy::BossBleedScale < 1.0f);
@@ -847,16 +894,29 @@ bool FATDMapsTest::RunTest(const FString& Parameters)
 	for (int32 Map = 0; Map < TD::MapCount; ++Map)
 	{
 		TD::SetMap(Map);
-		const FIntPoint Spawn = TD::SpawnCell();
-		const FIntPoint Goal = TD::GoalCell();
-		const bool bSpawnOnEdge = Spawn.X == 0 || Spawn.Y == 0 || Spawn.X == TD::Cols - 1 || Spawn.Y == TD::Rows - 1;
-		const bool bGoalOnEdge = Goal.X == 0 || Goal.Y == 0 || Goal.X == TD::Cols - 1 || Goal.Y == TD::Rows - 1;
-		TestTrue(FString::Printf(TEXT("%s: trench and reef on the board edge"), TD::MapName(Map)), TD::InBounds(Spawn) && TD::InBounds(Goal) && bSpawnOnEdge && bGoalOnEdge);
-
 		TArray<uint8> Cells;
 		TD::MakeStartingCells(Cells);
-		TestEqual(FString::Printf(TEXT("%s: trench is open"), TD::MapName(Map)), Cells[TD::CellIndex(Spawn)], TDCell::Empty);
-		TestEqual(FString::Printf(TEXT("%s: reef is open"), TD::MapName(Map)), Cells[TD::CellIndex(Goal)], TDCell::Empty);
+		for (int32 Lane = 0; Lane < TD::LaneCount(); ++Lane)
+		{
+			const FIntPoint Spawn = TD::SpawnCell(Lane);
+			const FIntPoint Goal = TD::GoalCell(Lane);
+			const bool bSpawnOnEdge = Spawn.X == 0 || Spawn.Y == 0 || Spawn.X == TD::Cols - 1 || Spawn.Y == TD::Rows - 1;
+			const bool bGoalOnEdge = Goal.X == 0 || Goal.Y == 0 || Goal.X == TD::Cols - 1 || Goal.Y == TD::Rows - 1;
+			TestTrue(FString::Printf(TEXT("%s: trench and reef on the board edge"), TD::MapName(Map)), TD::InBounds(Spawn) && TD::InBounds(Goal) && bSpawnOnEdge && bGoalOnEdge);
+			TestEqual(FString::Printf(TEXT("%s: trench is open"), TD::MapName(Map)), Cells[TD::CellIndex(Spawn)], TDCell::Empty);
+			TestEqual(FString::Printf(TEXT("%s: reef is open"), TD::MapName(Map)), Cells[TD::CellIndex(Goal)], TDCell::Empty);
+
+			TArray<int32> Field;
+			TD::ComputeField(Cells, Field, Lane);
+			TestTrue(FString::Printf(TEXT("%s: a path exists"), TD::MapName(Map)), Field[TD::CellIndex(Spawn)] > 0);
+			TArray<FIntPoint> Route;
+			TD::TraceRoute(Field, Route, Lane);
+			TestTrue(FString::Printf(TEXT("%s: the route runs from trench to reef"), TD::MapName(Map)), Route.Num() > 1 && Route[0] == Spawn && Route.Last() == Goal);
+			AddInfo(FString::Printf(TEXT("%s: open path %d tiles"), TD::MapName(Map), Field[TD::CellIndex(Spawn)]));
+			TestEqual(FString::Printf(TEXT("%s: can't build on a trench"), TD::MapName(Map)), TD::EvaluatePlacement(Cells, Spawn, TArray<FTDWalker>()), ETDPlaceResult::SpawnOrGoal);
+			TestEqual(FString::Printf(TEXT("%s: can't build on a reef"), TD::MapName(Map)), TD::EvaluatePlacement(Cells, Goal, TArray<FTDWalker>()), ETDPlaceResult::SpawnOrGoal);
+			TestEqual(FString::Printf(TEXT("%s: lanes have names when there are two"), TD::MapName(Map)), FCString::Strlen(TD::MapLaneName(Map, Lane)) > 0, TD::LaneCount() > 1);
+		}
 
 		// outline: rocks sit on the seabed, open-water cells are void and can't be built on
 		for (const FIntPoint& Rock : TD::MapRocks(Map))
@@ -883,12 +943,82 @@ bool FATDMapsTest::RunTest(const FString& Parameters)
 		const FLinearColor Tint = TD::MapTint(Map);
 		TestTrue(FString::Printf(TEXT("%s: seabed tint stays faint"), TD::MapName(Map)), FMath::Abs(Tint.R - 1.0f) <= 0.2f && FMath::Abs(Tint.G - 1.0f) <= 0.2f && FMath::Abs(Tint.B - 1.0f) <= 0.2f);
 
-		TArray<int32> Field;
-		TD::ComputeField(Cells, Field);
-		TestTrue(FString::Printf(TEXT("%s: a path exists"), TD::MapName(Map)), Field[TD::CellIndex(Spawn)] > 0);
-		AddInfo(FString::Printf(TEXT("%s: open path %d tiles"), TD::MapName(Map), Field[TD::CellIndex(Spawn)]));
+		// currents and warm tiles lie on open seabed
+		for (int32 Index = 0; Index < TD::Cols * TD::Rows; ++Index)
+		{
+			const FIntPoint Cell(Index % TD::Cols, Index / TD::Cols);
+			if (TD::IsMapWarm(Map, Cell) || TD::MapCurrent(Map, Cell) != FIntPoint::ZeroValue)
+			{
+				TestEqual(FString::Printf(TEXT("%s: special tile (%d, %d) is open seabed"), TD::MapName(Map), Cell.X, Cell.Y), Cells[Index], TDCell::Empty);
+				TestFalse(FString::Printf(TEXT("%s: warm tile (%d, %d) can be built on"), TD::MapName(Map), Cell.X, Cell.Y), TD::IsMapWarm(Map, Cell) && (TD::IsSpawnCell(Cell) || TD::IsGoalCell(Cell)));
+			}
+		}
 	}
 	TestTrue(TEXT("some maps are not rectangular"), ShapedMaps > 0 && ShapedMaps < TD::MapCount);
+	TD::SetMap(Previous);
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FATDMapFeaturesTest, "ATD.Logic.Pathing.MapFeatures", ATDTestFlags)
+bool FATDMapFeaturesTest::RunTest(const FString& Parameters)
+{
+	const int32 Previous = TD::GetMap();
+	const TArray<FTDWalker> NoWalkers;
+	for (int32 Map = 0; Map < 4; ++Map)
+	{
+		TestFalse(FString::Printf(TEXT("%s stays plain"), TD::MapName(Map)), TD::MapHasFeature(Map));
+	}
+	for (int32 Map = 4; Map < TD::MapCount; ++Map)
+	{
+		TestTrue(FString::Printf(TEXT("%s has a feature"), TD::MapName(Map)), TD::MapHasFeature(Map));
+	}
+
+	TArray<uint8> Cells;
+	FTDLaneFields Fields;
+
+	// Pincer Bay: two trenches, one reef; walling in either trench is refused
+	TD::SetMap(4);
+	TD::MakeStartingCells(Cells);
+	TD::ComputeFields(Cells, Fields);
+	TestEqual(TEXT("Pincer Bay: two lanes"), Fields.Num(), 2);
+	TestTrue(TEXT("Pincer Bay: two trenches, one reef"), TD::SpawnCell(0) != TD::SpawnCell(1) && TD::GoalCell(0) == TD::GoalCell(1));
+	for (int32 Lane = 0; Lane < 2; ++Lane)
+	{
+		const FIntPoint Beside = TD::SpawnCell(Lane) + TD::SpawnDir(Lane);
+		TestEqual(FString::Printf(TEXT("Pincer Bay: a tower beside trench %d faces it"), Lane), TD::NearestSpawnCell(Beside), TD::SpawnCell(Lane));
+	}
+	TestTrue(TEXT("Creatures take turns between the lanes"), TD::SpawnLane(1, 0) != TD::SpawnLane(1, 1) && TD::SpawnLane(1, 0) != TD::SpawnLane(2, 0));
+	TArray<uint8> Shut = Cells;
+	Shut[TD::CellIndex(FIntPoint(16, 3))] = TDCell::Tower;
+	Shut[TD::CellIndex(FIntPoint(17, 2))] = TDCell::Tower;
+	TestEqual(TEXT("Closing off the second trench is refused"), TD::EvaluatePlacement(Shut, FIntPoint(17, 4), NoWalkers), ETDPlaceResult::BlocksPath);
+
+	// Forked Reef: one trench, two reefs; each reef must stay reachable without passing through the other
+	TD::SetMap(5);
+	TD::MakeStartingCells(Cells);
+	TD::ComputeFields(Cells, Fields);
+	TestTrue(TEXT("Forked Reef: one trench, two reefs"), TD::SpawnCell(0) == TD::SpawnCell(1) && TD::GoalCell(0) != TD::GoalCell(1));
+	TestEqual(TEXT("The upper lane never crosses the lower reef"), Fields[0][TD::CellIndex(TD::GoalCell(1))], -1);
+	TestEqual(TEXT("The lower lane never crosses the upper reef"), Fields[1][TD::CellIndex(TD::GoalCell(0))], -1);
+	Shut = Cells;
+	Shut[TD::CellIndex(FIntPoint(16, 10))] = TDCell::Tower;
+	Shut[TD::CellIndex(FIntPoint(17, 9))] = TDCell::Tower;
+	TestEqual(TEXT("Closing off the lower reef is refused"), TD::EvaluatePlacement(Shut, FIntPoint(17, 11), NoWalkers), ETDPlaceResult::BlocksPath);
+
+	// Riptide Run: with the flow faster, against it slower, across it or in calm water unchanged
+	TD::SetMap(6);
+	TestEqual(TEXT("With the current"), TD::CurrentSpeedScale(FIntPoint(5, 6), FIntPoint(1, 0)), TD::CurrentWithSpeed);
+	TestEqual(TEXT("Against the current"), TD::CurrentSpeedScale(FIntPoint(5, 2), FIntPoint(1, 0)), TD::CurrentAgainstSpeed);
+	TestEqual(TEXT("Across the current"), TD::CurrentSpeedScale(FIntPoint(5, 6), FIntPoint(0, 1)), 1.0f);
+	TestEqual(TEXT("Calm water"), TD::CurrentSpeedScale(FIntPoint(4, 4), FIntPoint(1, 0)), 1.0f);
+
+	// Ember Vents: warm tiles only here
+	TD::SetMap(7);
+	TestTrue(TEXT("Warm tile"), TD::IsWarmCell(FIntPoint(6, 3)));
+	TestFalse(TEXT("Ordinary tile"), TD::IsWarmCell(FIntPoint(7, 3)));
+	TD::SetMap(0);
+	TestFalse(TEXT("No warm tiles on Reef Channel"), TD::IsWarmCell(FIntPoint(6, 3)));
+
 	TD::SetMap(Previous);
 	return true;
 }
