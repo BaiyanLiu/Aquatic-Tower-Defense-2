@@ -2480,6 +2480,8 @@ void ATDHUD::DrawWorldOverlays(ATDGameMode* GameMode)
 		}
 
 		Enemy->GetStatuses(Statuses);
+		// dots are for what the towers do to it; what helps the creature is only named in its panel
+		Statuses.RemoveAll([](ETDStatus Status) { return Status == ETDStatus::ArmorUp || Status == ETDStatus::Healing || Status == ETDStatus::Withdrawn; });
 		const bool bDamaged = Enemy->GetHealth() < Enemy->GetMaxHealth();
 		if (!bDamaged && Statuses.Num() == 0 && Enemy->GetShield() <= 0.0f && !Enemy->IsElite())
 		{
@@ -3345,7 +3347,7 @@ void ATDHUD::DrawWaveClearCard(ATDGameMode* GameMode)
 	}
 	if (WaveCard.Xp > 0)
 	{
-		Lines.Add({ TDIcons::Misc(ETDMiscIcon::SkillPoint), FString::Printf(TEXT("+%d XP to every tower"), WaveCard.Xp), StatXp });
+		Lines.Add({ TDIcons::Misc(ETDMiscIcon::SkillPoint), FString::Printf(TEXT("+%d XP"), WaveCard.Xp), StatXp });
 	}
 	if (WaveCard.Lives > 0)
 	{

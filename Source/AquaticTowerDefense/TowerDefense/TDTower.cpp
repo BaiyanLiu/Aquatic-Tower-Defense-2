@@ -1566,7 +1566,6 @@ void ATDTower::AddXp(float Amount)
 		return;
 	}
 
-	const int32 OldLevel = Level;
 	Xp += Amount * (Stats.XpMult + AuraXpMultUp);
 	bool bLeveled = false;
 	while (!IsMaxLevel() && Xp >= GetXpToNext())
@@ -1592,16 +1591,6 @@ void ATDTower::AddXp(float Amount)
 		if (const ATDGameMode* GameMode = GetWorld()->GetAuthGameMode<ATDGameMode>())
 		{
 			GameMode->FloatingText(Top + FVector(0, 0, 30), FString::Printf(TEXT("LEVEL %d"), Level), FLinearColor(1.0f, 0.85f, 0.3f));
-			if (CanSpecialise() && Form == 0 && OldLevel < TD::FormLevel && Level >= TD::FormLevel)
-			{
-				GameMode->FloatingText(Top + FVector(0, 0, 70), TEXT("PICK A FORM"), FLinearColor(0.6f, 1.0f, 0.95f));
-				GameMode->Toast(FString::Printf(TEXT("%s reached level %d: pick its form in the Skills tab"), GetDef().Name, TD::FormLevel), FLinearColor(0.6f, 1.0f, 0.95f), ETDToast::Important);
-			}
-			if (Form != 0 && AdvancedForm == 0 && OldLevel < TD::AdvancedFormLevel && Level >= TD::AdvancedFormLevel)
-			{
-				GameMode->FloatingText(Top + FVector(0, 0, 70), TEXT("PICK AN ADVANCED FORM"), FLinearColor(0.6f, 1.0f, 0.95f));
-				GameMode->Toast(FString::Printf(TEXT("%s reached level %d: pick its advanced form in the Skills tab"), GetDef().Name, TD::AdvancedFormLevel), FLinearColor(0.6f, 1.0f, 0.95f), ETDToast::Important);
-			}
 		}
 		UE_LOG(LogAquaticTowerDefense, Log, TEXT("Level up at (%d,%d): %s"), Cell.X, Cell.Y, *DescribeStats());
 	}

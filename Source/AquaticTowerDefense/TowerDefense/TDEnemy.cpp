@@ -1017,7 +1017,6 @@ void ATDEnemy::ApplyModifiers(uint8 InMods)
 	if (Mods & TDMod::Fast)
 	{
 		SpeedMultiplier *= 1.45f;
-		Glow(ETDShape::Cylinder, FVector(0, 0, 2.5f), FVector(64, 64, 0.5f), FLinearColor(1.0f, 0.95f, 0.3f), 0.4f);
 	}
 	if (Mods & TDMod::Shielded)
 	{

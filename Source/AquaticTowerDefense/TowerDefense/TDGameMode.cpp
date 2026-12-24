@@ -715,11 +715,9 @@ void ATDGameMode::OnEnemyKilled(ATDEnemy* Enemy, ATDTower* Killer)
 		{
 			const ETDTowerType KillerType = Killer->GetTowerType();
 			bMasteryDirty = true;
-			if (const int32 NewRank = TD::AddMasteryKill(TD::MutableLifetimeKills(), KillerType, true))
+			if (TD::AddMasteryKill(TD::MutableLifetimeKills(), KillerType, true) > 0)
 			{
-				Toast(FString::Printf(TEXT("%s mastery: %s (%s kills)"), Killer->GetDef().Name, TD::MasteryName(NewRank), *FText::AsNumber(TD::MasteryThreshold(NewRank)).ToString()), TD::MasteryColor(NewRank), ETDToast::Important);
 				RefreshMasteryTrims(KillerType);
-				TDAudio::Play(this, ETDSound::LevelUp);
 				FlushMastery();
 			}
 		}
@@ -1015,7 +1013,6 @@ bool ATDGameMode::TryChooseForm(ATDTower* Tower, int32 Form)
 		return false;
 	}
 	Tower->ChooseForm(Form);
-	FloatingText(Tower->GetActorLocation() + FVector(0, 0, 170), FString(Def->Name).ToUpper(), FLinearColor(0.6f, 1.0f, 0.95f));
 	ATDFx::SpawnRing(GetWorld(), Tower->GetActorLocation() + FVector(0, 0, 36), 90.0f, FLinearColor(0.6f, 1.0f, 0.95f));
 	TDAudio::Play(this, ETDSound::Upgrade);
 	UE_LOG(LogAquaticTowerDefense, Log, TEXT("Form chosen: %s -> %s"), Def->Name, *Tower->DescribeStats());
@@ -1036,7 +1033,6 @@ bool ATDGameMode::TryChooseAdvancedForm(ATDTower* Tower, int32 Advanced)
 		return false;
 	}
 	Tower->ChooseAdvancedForm(Advanced);
-	FloatingText(Tower->GetActorLocation() + FVector(0, 0, 170), FString(Def->Name).ToUpper(), FLinearColor(0.6f, 1.0f, 0.95f));
 	ATDFx::SpawnRing(GetWorld(), Tower->GetActorLocation() + FVector(0, 0, 36), 110.0f, FLinearColor(0.6f, 1.0f, 0.95f));
 	TDAudio::Play(this, ETDSound::Upgrade);
 	UE_LOG(LogAquaticTowerDefense, Log, TEXT("Advanced form chosen: %s -> %s"), Def->Name, *Tower->DescribeStats());
