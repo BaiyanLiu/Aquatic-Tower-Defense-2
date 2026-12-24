@@ -43,7 +43,7 @@ void ATDHUD::DrawGameOver(ATDGameMode* GameMode)
 	const FBox2D Card(FVector2D(W * 0.5f - CardW * 0.5f, (H - CardH) * 0.5f), FVector2D(W * 0.5f + CardW * 0.5f, (H + CardH) * 0.5f));
 	Panel(Card, ModalColor, false);
 	RoundFrame(Card, WithAlpha(LifeColor, 0.45f), RadiusPanel * S, 1.0f * S);
-	PanelDecor(Card, LifeColor);
+	PanelDecor(Card, LifeColor, ETDDecorIcon::CushionStar);
 
 	float Y = Card.Min.Y + 30.0f * S;
 	Text(TEXT("THE REEF HAS FALLEN"), W * 0.5f, Y + 20.0f * S, FLinearColor(1.0f, 0.5f, 0.55f), 38.0f, true, true);
@@ -273,7 +273,7 @@ void ATDHUD::DrawMenu(ATDGameMode* GameMode)
 	float ContentH = 0.0f;
 	switch (Menu)
 	{
-	case ETDMenu::Main:		ContentH = 112.0f + 446.0f + 62.0f + 40.0f + 26.0f * TD::MapCount; break;	// 112: the logo above the title; +40: the two-line title; 62: the Mastery button
+	case ETDMenu::Main:		ContentH = 30.0f + 112.0f + 150.0f + 5.0f * 62.0f + 18.0f; break;	// 112: the logo; 150: the title block; five buttons, the last gap widened to a 30 margin
 	case ETDMenu::Pause:	ContentH = 520.0f + 44.0f - 26.0f + 30.0f; break;	// +44: the brand above "PAUSED"; -26: no resume hint under it; +30: the score line
 	case ETDMenu::Settings:	ContentH = 764.0f; break;	// auto-salvage moved to the storage panel; the all-ranges switch, the Alt note and the HD art switches are gone
 	case ETDMenu::Controls:	ContentH = 30.0f + 64.0f + 30.0f + 50.0f * FMath::Max(TDBind::ActionCount + 3, (int32)ETDTowerType::Count) + 20.0f + 50.0f + 30.0f; break;	// two columns: actions, Info and the fixed mouse rows; tower keys
@@ -308,7 +308,7 @@ void ATDHUD::DrawMenu(ATDGameMode* GameMode)
 	Glow(Box, WithAlpha(AccentColor, 0.08f), RadiusPanel * S, 24.0f * S);
 	Panel(Box, ModalColor, false);
 	RoundFrame(Box, WithAlpha(AccentColor, 0.35f), RadiusPanel * S, 1.0f * S);
-	PanelDecor(Box, AccentColor);
+	PanelDecor(Box, AccentColor, ETDDecorIcon::SunStar);
 
 	float Y = BoxY + 30.0f * S;
 	if (Menu == ETDMenu::Main)
@@ -384,7 +384,7 @@ void ATDHUD::DrawMenu(ATDGameMode* GameMode)
 			const float Thick = FMath::Max(1.0f, FMath::RoundToFloat(S));
 			Fill(FBox2D(FVector2D(CX - 90.0f * S, SY), FVector2D(CX - 14.0f * S, SY + Thick)), WithAlpha(AccentColor, 0.22f));
 			Fill(FBox2D(FVector2D(CX + 14.0f * S, SY), FVector2D(CX + 90.0f * S, SY + Thick)), WithAlpha(AccentColor, 0.22f));
-			Starfish(FVector2D(CX, SY + Thick * 0.5f), 7.0f * S, (float)FMath::Sin(T * 0.2) * 8.0f, FLinearColor(1.0f, 0.52f, 0.34f, 0.9f));
+			Starfish(FVector2D(CX, SY + Thick * 0.5f), 7.0f * S, (float)FMath::Sin(T * 0.2) * 8.0f, FLinearColor(1.0f, 0.52f, 0.34f, 0.9f), ETDDecorIcon::Starfish);
 		}
 		Y += 110.0f * S;
 
@@ -402,26 +402,6 @@ void ATDHUD::DrawMenu(ATDGameMode* GameMode)
 		MenuButton(Y, TEXT("Settings"), EButton::MenuSettings, true, false);
 		Y += Step;
 		MenuButton(Y, TEXT("Quit"), EButton::MenuQuit, true, false);
-		Y += Step + 8.0f * S;
-
-		// best-wave records per map
-		Text(TEXT("Best waves"), CX, Y + 10.0f * S, AccentColor, SizeBody, true, true);
-		Y += 32.0f * S;
-		const float Left = CX - BoxW * 0.5f + 40.0f * S;
-		const float RowW = BoxW - 80.0f * S;
-		for (int32 Map = 0; Map < TD::MapCount; ++Map)
-		{
-			const int32 Best = GameMode->GetBestWave(Map);
-			const int32 WinLives = GameMode->GetBestWinLives(Map);
-			FString Value = WinLives > 0 ? FString::Printf(TEXT("Won  \u00B7  %d lives%s"), WinLives, Best > TD::FinalWave ? *FString::Printf(TEXT("  \u00B7  wave %d"), Best) : TEXT(""))
-				: (Best > 0 ? FString::Printf(TEXT("Wave %d"), Best) : FString(TEXT("-")));
-			if (GameMode->GetBestAbyss(Map) >= 1)
-			{
-				Value += FString::Printf(TEXT("  \u00B7  Abyss %d"), GameMode->GetBestAbyss(Map));
-			}
-			Field(Left, Y, RowW, TD::MapName(Map), Value, WinLives > 0 ? PearlColor : (Best > 0 ? FLinearColor::White : DimText), SizeSmall);
-			Y += 26.0f * S;
-		}
 	}
 	else if (Menu == ETDMenu::Victory)
 	{
@@ -507,28 +487,22 @@ void ATDHUD::DrawMenu(ATDGameMode* GameMode)
 		Text(TEXT("Settings"), CX, Y + 16.0f * S, AccentColor, 34.0f, true, true);
 		Y += 80.0f * S;
 
-		// bEnabled false greys the row out: dim text, disabled buttons, no slider hit box
-		auto SettingRow = [this, &Y, CX, BoxW, S](const FString& Label, const FString& ValueText, float Value, float Min, float Max, int32 Index, bool bEnabled = true)
+		auto SettingRow = [this, &Y, CX, BoxW, S](const FString& Label, const FString& ValueText, float Value, float Min, float Max, int32 Index)
 		{
 			const float Left = CX - BoxW * 0.5f + 30.0f * S;
 			const float Right = CX + BoxW * 0.5f - 30.0f * S;
-			Field(Left, Y, Right - Left, Label, ValueText, bEnabled ? FLinearColor::White : DimText, 18.0f);
+			Field(Left, Y, Right - Left, Label, ValueText, FLinearColor::White, 18.0f);
 			Y += 30.0f * S;
 
 			const float Btn = 40.0f * S;
-			Button(FBox2D(FVector2D(Left, Y), FVector2D(Left + Btn, Y + Btn)), TEXT("-"), EButton::SettingAdjust, Index * 2, ButtonColor, bEnabled && Value > Min, false, 22.0f);
-			Button(FBox2D(FVector2D(Right - Btn, Y), FVector2D(Right, Y + Btn)), TEXT("+"), EButton::SettingAdjust, Index * 2 + 1, ButtonColor, bEnabled && Value < Max, false, 22.0f);
+			Button(FBox2D(FVector2D(Left, Y), FVector2D(Left + Btn, Y + Btn)), TEXT("-"), EButton::SettingAdjust, Index * 2, ButtonColor, Value > Min, false, 22.0f);
+			Button(FBox2D(FVector2D(Right - Btn, Y), FVector2D(Right, Y + Btn)), TEXT("+"), EButton::SettingAdjust, Index * 2 + 1, ButtonColor, Value < Max, false, 22.0f);
 
 			// clickable slider bar between the buttons
 			const FBox2D Bar(FVector2D(Left + Btn + 16.0f * S, Y + Btn * 0.5f - 4.0f * S), FVector2D(Right - Btn - 16.0f * S, Y + Btn * 0.5f + 4.0f * S));
 			const float Fraction = FMath::Clamp((Value - Min) / (Max - Min), 0.0f, 1.0f);
 			// thin rounded track, cyan fill and a round glowing knob
 			RoundFill(Bar, TrackColor, 4.0f * S);
-			if (!bEnabled)
-			{
-				Y += Btn + 22.0f * S;
-				return;
-			}
 			RoundFill(FBox2D(Bar.Min, FVector2D(Bar.Min.X + FMath::Max(8.0f * S, Bar.GetSize().X * Fraction), Bar.Max.Y)), AccentColor * 0.85f, 4.0f * S);
 			const float Knob = 20.0f * S;
 			const FVector2D KnobCenter(Bar.Min.X + Bar.GetSize().X * Fraction, Bar.GetCenter().Y);
@@ -542,16 +516,9 @@ void ATDHUD::DrawMenu(ATDGameMode* GameMode)
 		auto Percent = [](float Value) { return FString::Printf(TEXT("%d%%"), FMath::RoundToInt(Value)); };
 		SettingRow(TEXT("Interface size"), Percent(GameMode->GetUIScalePercent()), GameMode->GetUIScalePercent(), 80.0f, 150.0f, 1);
 
-		// VSync sets the pace itself, so the limit is greyed out while it's on (the chosen limit is kept for when it's off)
-		const bool bLimitActive = !GameMode->IsVSyncEnabled();
 		const int32 Limit = GameMode->GetFrameRateLimit();
-		const FString FpsText = !bLimitActive ? FString(TEXT("Set by VSync")) : (Limit > 0 ? FString::Printf(TEXT("%d FPS"), Limit) : FString(TEXT("Unlimited")));
-		const float LimitRowY = Y;
-		SettingRow(TEXT("Frame rate limit"), FpsText, (float)GameMode->GetFrameRateStep(), 0.0f, (float)(TD::FrameRateStepCount - 1), 2, bLimitActive);
-		if (!bLimitActive && MousePos.Y >= LimitRowY && MousePos.Y < Y && FMath::Abs(MousePos.X - CX) < BoxW * 0.5f)
-		{
-			SetTip({ { TEXT("Frame rate limit"), AccentColor }, { TEXT("VSync is on, so the frame rate follows your monitor. Turn VSync off to set a limit."), FLinearColor::White } });
-		}
+		const FString FpsText = Limit > 0 ? FString::Printf(TEXT("%d FPS"), Limit) : FString(TEXT("Unlimited"));
+		SettingRow(TEXT("Frame rate limit"), FpsText, (float)GameMode->GetFrameRateStep(), 0.0f, (float)(TD::FrameRateStepCount - 1), 2);
 		const int32 Quality = GameMode->GetGraphicsQuality();
 		SettingRow(TEXT("Lighting quality"), ATDGameMode::GraphicsQualityName(Quality), (float)Quality, 0.0f, (float)(ATDGameMode::GraphicsQualityLevels - 1), 5);
 		SettingRow(TEXT("Effects volume"), Percent(GameMode->GetSfxVolume()), GameMode->GetSfxVolume(), 0.0f, 100.0f, 3);

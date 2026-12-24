@@ -240,6 +240,9 @@ struct FTDMergedPart
 	ETDSurface Surface = ETDSurface::Auto;
 	/** Melted together with the pivot's other sculpted parts into one smooth surface (creature bodies, see TDSculpt) */
 	bool bSculpt = false;
+	/** Carries its colour in the vertices where the detail material allows it, so parts of one surface share a section (one draw) whatever
+	 *  their colours. Not for meshes shown with a Recolor, which works on the sections' colours. */
+	bool bVertexColor = false;
 };
 
 /** A cached mesh of many basic shapes, with one material section per colour */
@@ -276,7 +279,8 @@ struct FTDModelInstance
 	TArray<USceneComponent*> FindAll(FName Name) const;
 };
 
-/** A painted surface (see TD::MakeSurfaceMesh) whose geometry is made on a worker thread */
+/** A painted surface whose geometry is made on a worker thread: vertex-coloured (TDSculpt's layout, colours already decoded for the mesh
+ *  build), one level of detail, on the detail material */
 struct FTDSurfaceJob
 {
 	/** Fills the surface; runs on a worker thread, so it may only read data that stays put */
@@ -311,6 +315,9 @@ namespace TD
 	 *  metalness and relief), or null when that material asset is missing. Never modify them. */
 	UMaterialInterface* SharedDetailMaterial(const FLinearColor& Color, ETDSurface Surface, float BaseZ = NoBaseZ);
 
+	/** The version of a detail material that bends creature parts (M_ATD_Creature, see FTDBend); any other material as it is */
+	UMaterialInterface* BendingMaterial(UMaterialInterface* Material);
+
 	/** One shared unlit material per colour/opacity (glowing and see-through parts). Never modify them. */
 	UMaterialInterface* SharedFxMaterial(const FLinearColor& Color, float Opacity);
 
@@ -339,14 +346,6 @@ namespace TD
 	const FTDMergedMesh& GetMergedMesh(uint64 Key, const TArray<FTDMergedPart>& Parts);
 	constexpr uint64 MakeMergedKey(uint64 Id) { return (1ull << 63) | Id; }
 
-	/** The cached mesh for Key, or null when it hasn't been merged yet */
-	const FTDMergedMesh* FindMergedMesh(uint64 Key);
-
-	/** Merges Parts into Key's mesh in the background: the geometry (and any sculpting, which can take hundreds of milliseconds) on a worker
-	 *  thread, then the mesh itself on the game thread, at most one per frame. OnReady runs on the game thread once the mesh is cached
-	 *  (at once when it already is). A second request for a key on its way only adds its OnReady. */
-	void RequestMergedMeshAsync(uint64 Key, TArray<FTDMergedPart>&& Parts, TFunction<void()> OnReady = nullptr);
-
 	/** Prepares all of a model's meshes (unscaled, at MinSize) in the background, once, so a later BuildModel doesn't stop the game for them */
 	void RequestModelAsync(ETDModel Id, float MinSize);
 
@@ -360,10 +359,6 @@ namespace TD
 	/** A seafloor prop sculpted as one connected surface and baked under Content/ATDModels (e.g. "DecorRocks0" for DecorRocks0.atdm),
 	 *  null when the file is missing, so the caller builds its shapes */
 	const FTDMergedMesh* GetBakedPropMesh(const TCHAR* Name);
-
-	/** A static mesh of a vertex-coloured surface (TDSculpt's layout: colours already decoded for the mesh build) on the detail material
-	 *  with the given surface, one level of detail; null without the detail material */
-	UStaticMesh* MakeSurfaceMesh(const FTDSculptMesh& Surface, ETDSurface Look);
 
 	/** Runs surface jobs on all cores and finishes their meshes here (their OnBuilt run before this returns) */
 	void MakeSurfaceMeshes(TArray<FTDSurfaceJob>&& Jobs);

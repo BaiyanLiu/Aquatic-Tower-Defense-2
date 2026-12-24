@@ -69,7 +69,7 @@ namespace
 		for (int32 i = 0; i < Model.NumParts; ++i)
 		{
 			const FTDModelPart& P = Model.Parts[i];
-			const FVector At = PivotAt[P.Pivot] + FVector(P.L[0], P.L[1], P.L[2]);
+			const FVector At = PivotAt[FMath::Min((int32)P.Pivot, Model.NumPivots - 1)] + FVector(P.L[0], P.L[1], P.L[2]);
 			const float Half = FVector(P.S[0], P.S[1], P.S[2]).GetMax() * 0.5f;
 			Out.X = FMath::Max(Out.X, FVector2D(At.X, At.Y).Size() + Half);
 			Out.Y = FMath::Max(Out.Y, At.Z + Half);

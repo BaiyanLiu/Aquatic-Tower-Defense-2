@@ -1,4 +1,4 @@
-﻿// Aquatic Tower Defense - isometric underwater tower defense with mazing.
+// Aquatic Tower Defense - isometric underwater tower defense with mazing.
 
 #include "TDIcons.h"
 #include "TDRun.h"
@@ -32,9 +32,6 @@
 namespace
 {
 	using FV = FVector2f;
-
-	/** Set only while painting the Windows app icon: its output size, so the logo can drop details too fine to survive at 16-32 px */
-	thread_local int32 AppIconOutSize = 0;
 
 	FLinearColor Hex(uint32 RGB, float Alpha = 1.0f)
 	{
@@ -3036,9 +3033,6 @@ namespace
 		}
 		case ETDMiscIcon::Logo:
 		{
-			// tiny app icon sizes keep the big shapes (disc, sea, sand, coral, the shark) and drop sub-pixel trimmings that only blur
-			const bool bSmall = AppIconOutSize > 0 && AppIconOutSize <= 32;
-			const bool bTiny = AppIconOutSize > 0 && AppIconOutSize <= 16;
 			const auto Disc = [](FV Q) { return SdCircle(Q, FV(0.5f, 0.5f), 0.47f); };
 			P.Mark(Disc, Hex(0x0E5C80));
 			{
@@ -3046,44 +3040,24 @@ namespace
 				P.MEllipse(FV(0.5f, 0.1f), 0.5f, 0.4f, Hex(0x4CC0E0, 0.6f), 0.2f);
 				// a wave crest band near the surface, with a bright crest line
 				P.Mark([](FV Q) { return Q.Y - (0.2f + FMath::Sin(Q.X * 18.0f) * 0.02f); }, Hex(0x2C9CC8, 0.55f));
-				if (!bTiny)
-				{
-					P.Mark([](FV Q) { return FMath::Abs(Q.Y - 0.2f - FMath::Sin(Q.X * 18.0f) * 0.02f) - 0.009f; }, Hex(0xC8F6FF, 0.75f));
-				}
+				P.Mark([](FV Q) { return FMath::Abs(Q.Y - 0.2f - FMath::Sin(Q.X * 18.0f) * 0.02f) - 0.009f; }, Hex(0xC8F6FF, 0.75f));
 				P.Mark([](FV Q) { return 0.76f + FMath::Sin(Q.X * 14.0f) * 0.012f - Q.Y; }, Hex(0xE8C98A));
-				if (!bSmall)
-				{
-					P.Mark([](FV Q) { return FMath::Abs(Q.Y - 0.76f - FMath::Sin(Q.X * 14.0f) * 0.012f) - 0.008f; }, Hex(0xFFF0C8, 0.8f));
-					// a small starfish on the sand to the right of the reef
-					P.Star(FV(0.83f, 0.8f), 0.06f, 0.025f, 5, -80.0f, Hex(0xFF9A5A));
-				}
+				P.Mark([](FV Q) { return FMath::Abs(Q.Y - 0.76f - FMath::Sin(Q.X * 14.0f) * 0.012f) - 0.008f; }, Hex(0xFFF0C8, 0.8f));
+				// a small starfish on the sand to the right of the reef
+				P.Star(FV(0.83f, 0.8f), 0.06f, 0.025f, 5, -80.0f, Hex(0xFF9A5A));
 				// a little reef along the sand: branching coral either side of a low coral mound
-				if (bSmall)
-				{
-					P.Ball(FV(0.3f, 0.78f), 0.08f, Hex(0xE8606A), 0.3f);
-					P.Ball(FV(0.7f, 0.79f), 0.07f, Hex(0xFF9A5A), 0.3f);
-				}
-				else
-				{
-					HDBranchCoral(P, FV(0.28f, 0.8f), 0.26f, 0.026f, Hex(0xF07090), 4101);
-					HDBranchCoral(P, FV(0.74f, 0.81f), 0.2f, 0.022f, Hex(0xFF9A5A), 4102);
-					P.Ball(FV(0.52f, 0.8f), 0.07f, Hex(0xC87AD8), 0.25f);
-					Speckle(P, FV(0.45f, 0.73f), FV(0.59f, 0.8f), 30, 0.003f, 0.006f, Hex(0xF4D0FF, 0.7f), 4103);
-				}
+				HDBranchCoral(P, FV(0.28f, 0.8f), 0.26f, 0.026f, Hex(0xF07090), 4101);
+				HDBranchCoral(P, FV(0.74f, 0.81f), 0.2f, 0.022f, Hex(0xFF9A5A), 4102);
+				P.Ball(FV(0.52f, 0.8f), 0.07f, Hex(0xC87AD8), 0.25f);
+				Speckle(P, FV(0.45f, 0.73f), FV(0.59f, 0.8f), 30, 0.003f, 0.006f, Hex(0xF4D0FF, 0.7f), 4103);
 				// a thresher shark gliding over the reef, its long scythe of a tail sweeping up behind it
 				{
 					FNest Shark(P, FV(0.6f, 0.52f), 0.9f, -6.0f);
-					HDLogoShark(P, bSmall);
+					HDLogoShark(P);
 				}
 			}
-			if (!bTiny)
-			{
-				Bubble(P, FV(0.24f, 0.34f), bSmall ? 0.06f : 0.05f);
-			}
-			if (!bSmall)
-			{
-				Bubble(P, FV(0.32f, 0.2f), 0.035f);
-			}
+			Bubble(P, FV(0.24f, 0.34f), 0.05f);
+			Bubble(P, FV(0.32f, 0.2f), 0.035f);
 			P.Mark([](FV Q) { return FMath::Abs(SdCircle(Q, FV(0.5f, 0.5f), 0.46f)) - 0.012f; }, Hex(0xBDEFFF, 0.8f));
 			// rim highlight: a brighter arc over the top left, and a faint inner ring
 			P.Mark([](FV Q)
@@ -3094,10 +3068,6 @@ namespace
 				const float Facing = (-D.X - D.Y) / FMath::Max(0.001f, D.Size());
 				return FMath::Max(Arc, 0.55f - Facing);
 			}, Hex(0xFFFFFF, 0.55f));
-			if (bSmall)
-			{
-				break;
-			}
 			P.Mark([](FV Q) { return FMath::Abs(SdCircle(Q, FV(0.5f, 0.5f), 0.425f)) - 0.005f; }, Hex(0x9FE6FF, 0.3f));
 			// a ring of tiny bubbles just inside the rim along the upper right
 			for (int32 i = 0; i < 6; ++i)
@@ -3197,13 +3167,90 @@ namespace
 			HDCoralBranches(P, FV(0.5f, 0.95f), 0.36f, 0.075f, -6.0f, 1, Hex(0xF07090), 2103);
 			HDCoralBranches(P, FV(0.47f, 0.7f), 0.16f, 0.045f, -58.0f, 0, Hex(0xF07090), 2104);
 			break;
+		case ETDDecorIcon::SunStar:
+			HDSeaStar(P, FV(0.5f, 0.5f), 0.44f, Hex(0xD8283E), Hex(0xFFE8C4), 2105);
+			break;
+		case ETDDecorIcon::CushionStar:
+			HDSeaStar(P, FV(0.5f, 0.5f), 0.44f, Hex(0x8C48C8), Hex(0xFFB84A), 2106);
+			break;
 		default:
 			break;
 		}
 	}
 
 	/** Bumped whenever the icon art changes in a way the source hash would miss */
-	constexpr uint32 IconCacheVersion = 2;
+	constexpr uint32 IconCacheVersion = 3;
+
+	/** Every icon as a picture of a sculpted 3D scene, made by Tools/realistic_models/icons.py. An icon missing from the file is painted instead. */
+	struct FIconPictures
+	{
+		static constexpr int32 Size = TDIcons::TextureSize;
+		static constexpr int32 NumKinds = (int32)ETDIcon::Decor + 1;
+		int32 First[NumKinds + 1] = {};	// where each family's pictures start
+		TArray<uint32> Offsets;			// where each picture starts in Packed, and the end
+		TArray<uint8> Packed;			// the file; pictures are compressed one by one
+		uint32 Crc = 0;
+
+		FIconPictures()
+		{
+			const FString Path = FPaths::ProjectContentDir() / TEXT("ATDModels") / TEXT("Icons.bin");
+			struct FHeader { uint32 Magic, Size, Counts[NumKinds]; } Header;
+			TArray<uint8> File;
+			if (!FFileHelper::LoadFileToArray(File, *Path, FILEREAD_Silent) || File.Num() <= (int32)sizeof(Header))
+			{
+				UE_LOG(LogAquaticTowerDefense, Warning, TEXT("Could not read %s, painting the icons instead"), *Path);
+				return;
+			}
+			FMemory::Memcpy(&Header, File.GetData(), sizeof(Header));
+			bool bOk = Header.Magic == 0x4A445441 /* "ATDJ" */ && Header.Size == (uint32)Size;
+			uint32 Total = 0;
+			for (int32 Kind = 0; Kind < NumKinds && bOk; ++Kind)
+			{
+				bOk = Header.Counts[Kind] <= 1024;
+				First[Kind] = (int32)Total;
+				Total += Header.Counts[Kind];
+			}
+			First[NumKinds] = (int32)Total;
+			const uint64 Data = sizeof(Header) + ((uint64)Total + 1) * sizeof(uint32);
+			bOk = bOk && Data <= (uint64)File.Num();
+			if (bOk)
+			{
+				Offsets.SetNumUninitialized((int32)Total + 1);
+				FMemory::Memcpy(Offsets.GetData(), File.GetData() + sizeof(Header), Offsets.Num() * sizeof(uint32));
+				for (int32 i = 0; i < Offsets.Num() && bOk; ++i)
+				{
+					bOk = Offsets[i] <= (uint64)File.Num() - Data && (i == 0 || Offsets[i] + Data >= Offsets[i - 1]);	// the one before is already counted from the file's start
+					Offsets[i] += (uint32)Data;
+				}
+			}
+			if (!bOk)
+			{
+				UE_LOG(LogAquaticTowerDefense, Warning, TEXT("%s is not an icon file this version reads, painting the icons instead"), *Path);
+				Offsets.Reset();
+				return;
+			}
+			Crc = FCrc::MemCrc32(File.GetData(), File.Num());
+			Packed = MoveTemp(File);
+		}
+
+		static const FIconPictures& Get()
+		{
+			static const FIconPictures Pictures;
+			return Pictures;
+		}
+
+		/** Unpacks an icon's picture; false when the file has none */
+		bool Load(ETDIcon Kind, int32 Id, TArray<FColor>& Out) const
+		{
+			const int32 Index = First[(int32)Kind] + Id;
+			if (Offsets.Num() == 0 || Id < 0 || Index >= First[(int32)Kind + 1] || Offsets[Index + 1] == Offsets[Index])
+			{
+				return false;
+			}
+			Out.SetNumUninitialized(Size * Size);
+			return FCompression::UncompressMemory(NAME_Zlib, Out.GetData(), Out.Num() * sizeof(FColor), Packed.GetData() + Offsets[Index], Offsets[Index + 1] - Offsets[Index]);
+		}
+	};
 
 	/** The disk cache for painted icons: they take seconds to paint, so they are kept between runs */
 	FString IconCachePath()
@@ -3219,7 +3266,7 @@ namespace
 		{
 			Counts += FString::Printf(TEXT("%d,"), TDIcons::Count((ETDIcon)Kind));
 		}
-		return FString::Printf(TEXT("%u|%s|%d|%s"), IconCacheVersion, TEXT(ATD_ICON_SOURCE_HASH), TDIcons::TextureSize, *Counts);
+		return FString::Printf(TEXT("%u|%s|%d|%s|%u"), IconCacheVersion, TEXT(ATD_ICON_SOURCE_HASH), TDIcons::TextureSize, *Counts, FIconPictures::Get().Crc);
 	}
 
 	TMap<uint32, UTexture2D*>& Cache()
@@ -3440,6 +3487,21 @@ bool TDIcons::Render(ETDIcon Kind, int32 Id, int32 Size, TArray<FColor>& OutPixe
 		return false;
 	}
 
+	TArray<FColor> Picture;
+	if (FIconPictures::Get().Load(Kind, Id, Picture))
+	{
+		if (Size == FIconPictures::Size)
+		{
+			OutPixels = MoveTemp(Picture);
+		}
+		else
+		{
+			OutPixels.SetNumUninitialized(Size * Size);
+			FImageUtils::ImageResize(FIconPictures::Size, FIconPictures::Size, Picture, Size, Size, OutPixels, false, false);
+		}
+		return true;
+	}
+
 	auto Paint = [Kind, Id](FPainter& P)
 	{
 		switch (Kind)
@@ -3635,58 +3697,6 @@ namespace
 	}
 }
 
-namespace
-{
-	/**
-	 *  One size of the Windows app icon. Same painter and finish as the menu logo, but with the dark rim at least
-	 *  1.25 output pixels wide (a canvas-relative rim fades out below 64 px), sub-pixel trimmings dropped at 32 px
-	 *  and below, and a light sharpen after the box filter so small sizes stay as crisp as the big one.
-	 */
-	void RenderAppIcon(int32 OutSize, TArray<FColor>& Out)
-	{
-		AppIconOutSize = OutSize;
-		FPainter P(FMath::Max(OutSize, TDIcons::TextureSize) * 4, true);
-		P.bDropShadow = false;
-		PaintMisc(P, ETDMiscIcon::Logo);
-		AppIconOutSize = 0;
-		P.Finish(Out, FMath::Max(0.015f, 1.25f / OutSize), OutSize);
-		if (OutSize >= 128)
-		{
-			return;
-		}
-
-		// unsharp mask on fully opaque pixels (sRGB values are fine at this scale); the silhouette edge stays as filtered
-		const float Amount = OutSize <= 16 ? 0.5f : 0.35f;
-		const TArray<FColor> Src = Out;
-		for (int32 Y = 1; Y + 1 < OutSize; ++Y)
-		{
-			for (int32 X = 1; X + 1 < OutSize; ++X)
-			{
-				const int32 I = Y * OutSize + X;
-				const int32 N[] = { I - 1, I + 1, I - OutSize, I + OutSize };
-				bool bOpaque = Src[I].A == 255;
-				for (int32 J : N)
-				{
-					bOpaque &= Src[J].A == 255;
-				}
-				if (!bOpaque)
-				{
-					continue;
-				}
-				auto Sharpen = [&](uint8 FColor::* Ch)
-				{
-					const float Avg = (Src[N[0]].*Ch + Src[N[1]].*Ch + Src[N[2]].*Ch + Src[N[3]].*Ch) * 0.25f;
-					const float V = Src[I].*Ch + (Src[I].*Ch - Avg) * Amount;
-					Out[I].*Ch = (uint8)FMath::Clamp(FMath::RoundToInt(V), 0, 255);
-				};
-				Sharpen(&FColor::R);
-				Sharpen(&FColor::G);
-				Sharpen(&FColor::B);
-			}
-		}
-	}
-}
-
 bool TDIcons::ExportFamily(ETDIcon Kind, const FString& Path, int32 Cell, int32 Columns)
 {
 	IFileManager::Get().MakeDirectory(*FPaths::GetPath(Path), true);
@@ -3711,42 +3721,6 @@ bool TDIcons::Export(const FString& Directory)
 	const ETDIcon Boons[] = { ETDIcon::Boon };
 	bOk &= WriteSheet(Directory / TEXT("IconSheet_Boons.png"), Boons, 128, 7);
 
-	// Windows icon: PNG-compressed entries are valid in .ico files (Vista and later)
-	// every size Windows asks for at 100-200% display scaling, so it never has to resample one itself
-	const int32 IconSizes[] = { 256, 64, 48, 40, 32, 24, 20, 16 };
-	TArray<TArray64<uint8>> Images;
-	for (int32 IconSize : IconSizes)
-	{
-		TArray<FColor> Pixels;
-		RenderAppIcon(IconSize, Pixels);
-		TArray64<uint8>& Image = Images.AddDefaulted_GetRef();
-		FImageUtils::PNGCompressImageArray(IconSize, IconSize, TArrayView64<const FColor>(Pixels.GetData(), Pixels.Num()), Image);
-	}
-
-	TArray<uint8> Ico;
-	auto Put16 = [&Ico](uint16 V) { Ico.Add(V & 0xFF); Ico.Add(V >> 8); };
-	auto Put32 = [&Ico](uint32 V) { for (int32 i = 0; i < 4; ++i) { Ico.Add((V >> (8 * i)) & 0xFF); } };
-	Put16(0);
-	Put16(1);
-	Put16((uint16)Images.Num());
-	uint32 Offset = 6 + 16 * Images.Num();
-	for (int32 i = 0; i < Images.Num(); ++i)
-	{
-		Ico.Add(IconSizes[i] >= 256 ? 0 : (uint8)IconSizes[i]);
-		Ico.Add(IconSizes[i] >= 256 ? 0 : (uint8)IconSizes[i]);
-		Ico.Add(0);
-		Ico.Add(0);
-		Put16(1);
-		Put16(32);
-		Put32((uint32)Images[i].Num());
-		Put32(Offset);
-		Offset += (uint32)Images[i].Num();
-	}
-	for (const TArray64<uint8>& Image : Images)
-	{
-		Ico.Append(Image.GetData(), (int32)Image.Num());
-	}
-	bOk &= FFileHelper::SaveArrayToFile(Ico, *(Directory / TEXT("Application.ico")));
 	return bOk;
 }
 

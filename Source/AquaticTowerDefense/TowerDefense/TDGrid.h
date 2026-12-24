@@ -233,7 +233,7 @@ protected:
 	TArray<TObjectPtr<USceneComponent>> Anemones;
 
 	// ---- living seabed around the board (all off the board, no collision, built with the map) ----
-	/** Builds the light shafts, caustics, dunes, marine snow, fish, the far manta and the vents' bubbles */
+	/** Builds the light shafts, caustics, marine snow, fish, the far manta and the vents' bubbles */
 	void BuildAmbience(USceneComponent* Root, const TFunctionRef<bool(const FVector&, float)>& ClearOfBoard, const TArray<FVector>& Vents);
 	void TickAmbience();
 
@@ -259,8 +259,9 @@ protected:
 	/** A bright catch light riding on each vent bubble */
 	UPROPERTY()
 	TObjectPtr<UInstancedStaticMeshComponent> BubbleGlintISM;
+	/** One instance, so its wings can bend (see FTDBend) */
 	UPROPERTY()
-	TObjectPtr<USceneComponent> Manta;
+	TObjectPtr<UInstancedStaticMeshComponent> Manta;
 
 	struct FDrifter
 	{

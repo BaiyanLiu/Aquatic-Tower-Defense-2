@@ -24,9 +24,11 @@ enum class ETDIcon : uint8
 /** Little sea creatures the detailed interface sets on panel rims and the dock */
 enum class ETDDecorIcon : uint8
 {
-	Starfish,
+	Starfish,		// a horned sea star
 	Scallop,
 	Coral,
+	SunStar,		// eleven slim arms
+	CushionStar,	// a plump five-sided pillow
 	Count
 };
 

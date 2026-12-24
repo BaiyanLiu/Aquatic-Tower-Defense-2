@@ -1209,16 +1209,6 @@ void ATDGameMode::ResetRunStats()
 	bRecordToasted = false;
 }
 
-int32 ATDGameMode::GetTotalLeaks() const
-{
-	int32 Total = 0;
-	for (const int32 Count : LeaksByType)
-	{
-		Total += Count;
-	}
-	return Total;
-}
-
 bool ATDGameMode::CountsForRecords() const
 {
 	if (bRunCheated)
@@ -2484,8 +2474,8 @@ void ATDGameMode::ApplyDisplaySettings()
 {
 	if (UGameUserSettings* UserSettings = GEngine ? GEngine->GetGameUserSettings() : nullptr)
 	{
-		// VSync paces the frames itself: the chosen limit is kept but only applies with VSync off (the settings grey it out)
-		UserSettings->SetFrameRateLimit(bVSync ? 0.0f : (float)GetFrameRateLimit());
+		// both apply together: VSync holds the frame rate to the monitor's, the limit can hold it lower
+		UserSettings->SetFrameRateLimit((float)GetFrameRateLimit());
 		UserSettings->SetVSyncEnabled(bVSync);
 		UserSettings->ApplyNonResolutionSettings();
 		UserSettings->SaveSettings();

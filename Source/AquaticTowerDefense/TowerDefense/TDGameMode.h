@@ -426,7 +426,6 @@ public:
 
 	/** Creatures that reached the reef this game, by ETDEnemyType */
 	const TArray<int32>& GetLeaksByType() const { return LeaksByType; }
-	int32 GetTotalLeaks() const;
 
 	/** Time spent playing this game (real seconds while unpaused, saved with the game) */
 	float GetPlayTime() const { return PlayTime; }

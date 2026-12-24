@@ -1,4 +1,4 @@
-﻿// Aquatic Tower Defense - isometric underwater tower defense with mazing.
+// Aquatic Tower Defense - isometric underwater tower defense with mazing.
 
 #include "TDTower.h"
 #include "TDAudio.h"
@@ -42,12 +42,9 @@ namespace
 	// merged mesh keys
 	constexpr uint64 PlatformKey = 1;
 	// (10-99 and 9000-9199 held the plain pips and badges before the low detail look was removed)
-	constexpr uint64 DetailedWallKeyBase = 20000;	// the walls with the detailed shapes: clear of the other merged keys, there are 256 link masks
-	constexpr uint64 SculptedWallKeyBase = 30000;	// the detailed walls with their rocks melted into one sculpted reef
 	constexpr uint64 DetailedPipsKeyBase = 9200;	// the pips set in bezels, clear of the enemies' shadow blob (200)
 	constexpr uint64 DetailedFormBadgeKeyBase = 9300;	// + form (1 or 2) + 10 x advanced form (1 or 2)
 	constexpr uint64 DetailedMasteryKeyBase = 9400;	// + mastery rank (1-4)
-	constexpr int32 WallVariants = 4;
 
 	static_assert((int32)ETDModel::AcidVentBlack - (int32)ETDModel::ArcherfishTwin + 1 == ((int32)ETDTowerType::AcidVent - (int32)ETDTowerType::Archerfish + 1) * TD::FormsPerTower,
 		"two form models per tower, in tower order");
@@ -87,6 +84,8 @@ namespace
 	constexpr int32 LevelsPerPip = 4;
 	constexpr int32 PipCount = TD::MaxTowerLevel / LevelsPerPip;
 	constexpr float EelJumpFalloff = 0.85f;
+	/** Where the Capacitor Eel's arcs meet, inside its head, relative to the Anim pivot (END in Tools/atdm_tweaks/capacitor_rods.py) */
+	const FVector EelArcAnchor(6.0, 0.0, 114.0);
 	/** Share of an octopus arm's throw (0.25 s) spent swinging forward, so the arc shows before it springs back */
 	constexpr float OctopusThrowRise = 0.25f;
 	constexpr float JellySlowDuration = 1.3f;
@@ -450,8 +449,9 @@ namespace
 
 namespace
 {
-	/** The round stone platform every tower stands on: each map has its own stone, a little darker per Abyss tier; one cached mesh per map and tier */
-	const FTDMergedMesh& PlatformMesh()
+	/** The round stone platform every tower stands on: each map has its own stone, a little darker per Abyss tier; one cached mesh per map and tier,
+	 *  and another for the placement ghosts, whose tint needs a section per colour */
+	const FTDMergedMesh& PlatformMesh(bool bGhost)
 	{
 		TArray<FTDMergedPart> Platform;
 		auto Layer = [&Platform](float Z, float Diameter, float Height, const FLinearColor& Color)
@@ -471,7 +471,11 @@ namespace
 		Layer(PlinthHeight - 2.0f, 93.0f, 4.0f, Style.Top);
 		const uint64 StyleBits = ((uint64)(Map + 1) << 42) | ((uint64)Tier << 46);
 		AddPlatformTexture(Platform, Style, Shade);
-		return TD::GetMergedMesh(TD::MakeMergedKey(PlatformKey | (1ull << 41) | StyleBits), Platform);
+		for (FTDMergedPart& Part : Platform)
+		{
+			Part.bVertexColor = !bGhost;	// about 80 shades of stone, sand and moss
+		}
+		return TD::GetMergedMesh(TD::MakeMergedKey(PlatformKey | ((bGhost ? 1ull : 3ull) << 40) | StyleBits), Platform);
 	}
 }
 
@@ -491,7 +495,7 @@ void ATDTower::BuildVisuals()
 	default:
 	{
 		// every tower stands on a round stone platform, and its model sits on top
-		TD::AddMergedMesh(this, Root, PlatformMesh(), !G, GhostRecolor(G));
+		TD::AddMergedMesh(this, Root, PlatformMesh(G), !G, GhostRecolor(G));
 		BuildTowerModel();
 		break;
 	}
@@ -525,6 +529,7 @@ void ATDTower::BuildTowerModel()
 	Muzzle3 = Model.Find(TEXT("Muzzle3"));	// and the Archer School's third
 	Tail = Model.Find(TEXT("Tail"));
 	Tail2 = Model.Find(TEXT("Tail2"));
+	Tail3 = Model.Find(TEXT("Tail3"));
 	for (USceneComponent* Thrower : Model.FindAll(TEXT("Thrower")))
 	{
 		Throwers.Add(Thrower);
@@ -537,6 +542,10 @@ void ATDTower::BuildTowerModel()
 	for (USceneComponent* Club : Model.FindAll(TEXT("Club")))
 	{
 		Clubs.Add(Club);
+	}
+	for (USceneComponent* Arc : Model.FindAll(TEXT("Arc")))
+	{
+		Arcs.Add(Arc);
 	}
 	for (USceneComponent* Puff : Model.FindAll(TEXT("Puff")))
 	{
@@ -636,12 +645,14 @@ void ATDTower::RebuildTowerModel()
 	Muzzle3 = nullptr;
 	Tail = nullptr;
 	Tail2 = nullptr;
+	Tail3 = nullptr;
 	Light = nullptr;
 	Throwers.Reset();
 	ThrowKicks.Reset();
 	NextThrower = 0;
 	Tentacles.Reset();
 	Clubs.Reset();
+	Arcs.Reset();
 	Puffs.Reset();
 	PuffBases.Reset();
 
@@ -658,532 +669,69 @@ void ATDTower::RebuildTowerModel()
 
 namespace
 {
-	/** A few looks per link pattern, so every wall on the board shares one of a small set of meshes (the ghost's cell is negative) */
-	int32 WallVariant(const FIntPoint& Cell)
+	// the Coral Wall's pieces under Content/ATDModels, sculpted by Tools/realistic_models/coralwall.py
+	const TCHAR* const WallCores[] = { TEXT("WallCore0"), TEXT("WallCore1"), TEXT("WallCore2"), TEXT("WallCore3") };
+	/** Which way each centre's tube sponges point, in degrees */
+	constexpr float WallSpongeYaw[] = { 132.0f, 40.0f, 206.0f, 298.0f };
+	/** Ridges from the middle of a tile past its edge, along +X: with a sea fan, staghorn coral, anemones, a sea fan, staghorn coral */
+	const TCHAR* const WallArms[] = { TEXT("WallArm0"), TEXT("WallArm1"), TEXT("WallArm2"), TEXT("WallArm3"), TEXT("WallArm4") };
+	/** Lower ridges past a tile's corner, along +X */
+	const TCHAR* const WallCorners[] = { TEXT("WallCorner0"), TEXT("WallCorner1") };
+
+	// the way each link bit points (see ATDGrid::GetWallLinks; grid column is world +Y, grid row is world -X)
+	constexpr float WallLinkYaw[8] = { 90.0f, -90.0f, 180.0f, 0.0f, 135.0f, 45.0f, -135.0f, -45.0f };
+	const FIntPoint WallLinkStep[8] = { { 1, 0 }, { -1, 0 }, { 0, 1 }, { 0, -1 }, { 1, 1 }, { 1, -1 }, { -1, 1 }, { -1, -1 } };
+	/** The two straight links beside each diagonal one */
+	constexpr uint8 WallLinkSides[4] = { 1 | 4, 1 | 8, 2 | 4, 2 | 8 };
+
+	/** One piece of a wall and how far it is turned */
+	struct FWallPiece
 	{
-		return FMath::Abs(Cell.X * 3 + Cell.Y * 7) % WallVariants;
+		const TCHAR* Name;
+		float Yaw;
+	};
+
+	uint32 WallHash(const FIntPoint& Cell, int32 Salt)
+	{
+		return HashCombine(GetTypeHash(Cell), GetTypeHash(Salt * 7919));
 	}
 
-	uint64 WallMeshKey(uint8 Mask, int32 Variant, bool bSculpted)
+	/** A centre, a ridge towards each linked wall, and a low ridge towards a diagonal one that no wall beside it already joins (or that
+	 *  fills the middle of a square of four) */
+	void PickWallPieces(const FIntPoint& Cell, uint8 Mask, TArray<FWallPiece>& Pieces)
 	{
-		return TD::MakeMergedKey((bSculpted ? SculptedWallKeyBase : DetailedWallKeyBase) + Mask * WallVariants + Variant);
-	}
-
-	/** The parts of a Coral Wall for one link pattern and look */
-	void BuildWallParts(uint8 Mask, int32 Variant, bool bSculpted, TArray<FTDMergedPart>& Parts)
-	{
-		// what the next shapes are made of in the detailed models
-		ETDSurface NextSurface = ETDSurface::Auto;
-		auto Shape = [&Parts, &NextSurface](ETDShape S, const FVector& Loc, const FVector& Size, const FLinearColor& Color, const FRotator& Rot = FRotator::ZeroRotator)
+		auto HasDiagonal = [Mask](int32 d)
 		{
-			FTDMergedPart& Part = Parts.AddDefaulted_GetRef();
-			Part.Surface = NextSurface;
-			Part.Shape = S;
-			Part.Location = Loc;
-			Part.Size = Size;
-			Part.Color = Color;
-			Part.Rotation = Rot.Quaternion();
+			const uint8 Sides = Mask & WallLinkSides[d];
+			return (Mask & (16 << d)) && (Sides == 0 || Sides == WallLinkSides[d]);
 		};
 
-		// grid column is world +Y, grid row is world -X
-		const FVector Dirs[] = { FVector(0, 1, 0), FVector(0, -1, 0), FVector(-1, 0, 0), FVector(1, 0, 0) };
-		// same order as the diagonal link bits: next column + next row, next column + previous row, and so on
-		const FVector DiagonalDirs[] = { FVector(-1, 1, 0), FVector(1, 1, 0), FVector(-1, -1, 0), FVector(1, -1, 0) };
-
-		// rounded reef rock on the seabed with a brain-coral cap, moss, barnacles and tube sponges, plus a ridge and coral towards each linked wall
-		// and a lower ridge towards each diagonal one
-		const FVector B = FVector::ZeroVector;
-		const FLinearColor RockColors[] = { FLinearColor(0.3f, 0.25f, 0.24f), FLinearColor(0.4f, 0.32f, 0.28f), FLinearColor(0.26f, 0.23f, 0.25f), FLinearColor(0.35f, 0.3f, 0.3f) };
-		FRandomStream Rand(Variant * 131 + (Mask & 0x0F) * 17);	// a diagonal neighbor adds its ridge without re-rolling the rest of the rock
-		auto Dir =[](const FVector& V) { return FRotationMatrix::MakeFromZ(V.GetSafeNormal()).Rotator(); };
-		auto Tube = [&Shape, &Dir](const FVector& A, const FVector& C, float Diameter, const FLinearColor& Color)
-		{
-			Shape(ETDShape::Cylinder, (A + C) * 0.5f, FVector(Diameter, Diameter, FVector::Dist(A, C)), Color, Dir(C - A));
-		};
-		auto Barnacle = [&Shape, &Dir, &NextSurface](const FVector& P, float S, const FVector& D)
-		{
-			const ETDSurface Was = NextSurface;
-			NextSurface = ETDSurface::Shell;
-			Shape(ETDShape::Cone, P, FVector(S, S, S * 0.8f), FLinearColor(0.86f, 0.84f, 0.76f), Dir(D));
-			NextSurface = ETDSurface::Plain;
-			Shape(ETDShape::Sphere, P + D * S * 0.35f, FVector(S * 0.35f, S * 0.35f, S * 0.2f), FLinearColor(0.25f, 0.22f, 0.2f), Dir(D));
-			NextSurface = Was;
-		};
-
-		const float Rocks[4][7] = { { 0, 0, 16, 60, 58, 32, 0 }, { 3, -3, 40, 50, 48, 26, 1 }, { -14, 12, 10, 28, 26, 20, 2 }, { 16, 14, 8, 24, 22, 16, 3 } };
-		NextSurface = ETDSurface::Stone;
-		for (const float* R : Rocks)
-		{
-			Shape(ETDShape::Sphere, B + FVector(R[0], R[1], R[2]), FVector(R[3], R[4], R[5]), RockColors[(int32)R[6]], FRotator(0, Rand.FRand() * 90.0f, 0));
-		}
-		// the brain coral: a low, lumpy dome of a few overlapping pinks, its foot sunk into the rock so there's no hard band
-		// (the Brain surface draws the grooves)
-		NextSurface = ETDSurface::Brain;
-		{
-			const float CapYaw = Rand.FRand() * 360.0f;
-			Shape(ETDShape::Sphere, B + FVector(0, 0, 55), FVector(50, 47, 24), FLinearColor::FromSRGBColor(FColor(0xFF, 0x7C, 0x80)), FRotator(0, CapYaw, 0));
-			const FVector Lump1 = FRotator(0, CapYaw, 0).RotateVector(FVector(6, -5, 58));
-			const FVector Lump2 = FRotator(0, CapYaw, 0).RotateVector(FVector(-8, 6, 56.5f));
-			Shape(ETDShape::Sphere, B + Lump1, FVector(32, 34, 20), FLinearColor::FromSRGBColor(FColor(0xF2, 0x6C, 0x76)), FRotator(0, CapYaw + 30, 0));
-			Shape(ETDShape::Sphere, B + Lump2, FVector(30, 27, 18), FLinearColor::FromSRGBColor(FColor(0xFF, 0x8C, 0x8A)), FRotator(0, CapYaw - 20, 0));
-			// a few low lobes round the edge, so the outline is lumpy rather than a clean lens
-			for (int32 k = 0; k < 4; ++k)
-			{
-				const float LA = FMath::DegreesToRadians(CapYaw) + (k + Rand.FRandRange(0.1f, 0.6f)) * 0.5f * PI;
-				Shape(ETDShape::Sphere, B + FVector(FMath::Cos(LA) * 19, FMath::Sin(LA) * 18, 52 + Rand.FRand() * 3), FVector(16, 13, 11),
-					FLinearColor::FromSRGBColor(k % 2 ? FColor(0xF6, 0x74, 0x7C) : FColor(0xFF, 0x84, 0x86)), FRotator(0, FMath::RadiansToDegrees(LA), 0));
-			}
-			// the brain coral's meandering ridges: rows of short, flattened pale lobes lying half sunk in the dome, following its surface
-			struct FDome { FVector Center; FVector Half; float Yaw; };
-			const FDome Domes[] = { { FVector(0, 0, 55), FVector(25, 23.5f, 12), CapYaw }, { Lump1, FVector(16, 17, 10), CapYaw + 30 }, { Lump2, FVector(15, 13.5f, 9), CapYaw - 20 } };
-			auto SurfaceZ = [&Domes](float X, float Y)
-			{
-				float Best = 40.0f;
-				for (const FDome& D : Domes)
-				{
-					const FVector L = FRotator(0, -D.Yaw, 0).RotateVector(FVector(X - D.Center.X, Y - D.Center.Y, 0));
-					const float H = 1.0f - FMath::Square(L.X / D.Half.X) - FMath::Square(L.Y / D.Half.Y);
-					if (H > 0.0f)
-					{
-						Best = FMath::Max(Best, D.Center.Z + D.Half.Z * FMath::Sqrt(H));
-					}
-				}
-				return Best;
-			};
-			const FRotator CapRot(0, CapYaw, 0);
-			const FLinearColor RidgeColor = FLinearColor::FromSRGBColor(FColor(0xFF, 0xA2, 0xA0));
-			for (int32 j = 0; j < 6; ++j)
-			{
-				const float Y0 = -16.0f + j * 6.4f;
-				const float L = 0.8f * 25.0f * FMath::Sqrt(FMath::Max(0.0f, 1.0f - FMath::Square(Y0 / 23.5f)));
-				const int32 Steps = FMath::Max(3, FMath::RoundToInt(2.0f * L / 5.5f));
-				auto PathAt = [&](float T)
-				{
-					const float X = -L + T * 2.0f * L;
-					const FVector Local(X, Y0 + 2.4f * FMath::Sin(X * 0.24f + j * 1.7f), 0.0f);
-					const FVector World = CapRot.RotateVector(Local);
-					return FVector(World.X, World.Y, SurfaceZ(World.X, World.Y));
-				};
-				for (int32 k = 0; k < Steps; ++k)
-				{
-					const FVector P0 = PathAt((float)k / Steps), P1 = PathAt((float)(k + 1) / Steps);
-					const FVector Mid = (P0 + P1) * 0.5f;
-					const FVector D = P1 - P0;
-					const FRotator Rot(FMath::RadiansToDegrees(FMath::Atan2(D.Z, D.Size2D())), FMath::RadiansToDegrees(FMath::Atan2(D.Y, D.X)), 0);
-					Shape(ETDShape::Sphere, B + FVector(Mid.X, Mid.Y, SurfaceZ(Mid.X, Mid.Y) - 0.6f), FVector(D.Size2D() + 2.5f, 3.0f, 2.4f), RidgeColor, Rot);
-				}
-			}
-		}
-		// the moss grows at the end, once every rock is in place; these rolls only keep the rest of the reef's look from before
-		for (int32 i = 0; i < 15; ++i)
-		{
-			Rand.FRand();
-		}
-		// barnacles on the base rock's surface, facing out and up
+		// the centre's sponges keep to the way the tile's hash picks, and move on only when a ridge is there
+		const int32 Core = FMath::Abs(Cell.X * 3 + Cell.Y * 7) % UE_ARRAY_COUNT(WallCores);
+		const int32 First = WallHash(Cell, 1) % 8;
+		int32 Free = First;
 		for (int32 i = 0; i < 8; ++i)
 		{
-			const float A = Rand.FRand() * 2.0f * PI;
-			const float Elevation = FMath::DegreesToRadians(15.0f + Rand.FRand() * 40.0f);
-			const float S = 6 + Rand.FRand() * 3;
-			const float CA = FMath::Cos(A), SA = FMath::Sin(A), CE = FMath::Cos(Elevation), SE = FMath::Sin(Elevation);
-			// on the 60x58x32 rock at Z 16, pulled in a little so the barnacle sits in the surface
-			const FVector OnRock(CA * CE * 29.0f, SA * CE * 28.0f, 16.0f + SE * 15.5f);
-			const FVector Normal = FVector(CA * CE / 30.0f, SA * CE / 29.0f, SE / 16.0f).GetSafeNormal();
-			Barnacle(B + OnRock, S, (Normal + FVector(0, 0, 0.6f)).GetSafeNormal());
-		}
-		// tube sponges growing out of the rock beside the cap, leaning a little outward
-		{
-			const float A = Rand.FRand() * 2.0f * PI;
-			for (int32 k = 0; k < 3; ++k)
+			const int32 Bit = (First + i * 3) % 8;	// (3 steps through all eight)
+			if (Bit < 4 ? !(Mask & (1 << Bit)) : !HasDiagonal(Bit - 4))
 			{
-				const float TA = A + (k - 1) * 0.28f;
-				// the foot is sunk into the upper rock's shoulder, level with the top of the reef, clear of the cap
-				const float R = 26.0f + k * 1.0f, H = 14.0f + k * 5;
-				const FVector Out(FMath::Cos(TA), FMath::Sin(TA), 0.0f);
-				const FVector Foot = B + Out * R + FVector(0, 0, 39);
-				const FVector Top = Foot + (FVector(0, 0, 1) + Out * 0.35f).GetSafeNormal() * H;
-				NextSurface = ETDSurface::Coral;
-				Tube(Foot, Top, 8, FLinearColor(1.0f, 0.55f, 0.2f));
-				NextSurface = ETDSurface::Plain;
-				Shape(ETDShape::Cylinder, Top, FVector(5, 5, 2), FLinearColor(0.4f, 0.15f, 0.05f), Dir(Top - Foot));
+				Free = Bit;
+				break;
 			}
 		}
+		Pieces.Add({ WallCores[Core], WallLinkYaw[Free] - WallSpongeYaw[Core] });
 
-		// an inside corner (two straight links at right angles) gets a rock filling the pocket between the two ridges
+		for (int32 d = 0; d < 8; ++d)
 		{
-			const int32 CornerBits[4][2] = { { 2, 0 }, { 3, 0 }, { 2, 1 }, { 3, 1 } };	// the DiagonalDirs order
-			for (int32 d = 0; d < 4; ++d)
-			{
-				if (!(Mask & (1 << CornerBits[d][0])) || !(Mask & (1 << CornerBits[d][1])))
-				{
-					continue;
-				}
-				const FVector Q = DiagonalDirs[d].GetSafeNormal();
-				const FRotator Along(0, Q.Rotation().Yaw, 0);
-				NextSurface = ETDSurface::Stone;
-				Shape(ETDShape::Sphere, B + Q * 36 + FVector(0, 0, 20), FVector(46, 42, 40), RockColors[1], Along);
-				Shape(ETDShape::Sphere, B + Q * 30 + FVector(0, 0, 36), FVector(34, 32, 28), RockColors[3], Along);
-				// two smaller rocks at different heights, so the corner's top is as lumpy as a straight run
-				const FVector QSide(-Q.Y, Q.X, 0.0f);
-				Shape(ETDShape::Sphere, B + Q * 44 + QSide * 7 + FVector(0, 0, 42), FVector(22, 18, 18), RockColors[0], Along);
-				Shape(ETDShape::Sphere, B + Q * 22 - QSide * 9 + FVector(0, 0, 50), FVector(18, 16, 15), RockColors[2], Along);
-			}
-		}
-
-		for (int32 d = 0; d < 4; ++d)
-		{
-			if (!(Mask & (1 << d)))
+			if (d < 4 ? !(Mask & (1 << d)) : !HasDiagonal(d - 4))
 			{
 				continue;
 			}
-			const float DX = Dirs[d].X, DY = Dirs[d].Y;
-			const bool bAlongX = FMath::Abs(DX) > 0.5f;
-			NextSurface = ETDSurface::Stone;
-			const float Ridge[4][6] = { { 30, 16, 40, 32, 2, 0 }, { 46, 17, 34, 30, 0, 6 }, { 38, 40, 32, 24, 1, -4 }, { 50, 36, 22, 18, 3, 3 } };
-			for (const float* R : Ridge)
-			{
-				Shape(ETDShape::Sphere, B + FVector(DX * R[0] + DY * R[5], DY * R[0] + DX * R[5], R[1]), bAlongX ? FVector(R[2], 46, R[3]) : FVector(46, R[2], R[3]), RockColors[(int32)R[4]]);
-			}
-			for (int32 i = 0; i < 4; ++i)
-			{
-				const float R = 28 + Rand.FRand() * 22;
-				const float Z = 18 + Rand.FRand() * 10;
-				const float S = 5 + Rand.FRand() * 2;
-				// on the ridge's flank, facing out and up
-				Barnacle(B + FVector(DX * R + DY * 18, DY * R + DX * 18, Z), S, FVector(DY * 0.55f, DX * 0.55f, 0.85f));
-			}
-			NextSurface = ETDSurface::Coral;
-
-			const float Kind = Rand.FRand();
-			const float BX = 34 + Rand.FRand() * 10;
-			const float BY = 34 + Rand.FRand() * 10;
-			const FVector Base = B + FVector(DX * BX, DY * BY, 50);
-			if (Kind < 0.4f)
-			{
-				// sea fan: radiating twigs in one plane
-				for (int32 k = 0; k < 7; ++k)
-				{
-					const float T = (k / 6.0f - 0.5f) * 1.6f, H = 22 + FMath::Cos(T) * 8;
-					const FVector TipPos = Base + FVector(DY * FMath::Sin(T) * H, DX * FMath::Sin(T) * H, FMath::Cos(T) * H);
-					Tube(Base, TipPos, 2.4f, FLinearColor(0.85f, 0.22f, 0.6f));
-					Shape(ETDShape::Sphere, TipPos, FVector(4, 4, 4), FLinearColor(1.0f, 0.4f, 0.75f));
-				}
-			}
-			else if (Kind < 0.75f)
-			{
-				// staghorn with sub-branches
-				const FLinearColor Col(1.0f, 0.55f, 0.2f), TipCol(1.0f, 0.72f, 0.4f);
-				for (int32 k = 0; k < 3; ++k)
-				{
-					const float Pitch = (Rand.FRand() - 0.5f) * 50;
-					const float Yaw = Rand.FRand() * 360;
-					const float Roll = (Rand.FRand() - 0.5f) * 40;
-					const FVector Up = FRotator(Pitch, Yaw, Roll).RotateVector(FVector::UpVector);
-					const float H = 18 + Rand.FRand() * 12;
-					const FVector TipPos = Base + Up * H;
-					Tube(Base, TipPos, 5, Col);
-					Shape(ETDShape::Sphere, TipPos, FVector(7, 7, 7), TipCol);
-					const FVector Mid = Base + Up * H * 0.5f;
-					const float TX = (Rand.FRand() - 0.5f) * 14;
-					const float TY = (Rand.FRand() - 0.5f) * 14;
-					const FVector Twig = Mid + FVector(TX, TY, 8);
-					Tube(Mid, Twig, 3.5f, Col);
-					Shape(ETDShape::Sphere, Twig, FVector(5, 5, 5), TipCol);
-				}
-			}
-			else
-			{
-				// anemone
-				NextSurface = ETDSurface::Skin;
-				Shape(ETDShape::Cylinder, Base + FVector(0, 0, 5), FVector(12, 12, 10), FLinearColor(0.55f, 0.2f, 0.55f));
-				for (int32 k = 0; k < 12; ++k)
-				{
-					const float A = k / 12.0f * 2.0f * PI;
-					Shape(ETDShape::Cone, Base + FVector(FMath::Cos(A) * 6, FMath::Sin(A) * 6, 15), FVector(3, 3, 12), FLinearColor(0.95f, 0.5f, 0.9f), Dir(FVector(FMath::Cos(A) * 0.5f, FMath::Sin(A) * 0.5f, 1)));
-				}
-			}
-		}
-
-		for (int32 d = 0; d < 4; ++d)
-		{
-			if (!(Mask & (16 << d)))
-			{
-				continue;
-			}
-			// each wall draws its half of the ridge, out to the shared tile corner about 71 units away.
-			// It stays narrow enough to miss the platforms on the other two tiles at that corner.
-			const FVector Out = DiagonalDirs[d].GetSafeNormal();
-			const FVector Side(-Out.Y, Out.X, 0);
-			const FRotator Along(0, Out.Rotation().Yaw, 0);
-			NextSurface = ETDSurface::Stone;
-			// tall enough to meet the straight ridges near the top of the rock, so the joins leave no dark pocket
-			const float Ridge[6][7] = { { 32, 22, 46, 40, 2, 0 }, { 50, 22, 42, 40, 0, 3 }, { 64, 19, 30, 34, 3, -2 }, { 40, 38, 36, 26, 1, 0 }, { 56, 36, 32, 24, 3, 1 }, { 68, 30, 22, 20, 2, 0 } };
-			for (const float* R : Ridge)
-			{
-				Shape(ETDShape::Sphere, B + Out * R[0] + Side * R[5] + FVector(0, 0, R[1]), FVector(R[2], 38, R[3]), RockColors[(int32)R[4]], Along);
-			}
-			for (int32 i = 0; i < 2; ++i)
-			{
-				const float SideSign = i == 0 ? 1.0f : -1.0f;
-				Barnacle(B + Out * (36 + Rand.FRand() * 24) + Side * SideSign * 13 + FVector(0, 0, 30 + Rand.FRand() * 6), 5 + Rand.FRand() * 2, Side * SideSign * 0.55f + FVector(0, 0, 0.85f));
-			}
-		}
-
-		// moss grows where the light falls: soft patches of small overlapping cushions on the rocks' upward-facing tops and
-		// shoulders, lighter tips in the middle and darker at the edges, with a few tufts trailing down the slope
-		{
-			const int32 NumBuilt = Parts.Num();
-			auto TopOf = [](const FTDMergedPart& P, float X, float Y, float& OutZ, float& OutBottom)
-			{
-				// the rocks and the cap only turn about Z, so their top is an ellipse's height above the point
-				const FVector Half = P.Size * 0.5f;
-				const FVector L = P.Rotation.UnrotateVector(FVector(X - P.Location.X, Y - P.Location.Y, 0.0f));
-				const float H = 1.0f - FMath::Square(L.X / Half.X) - FMath::Square(L.Y / Half.Y);
-				if (H <= 0.0f)
-				{
-					return false;
-				}
-				OutZ = P.Location.Z + Half.Z * FMath::Sqrt(H);
-				OutBottom = P.Location.Z - Half.Z * FMath::Sqrt(H);
-				return true;
-			};
-			// the reef's top surface at a point, or false over the seabed or where the cap, coral or a barnacle is in the way
-			auto RockTop = [&Parts, NumBuilt, &TopOf](float X, float Y, float Clear, float& OutZ)
-			{
-				bool bAny = false;
-				OutZ = -1e6f;
-				for (int32 i = 0; i < NumBuilt; ++i)
-				{
-					const FTDMergedPart& P = Parts[i];
-					float Z, Bottom;
-					if (P.Surface == ETDSurface::Stone && P.Shape == ETDShape::Sphere && TopOf(P, X, Y, Z, Bottom) && Z > OutZ)
-					{
-						OutZ = Z;
-						bAny = true;
-					}
-				}
-				if (!bAny)
-				{
-					return false;
-				}
-				const FVector At(X, Y, OutZ);
-				for (int32 i = 0; i < NumBuilt; ++i)
-				{
-					const FTDMergedPart& P = Parts[i];
-					if (P.Surface == ETDSurface::Stone)
-					{
-						continue;
-					}
-					if (P.Surface == ETDSurface::Brain && P.Shape == ETDShape::Sphere)
-					{
-						// under the cap, or right at its foot
-						const FVector Half = P.Size * 0.5f + FVector(Clear + 1.5f, Clear + 1.5f, 1.5f);
-						const FVector L = P.Rotation.UnrotateVector(At - P.Location);
-						if (FMath::Square(L.X / Half.X) + FMath::Square(L.Y / Half.Y) + FMath::Square(L.Z / Half.Z) < 1.0f)
-						{
-							return false;
-						}
-					}
-					else if (FVector::DistSquared(At, P.Location) < FMath::Square(P.Size.GetMax() * 0.5f + Clear + 1.5f))
-					{
-						return false;
-					}
-				}
-				return true;
-			};
-			auto NormalAt = [&RockTop](float X, float Y, FVector& OutN)
-			{
-				float X0, X1, Y0, Y1;
-				if (!RockTop(X - 1.2f, Y, 0.0f, X0) || !RockTop(X + 1.2f, Y, 0.0f, X1) || !RockTop(X, Y - 1.2f, 0.0f, Y0) || !RockTop(X, Y + 1.2f, 0.0f, Y1))
-				{
-					return false;
-				}
-				OutN = FVector((X0 - X1) / 2.4f, (Y0 - Y1) / 2.4f, 1.0f).GetSafeNormal();
-				return true;
-			};
-			// a place a cushion this wide can lie: open rock, gently enough sloped, and rock under all of it, so nothing hangs off an edge
-			auto Spot = [&RockTop, &NormalAt](float X, float Y, float Width, float MinUp, FVector& OutP, FVector& OutN)
-			{
-				float Z;
-				if (!RockTop(X, Y, Width * 0.5f, Z) || !NormalAt(X, Y, OutN) || OutN.Z < MinUp)
-				{
-					return false;
-				}
-				for (int32 k = 0; k < 4; ++k)
-				{
-					const float A = k * 0.5f * PI;
-					float EdgeZ;
-					if (!RockTop(X + FMath::Cos(A) * Width * 0.55f, Y + FMath::Sin(A) * Width * 0.55f, 0.0f, EdgeZ) || EdgeZ < Z - Width * 0.6f)
-					{
-						return false;
-					}
-				}
-				OutP = FVector(X, Y, Z);
-				return true;
-			};
-
-			const FLinearColor MossTip(0.26f, 0.38f, 0.20f), MossMid(0.20f, 0.32f, 0.17f), MossEdge(0.13f, 0.22f, 0.12f);
-			FRandomStream MossRand(Variant * 977 + Mask * 31 + 5);
-			TArray<FVector> Seeds;
-			const int32 MaxMoss = 155;
-			int32 NumMoss = 0;
-			TArray<int32> MatParts;
-			NextSurface = ETDSurface::Moss;
-			// Sink is how far below the rock's surface the cushion's middle sits, as a share of its height
-			auto Cushion = [&](const FVector& P, const FVector& N, float Width, float Height, float Sink, const FLinearColor& Color)
-			{
-				const FQuat Rot = FQuat::FindBetweenNormals(FVector::UpVector, N) * FQuat(FVector::UpVector, MossRand.FRandRange(0.0f, PI));
-				Shape(ETDShape::Sphere, P - N * Height * Sink, FVector(Width, Width * MossRand.FRandRange(0.72f, 0.95f), Height), Color, Rot.Rotator());
-				++NumMoss;
-			};
-			auto GrowPatch = [&](const FVector& Seed, const FVector& SeedN)
-			{
-				const float Radius = MossRand.FRandRange(11.0f, 15.0f);
-				const float Stretch = MossRand.FRandRange(0.6f, 0.9f);
-				const float Yaw = MossRand.FRandRange(0.0f, PI);
-				const FVector Long(FMath::Cos(Yaw), FMath::Sin(Yaw), 0.0f), Short(-Long.Y, Long.X, 0.0f);
-				const int32 Count = MossRand.RandRange(14, 18);
-				int32 Placed = 0;
-				float Spread = 0.0f;
-				for (int32 Try = 0; Try < Count * 3 && Placed < Count && NumMoss < MaxMoss; ++Try)
-				{
-					// the first cushion sits on the seed, the rest scatter round it in an uneven oval
-					const float R = Placed == 0 ? 0.0f : Radius * FMath::Sqrt(MossRand.FRandRange(0.05f, 1.0f));
-					const float A = MossRand.FRandRange(0.0f, 2.0f * PI);
-					const FVector2D XY(Seed.X + (Long.X * FMath::Cos(A) + Short.X * FMath::Sin(A) * Stretch) * R, Seed.Y + (Long.Y * FMath::Cos(A) + Short.Y * FMath::Sin(A) * Stretch) * R);
-					const float T = R / Radius;
-					const float Width = FMath::Clamp(FMath::Lerp(9.0f, 4.5f, T) * MossRand.FRandRange(0.9f, 1.1f), 4.0f, 9.0f);
-					const float Height = FMath::Clamp(Width * MossRand.FRandRange(0.36f, 0.44f), 1.8f, 3.4f);
-					FVector P, N;
-					if (!Spot(XY.X, XY.Y, Width, 0.5f, P, N))
-					{
-						continue;
-					}
-					Cushion(P, N, Width, Height, -0.05f, T < 0.35f ? MossTip : (T < 0.75f ? MossMid : MossEdge));
-					++Placed;
-					Spread = FMath::Max(Spread, FVector2D::Distance(XY, FVector2D(Seed.X, Seed.Y)));
-				}
-				// a thin dark mat under the cushions, so the patch reads as one soft growth rather than loose dots;
-				// no wider than the cushions reach, so its rim never shows as a bare disc
-				if (Placed >= 4 && NumMoss < MaxMoss)
-				{
-					for (const float Scale : { 1.0f, 0.75f, 0.55f })
-					{
-						const float MatWidth = (Spread * 1.5f + 3.0f) * Scale;
-						FVector P, N;
-						if (MatWidth >= 6.0f && Spot(Seed.X, Seed.Y, MatWidth, 0.5f, P, N))
-						{
-							MatParts.Add(Parts.Num());
-							Cushion(P, N, MatWidth, 2.4f, 0.3f, MossEdge);
-							break;
-						}
-					}
-				}
-				// a few stray tufts trailing down the slope
-				FVector2D Down(SeedN.X, SeedN.Y);
-				Down = Down.SizeSquared() > 0.01f ? Down.GetSafeNormal() : FVector2D(Long.X, Long.Y);
-				const int32 Tufts = MossRand.RandRange(1, 3);
-				float Along = Radius + 1.5f;
-				for (int32 k = 0; k < Tufts && NumMoss < MaxMoss; ++k)
-				{
-					const float Sideways = MossRand.FRandRange(-2.0f, 2.0f);
-					const float Width = MossRand.FRandRange(2.4f, 3.4f);
-					FVector P, N;
-					if (!Spot(Seed.X + Down.X * Along - Down.Y * Sideways, Seed.Y + Down.Y * Along + Down.X * Sideways, Width, 0.35f, P, N))
-					{
-						break;
-					}
-					Cushion(P, N, Width, MossRand.FRandRange(1.6f, 2.0f), 0.0f, k == 0 ? MossMid : MossEdge);
-					Along += MossRand.FRandRange(2.8f, 3.8f);
-				}
-			};
-			// the patches for one stretch of rock: the flattest open spots, spread apart
-			auto Patches = [&](const FVector& Axis, float From, float To, float Across, int32 Count, float MinUp)
-			{
-				const FVector Side(-Axis.Y, Axis.X, 0.0f);
-				struct FCandidate { FVector P; FVector N; float Score; };
-				TArray<FCandidate> Candidates;
-				for (int32 i = 0; i < 90; ++i)
-				{
-					const FVector XY = Axis * MossRand.FRandRange(From, To) + Side * MossRand.FRandRange(-Across, Across);
-					FVector P, N;
-					if (Spot(XY.X, XY.Y, 7.0f, MinUp, P, N))
-					{
-						Candidates.Add({ P, N, (float)(N.Z + MossRand.FRand() * 0.3f) });
-					}
-				}
-				Candidates.Sort([](const FCandidate& A, const FCandidate& C) { return A.Score > C.Score; });
-				int32 Made = 0;
-				for (const FCandidate& C : Candidates)
-				{
-					if (Made >= Count || NumMoss >= MaxMoss)
-					{
-						break;
-					}
-					if (Seeds.ContainsByPredicate([&C](const FVector& S) { return FVector::DistSquared(S, C.P) < FMath::Square(20.0f); }))
-					{
-						continue;
-					}
-					Seeds.Add(C.P);
-					GrowPatch(C.P, C.N);
-					++Made;
-				}
-			};
-
-			// the main rock's shoulders all round the cap
-			const int32 MainPatches = MossRand.RandRange(4, 5);
-			for (int32 k = 0; k < MainPatches; ++k)
-			{
-				const float A = (k + MossRand.FRand() * 0.6f) / MainPatches * 2.0f * PI;
-				Patches(FVector(FMath::Cos(A), FMath::Sin(A), 0.0f), 16.0f, 34.0f, 8.0f, 1, 0.52f);
-			}
-			const int32 NumLinks = FMath::CountBits(Mask & 0x0F);
-			for (int32 d = 0; d < 4; ++d)
-			{
-				if (Mask & (1 << d))
-				{
-					Patches(Dirs[d], 26.0f, 64.0f, 16.0f, NumLinks <= 2 ? 2 : 1, 0.62f);
-				}
-			}
-			const int32 CornerBits[4][2] = { { 2, 0 }, { 3, 0 }, { 2, 1 }, { 3, 1 } };
-			for (int32 d = 0; d < 4; ++d)
-			{
-				if ((Mask & (1 << CornerBits[d][0])) && (Mask & (1 << CornerBits[d][1])))
-				{
-					Patches(DiagonalDirs[d].GetSafeNormal(), 18.0f, 50.0f, 12.0f, 1, 0.6f);
-				}
-			}
-			for (int32 d = 0; d < 4; ++d)
-			{
-				if (Mask & (16 << d))
-				{
-					Patches(DiagonalDirs[d].GetSafeNormal(), 30.0f, 68.0f, 10.0f, 1, 0.6f);
-				}
-			}
-			if (bSculpted)
-			{
-				// the mats melt into the rock so each patch's edge blends in (they're thinner than the general rule below takes);
-				// the cushions on them stay their own soft lumps
-				for (const int32 i : MatParts)
-				{
-					Parts[i].bSculpt = true;
-				}
-			}
-		}
-
-		// rounded, smoother shapes plus speckled rock, pale barnacle and anemone tips
-		TDModelDetail::AddDetail(Mask * WallVariants + Variant, 0.0f, Parts);
-		if (bSculpted)
-		{
-			// the rocks melt into one another and into the coral, so the wall reads as one grown reef, not a pile of balls
-			for (FTDMergedPart& Part : Parts)
-			{
-				if (Part.Mat == ETDPartMaterial::Lit && Part.Shape != ETDShape::Plane && Part.Size.GetMin() >= 3.0f
-					&& (Part.Surface == ETDSurface::Stone || Part.Surface == ETDSurface::Coral))
-				{
-					Part.bSculpt = true;
-				}
-			}
+			// both walls of a link agree on its pick and take neighbouring entries, so its two ridges carry different corals
+			const FIntPoint Other = Cell + WallLinkStep[d];
+			const bool bFirst = Cell.X != Other.X ? Cell.X < Other.X : Cell.Y < Other.Y;
+			const uint32 Pick = WallHash(bFirst ? Cell : Other, 2 + (Cell.X != Other.X ? 1 : 0) + (Cell.Y != Other.Y ? 2 : 0)) + (bFirst ? 0 : 1);
+			Pieces.Add({ d < 4 ? WallArms[Pick % UE_ARRAY_COUNT(WallArms)] : WallCorners[Pick % UE_ARRAY_COUNT(WallCorners)], WallLinkYaw[d] });
 		}
 	}
 }
@@ -1200,80 +748,42 @@ void ATDTower::SetWallLinks(uint8 Mask)
 
 void ATDTower::ShowWallMesh()
 {
-	const uint8 Mask = WallLinks;
-	const int32 Variant = WallVariant(Cell);
-	const uint64 Key = WallMeshKey(Mask, Variant, true);
-	const FTDMergedMesh* Merged = TD::FindMergedMesh(Key);
-	if (!Merged)
-	{
-		// melting the rocks into one reef takes 100-500 ms, far too long for a click: it's sculpted on a worker thread, and the wall
-		// shows its real mesh when that lands
-		TArray<FTDMergedPart> Parts;
-		BuildWallParts(Mask, Variant, true, Parts);
-		TD::RequestMergedMeshAsync(Key, MoveTemp(Parts), [WeakThis = TWeakObjectPtr<ATDTower>(this), Mask]()
-		{
-			ATDTower* Tower = WeakThis.Get();
-			if (Tower && Tower->WallLinks == Mask)
-			{
-				Tower->ShowWallMesh();
-			}
-		});
-		// meanwhile it borrows a finished pattern: its straight links in its own look (the same rocks without the diagonal ridges, always
-		// there once the prewarm is done), then these links in another look, then the straight ones in another
-		const uint8 Straight = Mask & 0x0F;
-		Merged = TD::FindMergedMesh(WallMeshKey(Straight, Variant, true));
-		for (int32 v = 1; v < WallVariants && !Merged; ++v)
-		{
-			Merged = TD::FindMergedMesh(WallMeshKey(Mask, (Variant + v) % WallVariants, true));
-		}
-		for (int32 v = 1; v < WallVariants && !Merged; ++v)
-		{
-			Merged = TD::FindMergedMesh(WallMeshKey(Straight, (Variant + v) % WallVariants, true));
-		}
-		if (!Merged && WallParts.Num() > 0)
-		{
-			return;	// the prewarm is still running: keep the old pattern until the real one lands
-		}
-		if (!Merged)
-		{
-			// nothing sculpted yet (the prewarm is still running): the unsculpted detailed rocks, which merge in a few milliseconds
-			TArray<FTDMergedPart> Plain;
-			BuildWallParts(Mask, Variant, false, Plain);
-			Merged = &TD::GetMergedMesh(WallMeshKey(Mask, Variant, false), Plain);
-		}
-	}
-
-	if (WallParts.Num() == 1 && WallParts[0] && WallParts[0]->GetStaticMesh() == Merged->Mesh)
-	{
-		return;	// already showing it (a borrowed pattern that stays the same)
-	}
 	for (UStaticMeshComponent* Part : WallParts)
 	{
 		TD::DestroyMergedMesh(Part);
 	}
 	WallParts.Reset();
-	if (Merged->Mesh)
+	TArray<FWallPiece> Pieces;
+	PickWallPieces(Cell, WallLinks, Pieces);
+	for (const FWallPiece& Piece : Pieces)
 	{
-		WallParts.Add(TD::AddMergedMesh(this, GetRootComponent(), *Merged, !bGhost, GhostRecolor(bGhost)));
+		if (const FTDMergedMesh* Merged = TD::GetBakedPropMesh(Piece.Name))
+		{
+			UStaticMeshComponent* Part = TD::AddMergedMesh(this, GetRootComponent(), *Merged, !bGhost, GhostRecolor(bGhost));
+			Part->SetRelativeRotation(FRotator(0.0f, Piece.Yaw, 0.0f));
+			WallParts.Add(Part);
+		}
 	}
+}
+
+void ATDTower::AddWallPieces(TArray<FString>& BakedProps)
+{
+	auto Add = [&BakedProps](TConstArrayView<const TCHAR*> Names)
+	{
+		for (const TCHAR* Name : Names)
+		{
+			BakedProps.Add(Name);
+		}
+	};
+	Add(WallCores);
+	Add(WallArms);
+	Add(WallCorners);
 }
 
 void ATDTower::PrewarmBoardMeshes()
 {
-	TD::PrewarmShadowMesh(PlatformMesh());
-	for (int32 Straight = 0; Straight < 16; ++Straight)
-	{
-		for (int32 Variant = 0; Variant < WallVariants; ++Variant)
-		{
-			const uint64 Key = WallMeshKey((uint8)Straight, Variant, true);
-			if (!TD::FindMergedMesh(Key))
-			{
-				TArray<FTDMergedPart> Parts;
-				BuildWallParts((uint8)Straight, Variant, true, Parts);
-				TD::RequestMergedMeshAsync(Key, MoveTemp(Parts));
-			}
-		}
-	}
+	TD::PrewarmShadowMesh(PlatformMesh(false));
+	PlatformMesh(true);
 }
 
 void ATDTower::UpdateLevelPips()
@@ -2602,7 +2112,7 @@ void ATDTower::Tick(float DeltaTime)
 		if (Type == ETDTowerType::Humpback)
 		{
 			// a whale's fluke beats up and down, harder on a pulse
-			PoseRotation(Tail, FQuat(FVector::YAxisVector, -0.6f + IdleSin(AnimTime * 1.4f) * 0.22f - Swell * 0.15f));
+			PoseRotation(Tail, FQuat(FVector::YAxisVector, IdleSin(AnimTime * 1.4f) * 0.22f - Swell * 0.15f));
 		}
 		else if (Type == ETDTowerType::Mantis)
 		{
@@ -2631,6 +2141,10 @@ void ATDTower::Tick(float DeltaTime)
 	{
 		PoseRotation(Tail2, FRotator(0, IdleSin(AnimTime * 4.3f + 1.7f) * 20.0f + Kick * 14.0f, 0).Quaternion());
 	}
+	if (Tail3)
+	{
+		PoseRotation(Tail3, FRotator(0, IdleSin(AnimTime * 3.8f + 3.1f) * 20.0f + Kick * 14.0f, 0).Quaternion());
+	}
 	for (int32 i = 0; i < Throwers.Num(); ++i)
 	{
 		// whipped forward on its throw and eased back; the next arm to throw cocks behind the head first
@@ -2656,8 +2170,8 @@ void ATDTower::Tick(float DeltaTime)
 				Sway = FQuat(FVector::XAxisVector, IdleSin(AnimTime * 1.9f + i * 2.4f) * 0.3f * (1.0f - EyeLock)) * FQuat(FVector::ZAxisVector, IdleSin(AnimTime * 1.3f + i * 4.0f) * 0.5f * (1.0f - EyeLock));
 				break;
 			case ETDTowerType::Lionfish:	// fans held out to the sides, folding in before a shot and flaring on it
-				Sway = FQuat(FVector::XAxisVector, FMath::DegreesToRadians(Side * (-14.0f + IdleSin(AnimTime * 1.5f) * 5.0f)))
-					* FQuat(FVector::ZAxisVector, FMath::DegreesToRadians(Side * (-58.0f - Kick * 16.0f + Windup * 12.0f + IdleSin(AnimTime * 1.5f + 1.0f) * 5.0f)));
+				Sway = FQuat(FVector::XAxisVector, FMath::DegreesToRadians(Side * IdleSin(AnimTime * 1.5f) * 5.0f))
+					* FQuat(FVector::ZAxisVector, FMath::DegreesToRadians(Side * (-Kick * 16.0f + Windup * 12.0f + IdleSin(AnimTime * 1.5f + 1.0f) * 5.0f)));
 				break;
 			case ETDTowerType::Thresher:
 				Sway = FQuat(FVector::XAxisVector, Side * (IdleSin(AnimTime * 1.3f) * 0.12f + Kick * 0.1f));
@@ -2685,9 +2199,24 @@ void ATDTower::Tick(float DeltaTime)
 	}
 	for (USceneComponent* Club : Clubs)
 	{
-		// folded under the head, cocked back before a punch, whipped out by it and eased back
+		// held up in front of the head, cocked back before a punch, whipped down and out by it and eased back
 		const float Whip = FMath::Clamp(Kick * 1.05f, -0.15f, 1.0f);
-		PoseRotation(Club, FQuat(FVector::YAxisVector, FMath::DegreesToRadians(-118.0f - Windup * 16.0f + Whip * 128.0f)));
+		PoseRotation(Club, FQuat(FVector::YAxisVector, FMath::DegreesToRadians(-20.0f - Windup * 25.0f + Whip * 55.0f)));
+	}
+	if (Arcs.Num() > 0 && AnimPivot)
+	{
+		// the lightning rods stand still while the eel sways, aims and lunges: each arc swings about its rod's ball and stretches, so
+		// its other end stays on the eel's head
+		const FVector Rest = AnimBase + EelArcAnchor;
+		const FVector Now = AnimPivot->GetRelativeTransform().TransformPosition(EelArcAnchor);
+		for (USceneComponent* Arc : Arcs)
+		{
+			const FVector Ball = Arc->GetRelativeLocation();
+			const FVector From = Rest - Ball;
+			const FVector To = Now - Ball;
+			PoseRotation(Arc, FQuat::FindBetweenVectors(From, To));
+			PoseLocationScale(Arc, Ball, FVector(To.Size() / From.Size()));
+		}
 	}
 	// smoke rises faster and fuller for a moment on each aura pulse
 	PuffClock += DeltaTime * (1.0f + 2.0f * Swell);

@@ -1076,7 +1076,7 @@
 	 *  The logo's thresher shark in local coordinates, facing +X: snout at (0.36, 0), the scythe of its tail sweeping up and back
 	 *  to about (-0.56, -0.36). Body, fins and tail are one smoothly blended shape, so it reads as a single drawing with no seams.
 	 */
-	void HDLogoShark(FPainter& P, bool bSmall)
+	void HDLogoShark(FPainter& P)
 	{
 		const FLinearColor Back = Hex(0x56709E), BackDeep = Hex(0x2C3C62), Belly = Hex(0xF2F5F2), Line = Hex(0x1C2A3C);
 		const TArray<FV> BodyPts = Smooth({ FV(0.365f, 0.005f), FV(0.3f, -0.045f), FV(0.18f, -0.08f), FV(0.02f, -0.09f), FV(-0.1f, -0.065f), FV(-0.18f, -0.022f),
@@ -1113,19 +1113,16 @@
 			P.Mark([](FV Q) { return SdCircle(Q, FV(-0.56f, -0.37f), 0.09f); }, Alpha(BackDeep, 0.7f), 0.05f);
 			// the pectoral keeps the back's colour where it dips below the belly line
 			P.Mark([&PecPts](FV Q) { return SdPoly(Q, PecPts); }, Alpha(Tone(Back, 0.95f), 0.9f), 0.025f);
-			if (!bSmall)
+			for (int32 k = 0; k < 5; ++k)
 			{
-				for (int32 k = 0; k < 5; ++k)
-				{
-					const float X = 0.18f - k * 0.018f;
-					P.MLine(Smooth({ FV(X + 0.004f, -0.04f), FV(X - 0.003f, -0.005f), FV(X + 0.002f, 0.03f) }), 0.003f, Alpha(Line, 0.5f));
-				}
+				const float X = 0.18f - k * 0.018f;
+				P.MLine(Smooth({ FV(X + 0.004f, -0.04f), FV(X - 0.003f, -0.005f), FV(X + 0.002f, 0.03f) }), 0.003f, Alpha(Line, 0.5f));
 			}
 			// a short, gentle mouth line under the snout
-			P.MLine(Smooth({ FV(0.335f, 0.026f), FV(0.3f, 0.036f), FV(0.265f, 0.034f) }), bSmall ? 0.007f : 0.004f, Alpha(Line, 0.8f));
+			P.MLine(Smooth({ FV(0.335f, 0.026f), FV(0.3f, 0.036f), FV(0.265f, 0.034f) }), 0.004f, Alpha(Line, 0.8f));
 		}
 		// threshers have big eyes
-		HDEye(P, FV(0.26f, -0.018f), bSmall ? 0.03f : 0.026f, Hex(0x1A2230), FV(0.3f, 0.0f), 0.85f);
+		HDEye(P, FV(0.26f, -0.018f), 0.026f, Hex(0x1A2230), FV(0.3f, 0.0f), 0.85f);
 	}
 
 	void HDTowerThresher(FPainter& P)

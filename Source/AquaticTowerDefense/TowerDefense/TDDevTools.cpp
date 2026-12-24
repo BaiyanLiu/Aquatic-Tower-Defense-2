@@ -822,10 +822,12 @@ void FTDUITest::BuildScript()
 	Check(TEXT("FPS counter off"), [G]() { return !G()->IsShowingFps(); });
 	Do(TEXT("click VSync"), [Click]() { Click(EB::ToggleVSync, 0); });
 	Check(TEXT("VSync on"), [G]() { return G()->IsVSyncEnabled() && GEngine->GetGameUserSettings()->IsVSyncEnabled(); });
-	Check(TEXT("VSync greys out the frame rate limit"), [G, ButtonCenter]() { FVector2D Center; return !ButtonCenter(EB::SettingSlider, 2, Center) && GEngine->GetGameUserSettings()->GetFrameRateLimit() == 0.0f && G()->GetFrameRateLimit() == 240; });
+	Check(TEXT("the 240 limit still applies with VSync on"), []() { return FMath::IsNearlyEqual(GEngine->GetMaxFPS(), 240.0f); });
+	Do(TEXT("click frame rate - with VSync on"), [Click]() { Click(EB::SettingAdjust, 4); });
+	Check(TEXT("the limit can be changed with VSync on"), [G]() { return G()->IsVSyncEnabled() && G()->GetFrameRateLimit() == 165 && FMath::IsNearlyEqual(GEngine->GetMaxFPS(), 165.0f); });
 	Do(TEXT("click VSync again"), [Click]() { Click(EB::ToggleVSync, 0); });
 	Check(TEXT("VSync off"), [G]() { return !G()->IsVSyncEnabled(); });
-	Check(TEXT("VSync off brings the 240 limit back"), [ButtonCenter]() { FVector2D Center; return ButtonCenter(EB::SettingSlider, 2, Center) && FMath::IsNearlyEqual(GEngine->GetGameUserSettings()->GetFrameRateLimit(), 240.0f); });
+	Check(TEXT("VSync off keeps the limit"), []() { return FMath::IsNearlyEqual(GEngine->GetMaxFPS(), 165.0f); });
 	Do(TEXT("restore 60 FPS"), [G]() { G()->SetFrameRateStep(TD::DefaultFrameRateStep); });
 	Do(TEXT("click Anti-aliasing"), [Click]() { Click(EB::ToggleAA, 0); });
 	Check(TEXT("sharp anti-aliasing on"), [G]() { return G()->IsSharpAA(); });
@@ -1230,17 +1232,17 @@ void FTDUITest::BuildScript()
 	Check(TEXT("wave started"), [G]() { return G()->IsWaveActive(); });
 	// a killed creature leaves the game at once and only its remnant plays the death animation
 	static TWeakObjectPtr<ATDEnemy> Dying;
+	static bool bLeftAtOnce;
 	WaitFor(TEXT("a creature to kill"), [G]() { return G()->GetEnemies().Num() > 0; }, 10.0f);
 	Do(TEXT("kill a creature"), [G]()
 	{
 		ATDEnemy* Victim = G()->GetEnemies()[0];
 		Dying = Victim;
 		Victim->DealDamage(Victim->GetMaxHealth() * 10.0f + Victim->GetMaxShield() * 10.0f, nullptr);
+		// looked at right here: at 3x speed one slow frame can already outlast the death animation
+		bLeftAtOnce = Victim->IsDying() && !Victim->IsAlive() && !G()->GetEnemies().Contains(Victim);
 	});
-	Check(TEXT("the dying creature is out of the creature list (no targeting, no blocking the wave) and plays its death"), [G]()
-	{
-		return Dying.IsValid() && Dying->IsDying() && !Dying->IsAlive() && !G()->GetEnemies().Contains(Dying.Get());
-	});
+	Check(TEXT("the dying creature is out of the creature list (no targeting, no blocking the wave) and plays its death"), []() { return bLeftAtOnce; });
 	WaitFor(TEXT("the remnant goes after its animation"), []() { return !Dying.IsValid(); }, 3.0f);
 	WaitFor(TEXT("hover a creature"), [WeakPC, G]()
 	{

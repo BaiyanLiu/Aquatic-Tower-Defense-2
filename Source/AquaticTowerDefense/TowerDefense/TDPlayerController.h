@@ -191,6 +191,11 @@ public:
 	UFUNCTION(Exec)
 	void ATDPlaceBench(float Delay = 0.0f);
 
+	/** Dev: a new game on the first map with every form and advanced form of tower types First to Last on the board, a row per type
+	 *  (at most five rows), to see them where they play */
+	UFUNCTION(Exec)
+	void ATDForms(int32 First, int32 Last);
+
 	/** Console helper: selects a tower type and holds the cursor over a tile (shows the placement ghost) */
 	UFUNCTION(Exec)
 	void ATDPreview(int32 TowerType, int32 X, int32 Y);

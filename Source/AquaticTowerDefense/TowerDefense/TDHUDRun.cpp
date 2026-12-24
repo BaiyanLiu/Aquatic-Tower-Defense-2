@@ -286,7 +286,7 @@ void ATDHUD::DrawSetupMenu(ATDGameMode* GameMode)
 	Glow(Box, WithAlpha(AccentColor, 0.08f), RadiusPanel * S, 24.0f * S);
 	Panel(Box, ModalColor, false);
 	RoundFrame(Box, WithAlpha(AccentColor, 0.35f), RadiusPanel * S, 1.0f * S);
-	PanelDecor(Box, AccentColor);
+	PanelDecor(Box, AccentColor, ETDDecorIcon::CushionStar);
 
 	const float Left = Box.Min.X + 30.0f * S;
 	const float Right = Box.Max.X - 30.0f * S;
@@ -547,7 +547,7 @@ void ATDHUD::DrawBoonMenu(ATDGameMode* GameMode)
 	Glow(Box, WithAlpha(VioletColor, 0.1f), RadiusPanel * S, 24.0f * S);
 	Panel(Box, ModalColor, false);
 	RoundFrame(Box, WithAlpha(VioletColor, 0.45f), RadiusPanel * S, 1.0f * S);
-	PanelDecor(Box, VioletColor);
+	PanelDecor(Box, VioletColor, ETDDecorIcon::SunStar);
 
 	float Y = Box.Min.Y + 22.0f * S;
 	Text(TEXT("Choose a boon"), CX, Y + 13.0f * S, VioletColor, 28.0f, true, true);
@@ -706,7 +706,7 @@ void ATDHUD::DrawMasteryMenu(ATDGameMode* GameMode)
 	Glow(Box, WithAlpha(AccentColor, 0.08f), RadiusPanel * S, 24.0f * S);
 	Panel(Box, ModalColor, false);
 	RoundFrame(Box, WithAlpha(AccentColor, 0.35f), RadiusPanel * S, 1.0f * S);
-	PanelDecor(Box, AccentColor);
+	PanelDecor(Box, AccentColor, ETDDecorIcon::Starfish);
 
 	float Y = Box.Min.Y + 28.0f * S;
 	Text(TEXT("Tower mastery"), CX, Y + 16.0f * S, AccentColor, 34.0f, true, true);
@@ -838,7 +838,7 @@ void ATDHUD::DrawSlotMenu(ATDGameMode* GameMode)
 	Glow(Box, WithAlpha(AccentColor, 0.08f), RadiusPanel * S, 24.0f * S);
 	Panel(Box, ModalColor, false);
 	RoundFrame(Box, WithAlpha(AccentColor, 0.35f), RadiusPanel * S, 1.0f * S);
-	PanelDecor(Box, AccentColor);
+	PanelDecor(Box, AccentColor, ETDDecorIcon::SunStar);
 
 	float Y = Box.Min.Y + 28.0f * S;
 	Text(TEXT("Saved games"), CX, Y + 16.0f * S, AccentColor, 34.0f, true, true);

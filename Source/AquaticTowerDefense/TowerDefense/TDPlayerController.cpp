@@ -1331,7 +1331,8 @@ void ATDPlayerController::ATDPlaceBench(float Delay)
 		return;
 	}
 	GameMode->DebugAddPearls(1000000);
-	// a row of walls, every other tile of the next row (links on the diagonals too), then one of each tower further down
+	// a row of walls, every other tile of the next row (T-junctions), a zigzag that only joins at the corners, a square of four,
+	// then one of each tower further down
 	TArray<TPair<FIntPoint, ETDTowerType>> Order;
 	for (int32 X = 2; X < TD::Cols - 2; ++X)
 	{
@@ -1341,11 +1342,16 @@ void ATDPlayerController::ATDPlaceBench(float Delay)
 	{
 		Order.Add({ FIntPoint(X, 3), ETDTowerType::Wall });
 	}
+	for (const FIntPoint& Cell : { FIntPoint(3, 8), FIntPoint(4, 9), FIntPoint(5, 8), FIntPoint(6, 9), FIntPoint(12, 9), FIntPoint(13, 9), FIntPoint(12, 10), FIntPoint(13, 10) })
+	{
+		Order.Add({ Cell, ETDTowerType::Wall });
+	}
 	for (int32 t = 0; t < TD::TowerTypeCount; ++t)
 	{
 		if ((ETDTowerType)t != ETDTowerType::Wall)
 		{
-			Order.Add({ FIntPoint(2 + t * 2, 6), (ETDTowerType)t });
+			// two rows, or the last towers would fall off the board
+			Order.Add({ FIntPoint(4 + (t - 1) % 5 * 2, 5 + (t - 1) / 5 * 2), (ETDTowerType)t });
 		}
 	}
 	int32 Placed = 0;
@@ -1370,7 +1376,7 @@ void ATDPlayerController::ATDPlaceBench(float Delay)
 	}
 	UE_LOG(LogAquaticTowerDefense, Display, TEXT("PLACEBENCH placed %d: %.1f ms total, worst %.1f ms; watching frames for 10 s"), Placed, Total, Worst);
 
-	// the background work the placements started (sculpted walls) lands over the next frames: log any long frame
+	// anything the placements left for the background lands over the next frames: log any long frame
 	struct FWatch { double End; double Last; double WorstFrame = 0.0; int32 Long = 0; };
 	TSharedRef<FWatch> Watch = MakeShared<FWatch>(FWatch{ FPlatformTime::Seconds() + 10.0, FPlatformTime::Seconds() });
 	FTSTicker::GetCoreTicker().AddTicker(FTickerDelegate::CreateLambda([Watch](float)
@@ -1391,6 +1397,53 @@ void ATDPlayerController::ATDPlaceBench(float Delay)
 		UE_LOG(LogAquaticTowerDefense, Display, TEXT("PLACEBENCH DONE: worst frame afterwards %.1f ms, %d over 34 ms"), Watch->WorstFrame, Watch->Long);
 		return false;
 	}));
+#endif
+}
+
+void ATDPlayerController::ATDForms(int32 First, int32 Last)
+{
+#if !UE_BUILD_SHIPPING
+	ATDGameMode* GameMode = GetTDGameMode();
+	if (!GameMode)
+	{
+		return;
+	}
+	GameMode->ForceMap(0);
+	GameMode->StartNewGame();
+	GameMode->DebugAddPearls(1000000);
+	auto LevelTo = [](ATDTower* Tower, int32 Level)
+	{
+		for (int32 Guard = 0; Guard < 200 && Tower->GetLevel() < Level; ++Guard)
+		{
+			Tower->AddXp(1.0e6f);
+		}
+	};
+	int32 Row = 2;
+	for (int32 t = FMath::Max(1, First); t <= FMath::Min(Last, TD::TowerTypeCount - 1) && Row < TD::Rows; ++t, Row += 2)
+	{
+		int32 X = 1;
+		for (const FIntPoint& Look : { FIntPoint(1, 0), FIntPoint(1, 1), FIntPoint(1, 2), FIntPoint(2, 0), FIntPoint(2, 1), FIntPoint(2, 2) })
+		{
+			ATDTower* Tower = nullptr;
+			while (!Tower && X < TD::Cols - 1)
+			{
+				const FIntPoint Cell(X, Row);
+				Tower = GameMode->GetGrid()->EvaluatePlacement(Cell) == ETDPlaceResult::Ok ? GameMode->TryPlaceTower(Cell, (ETDTowerType)t, true) : nullptr;
+				X += Tower ? 2 : 1;	// (past a rock)
+			}
+			if (!Tower)
+			{
+				break;
+			}
+			LevelTo(Tower, TD::FormLevel);
+			GameMode->TryChooseForm(Tower, Look.X);
+			if (Look.Y > 0)
+			{
+				LevelTo(Tower, TD::AdvancedFormLevel);
+				GameMode->TryChooseAdvancedForm(Tower, Look.Y);
+			}
+		}
+	}
 #endif
 }
 

@@ -517,6 +517,14 @@ namespace
 		}
 	}
 
+	/** The mesh build sRGB-encodes vertex colours and M_ATD_Detail reads them raw, so a linear colour is decoded once more (as TDSculpt
+	 *  does) to arrive as itself */
+	FVector4f VertexColor(const FLinearColor& Linear)
+	{
+		auto Decode = [](float X) { X = FMath::Clamp(X, 0.0f, 1.0f); return X <= 0.04045f ? X / 12.92f : FMath::Pow((X + 0.055f) / 1.055f, 2.4f); };
+		return FVector4f(Decode(Linear.R), Decode(Linear.G), Decode(Linear.B), 1.0f);
+	}
+
 	/** Adds one shape to a mesh description: Shape scaled by Scale, then placed by the part's rotation and location */
 	void AppendShape(FMeshDescription& Description, FStaticMeshAttributes& Attributes, FPolygonGroupID Group, const FUnitShape& Shape, const FVector3f& Scale,
 		const FTDMergedPart& Part, TArray<FVertexInstanceID>& Instances)
@@ -529,6 +537,7 @@ namespace
 		TVertexInstanceAttributesRef<FVector4f> Colors = Attributes.GetVertexInstanceColors();
 		const FQuat4f Rotation(Part.Rotation);
 		const FVector3f Location(Part.Location);
+		const FVector4f Color = Part.bVertexColor ? VertexColor(Part.Color) : FVector4f(1.0f, 1.0f, 1.0f, 1.0f);
 		Instances.Reset(Shape.Positions.Num());
 		for (int32 i = 0; i < Shape.Positions.Num(); ++i)
 		{
@@ -542,7 +551,7 @@ namespace
 			Normals[Instance] = Normal;
 			Tangents[Instance] = FVector3f::CrossProduct(Across, Normal).GetSafeNormal();
 			BinormalSigns[Instance] = 1.0f;
-			Colors[Instance] = FVector4f(1.0f, 1.0f, 1.0f, 1.0f);
+			Colors[Instance] = Color;
 			UVs.Set(Instance, 0, FVector2f::ZeroVector);
 			Instances.Add(Instance);
 		}
@@ -815,6 +824,12 @@ namespace
 				Part.Surface = ETDSurface::Auto;
 			}
 		}
+		for (FTDMergedPart& Part : Parts)
+		{
+			// only the detail material reads vertex colours, and it tints metals by their section's colour
+			Part.bVertexColor = Part.bVertexColor && Part.Mat == ETDPartMaterial::Lit && Part.Surface != ETDSurface::Auto
+				&& Part.Surface != ETDSurface::Brass && Part.Surface != ETDSurface::Metal;
+		}
 		if (Parts.Num() == 0 && !bHasSculpt)
 		{
 			return;
@@ -875,8 +890,9 @@ namespace
 		for (int32 PartIndex = 0; PartIndex < Parts.Num(); ++PartIndex)
 		{
 			const FTDMergedPart& Part = Parts[PartIndex];
+			const FLinearColor Color = Part.bVertexColor ? FLinearColor::White : Part.Color;
 			auto Q = [](float V) { return (uint64)FMath::Clamp(FMath::RoundToInt(V * 128.0f), 0, 0xFFF); };
-			const uint64 Look = Q(Part.Color.R) | (Q(Part.Color.G) << 12) | (Q(Part.Color.B) << 24) | (Q(Part.Color.A) << 36) | ((uint64)Part.Mat << 48) | ((uint64)Part.Flags << 52)
+			const uint64 Look = Q(Color.R) | (Q(Color.G) << 12) | (Q(Color.B) << 24) | (Q(Color.A) << 36) | ((uint64)Part.Mat << 48) | ((uint64)Part.Flags << 52)
 				| ((uint64)Part.Surface << 60);
 			int32* Slot = SlotOfLook.Find(Look);
 			if (!Slot)
@@ -888,7 +904,7 @@ namespace
 					FStaticMeshAttributes(Out.Descriptions[Lod]).GetPolygonGroupMaterialSlotNames()[NewGroup] = SlotName;
 					Groups[Lod].Add(NewGroup);
 				}
-				Out.Slots.Add({ Part.Color, Part.Mat, Part.Flags, Part.Surface });
+				Out.Slots.Add({ Color, Part.Mat, Part.Flags, Part.Surface });
 				Slot = &SlotOfLook.Add(Look, Out.Slots.Num() - 1);
 			}
 
@@ -1479,7 +1495,13 @@ namespace
 			}
 			else
 			{
-				SlotOfLook[l] = Out.Slots.Add({ Look.Color, Look.Mat, Look.Flags, bVertexMaterial && Look.Mat == ETDPartMaterial::Lit ? ETDSurface::Plain : ETDSurface::Auto });
+				// a look the file lists more than once shares one section: every section is a draw of its own
+				const int32 Same = Baked.Looks.IndexOfByPredicate([&Look](const FBakedLook& Other)
+				{
+					return !Other.bVertex && Other.Color == Look.Color && Other.Mat == Look.Mat && Other.Flags == Look.Flags;
+				});
+				SlotOfLook[l] = Same < l ? SlotOfLook[Same]
+					: Out.Slots.Add({ Look.Color, Look.Mat, Look.Flags, bVertexMaterial && Look.Mat == ETDPartMaterial::Lit ? ETDSurface::Plain : ETDSurface::Auto });
 			}
 		}
 
@@ -1500,7 +1522,6 @@ namespace
 			return Best;
 		};
 
-		auto DecodeSRGB = [](float X) { X = FMath::Clamp(X, 0.0f, 1.0f); return X <= 0.04045f ? X / 12.92f : FMath::Pow((X + 0.055f) / 1.055f, 2.4f); };
 		auto Build = [&](const FBakedLod& Lod, FMeshDescription& Description, bool bShadow)
 		{
 			FStaticMeshAttributes Attributes(Description);
@@ -1547,10 +1568,7 @@ namespace
 				Normals[Instance] = N;
 				Tangents[Instance] = FVector3f::CrossProduct(Across, N).GetSafeNormal();
 				BinormalSigns[Instance] = 1.0f;
-				// the mesh build sRGB-encodes vertex colours and the material reads them raw, so the linear colour is decoded once more
-				// (as TDSculpt does) to arrive as itself
-				const FLinearColor Linear = FLinearColor::FromSRGBColor(FColor(Lod.Colors[v].R, Lod.Colors[v].G, Lod.Colors[v].B, 255));
-				Colors[Instance] = FVector4f(DecodeSRGB(Linear.R), DecodeSRGB(Linear.G), DecodeSRGB(Linear.B), 1.0f);
+				Colors[Instance] = VertexColor(FLinearColor::FromSRGBColor(FColor(Lod.Colors[v].R, Lod.Colors[v].G, Lod.Colors[v].B, 255)));
 				UVs.Set(Instance, 0, FVector2f::ZeroVector);
 				Instances[v] = Instance;
 			}
@@ -1658,8 +1676,6 @@ namespace
 			}
 		}
 	}
-
-	/** The merged mesh of one model pivot (see ModelPivotParts), or its sculpted mesh */
 }
 
 namespace
@@ -1965,28 +1981,17 @@ const FTDMergedMesh& TD::GetMergedMesh(uint64 Key, const TArray<FTDMergedPart>& 
 	return MergedMeshes().Add(Key, BuildMergedMesh(Parts));
 }
 
-const FTDMergedMesh* TD::FindMergedMesh(uint64 Key)
-{
-	return MergedMeshes().Find(Key);
-}
-
 namespace
 {
-	/** A merged mesh being prepared in the background, and who waits for it */
-	struct FAsyncMergedMesh
+	/** The merged meshes being prepared in the background, by key: null until the worker is done. Game thread only. */
+	TMap<uint64, TSharedPtr<FPreparedMesh>>& AsyncMergedMeshes()
 	{
-		TArray<TFunction<void()>> OnReady;
-		TSharedPtr<FPreparedMesh> Prepared;	// set (on the game thread) once the worker is done
-	};
-
-	TMap<uint64, FAsyncMergedMesh>& AsyncMergedMeshes()
-	{
-		static TMap<uint64, FAsyncMergedMesh> Pending;
+		static TMap<uint64, TSharedPtr<FPreparedMesh>> Pending;
 		return Pending;
 	}
 
-	/** Requests waiting for a worker: only a few build at once, so a burst of sculpted walls (each a few hundred ms of work)
-	 *  never takes every core from the frame's own work. Game thread only. */
+	/** Requests waiting for a worker: only a few build at once, so a model's many meshes never take every core from the frame's
+	 *  own work. Game thread only. */
 	TArray<FPrewarmRequest>& WaitingMergedMeshes()
 	{
 		static TArray<FPrewarmRequest> Waiting;
@@ -1994,7 +1999,7 @@ namespace
 	}
 	int32 RunningMergedMeshes = 0;
 
-	/** The workers' tasks, so quitting waits for any still sculpting rather than tearing the engine down under them */
+	/** The workers' tasks, so quitting waits for any still running rather than tearing the engine down under them */
 	TArray<UE::Tasks::FTask>& MergedMeshTasks()
 	{
 		static TArray<UE::Tasks::FTask> Tasks;
@@ -2022,9 +2027,9 @@ namespace
 				AsyncTask(ENamedThreads::GameThread, [Key = Request.Key, Prepared]()
 				{
 					--RunningMergedMeshes;
-					if (FAsyncMergedMesh* Found = AsyncMergedMeshes().Find(Key))
+					if (TSharedPtr<FPreparedMesh>* Found = AsyncMergedMeshes().Find(Key))
 					{
-						Found->Prepared = Prepared;
+						*Found = Prepared;
 					}
 					LaunchMergedMeshes();
 				});
@@ -2035,27 +2040,16 @@ namespace
 	/** Finishes one prepared mesh per frame, so a batch landing together doesn't hitch either */
 	bool FinishOneAsyncMergedMesh(float)
 	{
-		TMap<uint64, FAsyncMergedMesh>& Pending = AsyncMergedMeshes();
-		TArray<TFunction<void()>> OnReady;
-		for (auto It = Pending.CreateIterator(); It; ++It)
+		for (auto It = AsyncMergedMeshes().CreateIterator(); It; ++It)
 		{
-			if (It->Value.Prepared)
+			if (It->Value)
 			{
 				if (!MergedMeshes().Contains(It->Key))
 				{
-					MergedMeshes().Add(It->Key, FinishMergedMesh(*It->Value.Prepared));
+					MergedMeshes().Add(It->Key, FinishMergedMesh(*It->Value));
 				}
-				OnReady = MoveTemp(It->Value.OnReady);
 				It.RemoveCurrent();
 				break;
-			}
-		}
-		// (after the loop: a callback may ask for another mesh)
-		for (const TFunction<void()>& Callback : OnReady)
-		{
-			if (Callback)
-			{
-				Callback();
 			}
 		}
 		return true;
@@ -2111,46 +2105,6 @@ void TD::RequestModelAsync(ETDModel Id, float MinSize)
 			LaunchMergedMeshes();
 		});
 	}, UE::Tasks::ETaskPriority::BackgroundLow));
-}
-
-void TD::RequestMergedMeshAsync(uint64 Key, TArray<FTDMergedPart>&& Parts, TFunction<void()> OnReady)
-{
-	check(IsInGameThread());
-	if (MergedMeshes().Contains(Key))
-	{
-		if (OnReady)
-		{
-			OnReady();
-		}
-		return;
-	}
-	if (FAsyncMergedMesh* Found = AsyncMergedMeshes().Find(Key))
-	{
-		if (OnReady)
-		{
-			// now someone is waiting for it: build it next
-			TArray<FPrewarmRequest>& Waiting = WaitingMergedMeshes();
-			const int32 Index = Waiting.IndexOfByPredicate([Key](const FPrewarmRequest& W) { return W.Key == Key; });
-			if (Index > 0)
-			{
-				FPrewarmRequest Moved = MoveTemp(Waiting[Index]);
-				Waiting.RemoveAt(Index);
-				Waiting.Insert(MoveTemp(Moved), 0);
-			}
-		}
-		Found->OnReady.Add(MoveTemp(OnReady));
-		return;
-	}
-
-	SetUpAsyncMergedMeshes();
-	// a mesh someone is waiting to show (a wall just placed) goes ahead of the prewarm batch
-	const int32 At = OnReady ? 0 : WaitingMergedMeshes().Num();
-	AsyncMergedMeshes().Add(Key).OnReady.Add(MoveTemp(OnReady));
-	FPrewarmRequest Request;
-	Request.Key = Key;
-	Request.Parts = MoveTemp(Parts);
-	WaitingMergedMeshes().Insert(MoveTemp(Request), At);
-	LaunchMergedMeshes();
 }
 
 const FTDMergedMesh& TD::GetDetailedMergedMesh(uint64 Id, const TArray<FTDMergedPart>& Parts)
@@ -2282,25 +2236,6 @@ namespace
 	}
 }
 
-UStaticMesh* TD::MakeSurfaceMesh(const FTDSculptMesh& Surface, ETDSurface Look)
-{
-	if (Surface.Triangles.Num() == 0)
-	{
-		return nullptr;
-	}
-	UMaterialInterface* Material = SharedDetailMaterial(FLinearColor::White, Look);
-	if (!Material)
-	{
-		return nullptr;
-	}
-	FMeshDescription Description;
-	DescribeSurface(Surface, Description);
-	UStaticMesh* Mesh = NewRuntimeMesh();
-	Mesh->GetStaticMaterials().Add(FStaticMaterial(Material, TEXT("Slot0")));
-	FinishRuntimeMesh(Mesh, { &Description });
-	return Mesh;
-}
-
 void TD::MakeSurfaceMeshes(TArray<FTDSurfaceJob>&& Jobs)
 {
 	SharedDetailMaterial(FLinearColor::White, ETDSurface::Plain);	// settles HasDetailMaterial on the game thread
@@ -2321,6 +2256,7 @@ UStaticMesh* TD::UnitShapeMesh(ETDShape Shape, float Size)
 void TD::PrewarmModels(const FTDPrewarmExtras& Extras)
 {
 	SharedDetailMaterial(FLinearColor::White, ETDSurface::Plain);	// settles HasDetailMaterial before the worker threads prepare meshes
+	BendingMaterial(SharedDetailMaterial(FLinearColor::White, ETDSurface::Plain));	// loaded now, not when the first creature appears
 	MakeSlotTemplates();
 	const bool bVertexMaterial = HasDetailMaterial();
 	FinishModelPrewarm();	// (a second prewarm after a first one)
@@ -2569,6 +2505,30 @@ UMaterialInterface* TD::SharedDetailMaterial(const FLinearColor& Color, ETDSurfa
 	MID->SetScalarParameterValue(TEXT("BasePattern"), P.BasePattern);
 	Cache.Add(Key, TStrongObjectPtr<UMaterialInstanceDynamic>(MID));
 	return MID;
+}
+
+UMaterialInterface* TD::BendingMaterial(UMaterialInterface* Material)
+{
+	static TMap<const UMaterialInterface*, TStrongObjectPtr<UMaterialInstanceDynamic>> Cache;
+	if (const TStrongObjectPtr<UMaterialInstanceDynamic>* Found = Cache.Find(Material))
+	{
+		return Found->Get();
+	}
+	// (the detail materials are kept for good, so their addresses are safe keys)
+	UMaterialInstanceDynamic* Plain = Cast<UMaterialInstanceDynamic>(Material);
+	if (!Plain || !Plain->Parent || Plain->Parent->GetFName() != TEXT("M_ATD_Detail"))
+	{
+		return Material;
+	}
+	UMaterialInterface* Base = LoadObject<UMaterialInterface>(nullptr, TEXT("/Game/AquaticTowerDefense/M_ATD_Creature.M_ATD_Creature"));
+	if (!Base)
+	{
+		return Material;
+	}
+	UMaterialInstanceDynamic* Bending = UMaterialInstanceDynamic::Create(Base, GetTransientPackage());
+	Bending->CopyParameterOverrides(Plain);
+	Cache.Add(Material, TStrongObjectPtr<UMaterialInstanceDynamic>(Bending));
+	return Bending;
 }
 
 UMaterialInterface* TD::SharedFxMaterial(const FLinearColor& Color, float Opacity)

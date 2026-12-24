@@ -1,15 +1,20 @@
-# Aquatic Tower Defense - creates /Game/AquaticTowerDefense/M_ATD_Detail, the material of the higher-detail models.
+# Aquatic Tower Defense - creates /Game/AquaticTowerDefense/M_ATD_Detail, the material of the higher-detail models, and
+# M_ATD_Creature, the same surface for the creatures' solid parts, which also bends them (swimming bodies, curling arms, flapping wings).
 # Run once from the editor (Python plugin): UnrealEditor-Cmd.exe <project>.uproject -run=pythonscript -script="<this file>"
+# With a name after the file (-script="<this file> M_ATD_Creature") it makes only that one.
 #
 # Lit, opaque: BaseColor = Color * VertexColor * relief tone, plus Roughness, Metallic and Specular parameters, and a procedural
 # surface relief (pores, chiselled stone, wood grain, shell ridges, brain-coral grooves) computed in the mesh's local space, so it
 # moves with the animated parts. Patterns 6 and up also paint the colour (fish scales, chitin, mottling, shell plates, knobs,
 # speckles, eel net, small scales, wood staves, mineral crust); tower bases low in the root pivot take BasePattern instead. The C++ side (TD::SharedDetailMaterial) sets one instance per colour and surface.
 
+import sys
+
 import unreal
 
 PATH = '/Game/AquaticTowerDefense'
 NAME = 'M_ATD_Detail'
+CREATURE = 'M_ATD_Creature'
 MEL = unreal.MaterialEditingLibrary
 
 RELIEF_HLSL = r'''
@@ -251,6 +256,87 @@ return float4(bumped, tone);
 '''
 
 
+# M_ATD_Creature: bends a part along a curve. FTDBend in TDCrowd.h explains the numbers, and FTDBend::Follow does the same sums for the
+# parts that ride along on it, so change both together. D0-D5 are the 18 numbers, three at a time.
+BEND_HLSL = r'''
+float mode = D0.x;
+float3 q = P + float3(D0.yz, D1.x);
+float start = D1.y, len = max(D1.z, 0.01), ramp = max(D2.x, 0.01), phase = D2.y, wave = D2.z;
+float ampS = D3.x, ampU = D3.y, biasS = D3.z, biasU = D4.x, lagU = D4.y;
+float ripAmp = D4.z, ripIn = D5.x, ripWave = D5.y, ripPhase = D5.z;
+Angles = float4(0, 0, 0, 0);
+Mode = mode;
+float3 r = q;
+if (ripAmp != 0.0)
+{
+    float w = max(ripIn * 0.6, 0.01);
+    float e = saturate((abs(q.y) - ripIn) / w);
+    float sn, cs;
+    sincos(ripPhase + ripWave * q.x, sn, cs);
+    r.z += ripAmp * e * e * sn;
+    Angles.z = ripAmp * e * e * cs * ripWave;
+    Angles.w = ripAmp * 2.0 * e * sn * sign(q.y) / w;
+}
+if (mode > 0.5)
+{
+    float2 e = float2(1, 0);
+    float3 c;   // along, sideways, up
+    if (mode < 1.5) c = r;
+    else if (mode < 2.5) c = float3(-r.x, r.y, r.z);
+    else if (mode < 3.5) c = float3(abs(r.y), r.x, r.z);
+    else { float l = length(r.xy); e = l > 0.01 ? r.xy / l : e; c = float3(l, 0, r.z); phase += atan2(e.y, e.x); }
+    float a = c.x - start;
+    if (a > 0.0)
+    {
+        const int STEPS = 10;
+        float3 at = float3(start, 0, 0);
+        float2 th = 0;
+        for (int i = 0; i <= STEPS; i++)
+        {
+            // the angles in the middle of each step, and at last those at the point itself
+            float t = (i < STEPS ? (i + 0.5) / STEPS : 1.0) * a / len;
+            float env = smoothstep(0.0, ramp, t) * (0.5 + 0.5 * t);
+            th = env * float2(ampS * sin(phase - wave * t) + biasS, ampU * sin(phase + lagU - wave * t) + biasU);
+            if (i < STEPS)
+            {
+                at += float3(cos(th.x) * cos(th.y), sin(th.x) * cos(th.y), sin(th.y)) * (a / STEPS);
+            }
+        }
+        float2 sn, cs;
+        sincos(th, sn, cs);
+        c = at + float3(-sn.x, cs.x, 0) * c.y + float3(-cs.x * sn.y, -sn.x * sn.y, cs.y) * c.z;
+        Angles.xy = th;
+        if (mode < 1.5) r = c;
+        else if (mode < 2.5) r = float3(-c.x, c.y, c.z);
+        else if (mode < 3.5) r = float3(c.y, c.x * (r.y < 0.0 ? -1.0 : 1.0), c.z);
+        else r = float3(e * c.x - float2(e.y, -e.x) * c.y, c.z);
+    }
+}
+return r - q;
+'''
+
+# turns the surface normal along with the bend
+BEND_NORMAL_HLSL = r'''
+float3 n = Relief.xyz;
+n = normalize(float3(n.xy - Angles.zw * n.z, n.z));
+float2 sn, cs;
+sincos(Angles.xy, sn, cs);
+float2 e = float2(1, 0);
+float3 c;
+if (Mode < 0.5) return n;
+if (Mode < 1.5) c = n;
+else if (Mode < 2.5) c = float3(-n.x, n.y, n.z);
+else if (Mode < 3.5) c = float3(n.y * Side, n.x, n.z);
+else { e = normalize(P.xy + float2(0.0001, 0)); c = float3(dot(n.xy, e), dot(n.xy, float2(-e.y, e.x)), n.z); }
+c = float3(cs.x * cs.y, sn.x * cs.y, sn.y) * c.x + float3(-sn.x, cs.x, 0) * c.y + float3(-cs.x * sn.y, -sn.x * sn.y, cs.y) * c.z;
+if (Mode < 1.5) n = c;
+else if (Mode < 2.5) n = float3(-c.x, c.y, c.z);
+else if (Mode < 3.5) n = float3(c.y, c.x * Side, c.z);
+else n = float3(e * c.x + float2(-e.y, e.x) * c.y, c.z);
+return normalize(n);
+'''
+
+
 def expr(mat, cls, x, y):
     return MEL.create_material_expression(mat, cls, x, y)
 
@@ -267,12 +353,66 @@ def link(a, a_out, b, b_in):
         raise RuntimeError('could not connect %s.%s -> %s.%s' % (a.get_name(), a_out, b.get_name(), b_in))
 
 
-def main():
-    full = PATH + '/' + NAME
+def custom_node(mat, name, code, out_type, inputs, outputs, x, y):
+    e = expr(mat, unreal.MaterialExpressionCustom, x, y)
+    e.set_editor_property('description', name)
+    e.set_editor_property('output_type', out_type)
+    e.set_editor_property('code', code)
+    extra = []
+    for n, t in outputs:
+        o = unreal.CustomOutput()
+        o.set_editor_property('output_name', n)
+        o.set_editor_property('output_type', t)
+        extra.append(o)
+    e.set_editor_property('additional_outputs', extra)
+    pins = []
+    for n, _ in inputs:
+        i = unreal.CustomInput()
+        i.set_editor_property('input_name', n)
+        pins.append(i)
+    e.set_editor_property('inputs', pins)
+    for n, (source, pin) in inputs:
+        link(source, pin, e, n)
+    return e
+
+
+def transform(mat, source, pin, src, dst, x, y):
+    t = expr(mat, unreal.MaterialExpressionTransform, x, y)
+    t.set_editor_property('transform_source_type', src)
+    t.set_editor_property('transform_type', dst)
+    link(source, pin, t, '')
+    return t
+
+
+def bend(mat, local_pos, relief):
+    """Bends the part (world position offset) and returns the node with the bent normal in world space"""
+    F3, F4, F1 = unreal.CustomMaterialOutputType.CMOT_FLOAT3, unreal.CustomMaterialOutputType.CMOT_FLOAT4, unreal.CustomMaterialOutputType.CMOT_FLOAT1
+    data = []
+    for i in range(6):
+        d = expr(mat, unreal.MaterialExpressionPerInstanceCustomData3Vector, -1500, 900 + 100 * i)
+        d.set_editor_property('data_index', 3 * i)
+        d.set_editor_property('const_default_value', unreal.LinearColor(0, 0, 0, 0))
+        data.append(('D%d' % i, (d, '')))
+    move = custom_node(mat, 'Bend', BEND_HLSL, F3, [('P', (local_pos, ''))] + data, [('Angles', F4), ('Mode', F1)], -1100, 900)
+    world = transform(mat, move, 'return', unreal.MaterialVectorCoordTransformSource.TRANSFORMSOURCE_INSTANCE, unreal.MaterialVectorCoordTransform.TRANSFORM_WORLD, -800, 900)
+    MEL.connect_material_property(world, '', unreal.MaterialProperty.MP_WORLD_POSITION_OFFSET)
+    side = custom_node(mat, 'Side', 'return (P.y + D0.z) < 0.0 ? -1.0 : 1.0;', F1, [('P', (local_pos, '')), data[0]], [], -1100, 1200)
+    passed = []
+    for n, source, pin in (('Angles', move, 'Angles'), ('Mode', move, 'Mode'), ('Side', side, '')):
+        v = expr(mat, unreal.MaterialExpressionVertexInterpolator, -800, 1000 + 60 * len(passed))
+        link(source, pin, v, '')
+        passed.append((n, (v, '')))
+    normal = custom_node(mat, 'BendNormal', BEND_NORMAL_HLSL, F3, [('Relief', (relief, 'return')), ('P', (local_pos, ''))] + passed, [], -400, 900)
+    return transform(mat, normal, '', unreal.MaterialVectorCoordTransformSource.TRANSFORMSOURCE_INSTANCE, unreal.MaterialVectorCoordTransform.TRANSFORM_WORLD, -150, 900)
+
+
+def main(name):
+    creature = name == CREATURE
+    full = PATH + '/' + name
     if unreal.EditorAssetLibrary.does_asset_exist(full):
         unreal.EditorAssetLibrary.delete_asset(full)
     tools = unreal.AssetToolsHelpers.get_asset_tools()
-    mat = tools.create_asset(NAME, PATH, unreal.Material, unreal.MaterialFactoryNew())
+    mat = tools.create_asset(name, PATH, unreal.Material, unreal.MaterialFactoryNew())
     mat.set_editor_property('tangent_space_normal', False)
     # creature parts are drawn by instanced components (ATDCrowd); a cooked game needs this usage flag set ahead of time
     mat.set_editor_property('used_with_instanced_static_meshes', True)
@@ -302,10 +442,14 @@ def main():
         local_pos.set_editor_property('transform_source_type', unreal.MaterialPositionTransformSource.TRANSFORMPOSSOURCE_WORLD)
         local_pos.set_editor_property('transform_type', unreal.MaterialPositionTransformSource.TRANSFORMPOSSOURCE_LOCAL)
         link(world_pos, '', local_pos, '')
+    if creature:
+        # the relief is worked out on the unbent part, so it stays put on the skin
+        local_pos.set_editor_property('included_offsets', unreal.PositionIncludedOffsets.EXCLUDE_OFFSETS)
     normal_ws = expr(mat, unreal.MaterialExpressionVertexNormalWS, -1100, 600)
     local_n = expr(mat, unreal.MaterialExpressionTransform, -900, 600)
     local_n.set_editor_property('transform_source_type', unreal.MaterialVectorCoordTransformSource.TRANSFORMSOURCE_WORLD)
-    local_n.set_editor_property('transform_type', unreal.MaterialVectorCoordTransform.TRANSFORM_LOCAL)
+    # (an instance's own space: 'local' is the whole crowd's)
+    local_n.set_editor_property('transform_type', unreal.MaterialVectorCoordTransform.TRANSFORM_INSTANCE if creature else unreal.MaterialVectorCoordTransform.TRANSFORM_LOCAL)
     link(normal_ws, '', local_n, '')
 
     custom = expr(mat, unreal.MaterialExpressionCustom, -500, 400)
@@ -341,6 +485,9 @@ def main():
     world_n.set_editor_property('transform_type', unreal.MaterialVectorCoordTransform.TRANSFORM_WORLD)
     link(mask_n, '', world_n, '')
 
+    if creature:
+        world_n = bend(mat, local_pos, custom)
+
     tinted = expr(mat, unreal.MaterialExpressionMultiply, -700, -350)
     link(color, '', tinted, 'A')
     link(vcol, '', tinted, 'B')
@@ -362,4 +509,5 @@ def main():
     unreal.log('Created ' + full)
 
 
-main()
+for asset in sys.argv[1:] or (NAME, CREATURE):
+    main(asset)

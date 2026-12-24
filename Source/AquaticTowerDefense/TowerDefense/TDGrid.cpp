@@ -7,6 +7,7 @@
 #include "TDRules.h"
 #include "TDRun.h"
 #include "TDModels.h"
+#include "TDCrowd.h"
 #include "TDBoardSurface.h"
 #include "AquaticTowerDefense.h"
 #include "Components/StaticMeshComponent.h"
@@ -36,7 +37,7 @@ namespace
 	// merged mesh keys, clear of the towers' (up to ~11000) and the unit shapes' (1000s)
 	constexpr uint64 DecorKeyBase = 50000;
 	constexpr uint64 MarkKeyBase = 60000;	// the currents and warm tiles, 8 keys a map
-	constexpr int32 CausticRings = 5;	// nested discs per patch of light, so its edge fades instead of ending in a hard line
+	constexpr int32 CausticRings = 8;	// nested discs per patch of light, so its edge fades instead of ending in a hard line
 
 	/** Footprint radius of a decor piece at scale 1, for spacing and for keeping off the board's slab */
 	float DecorRadius(EDecor Kind)
@@ -337,6 +338,7 @@ void ATDGrid::AddPrewarmWork(FTDPrewarmExtras& Extras)
 		}
 	}
 	Extras.BakedProps.Append({ TEXT("DecorVent"), TEXT("DecorFish"), TEXT("DecorManta") });
+	ATDTower::AddWallPieces(Extras.BakedProps);
 	if (!PaintedCache().Contains(PaintKey(TD::GetMap(), TD::Run().Tier)))
 	{
 		AddPaintedJobs(TD::Run().Tier, Extras.Surfaces);
@@ -382,7 +384,7 @@ void ATDGrid::BuildMapVisuals()
 	BuiltMap = TD::GetMap();
 	BuiltTier = TD::Run().Tier;
 	const double BuildStart = FPlatformTime::Seconds();
-	// this map's tower platform, and the Coral Walls sculpted in the background, so the first ones built don't hitch
+	// this map's tower platform, so the first one built doesn't hitch
 	ATDTower::PrewarmBoardMeshes();
 
 	// clear the previous map's pieces
@@ -437,8 +439,8 @@ void ATDGrid::BuildMapVisuals()
 		const float BoardW = TD::Rows * TD::TileSize;	// world X extent
 		const float BoardH = TD::Cols * TD::TileSize;	// world Y extent
 
-		// open seafloor around the board
-		TD::AddShape(this, Root, ETDShape::Cube, FVector(0, 0, -95), FVector(9000, 9000, 20), Tinted(FLinearColor(0.031f, 0.098f, 0.14f)));
+		// open seafloor around the board, just under the lowest dip of the painted patch (-85.7), or it would show through it in slivers
+		TD::AddShape(this, Root, ETDShape::Cube, FVector(0, 0, -96), FVector(9000, 9000, 20), Tinted(FLinearColor(0.031f, 0.098f, 0.14f)));
 
 		// the painted board: sand tiles with ripples, pebbles and shell bits, a layered stone slab and a mottled patch of seafloor,
 		// each one vertex-coloured mesh (made once per map and tier, on all cores; the startup prewarm makes the first)
@@ -878,29 +880,8 @@ void ATDGrid::BuildAmbience(USceneComponent* Root, const TFunctionRef<bool(const
 	const float HalfY = TD::Cols * TD::TileSize * 0.5f;
 	const float FloorZ = -85.0f;	// top of the open seafloor
 	const FVector SpawnWorld = TD::CellToWorld(TD::SpawnCell());
-	const FLinearColor Tint = TD::MapTint(BuiltMap) * TD::AbyssTint(BuiltTier);
-	auto Tinted = [&Tint](const FLinearColor& C) { return FLinearColor(C.R * Tint.R, C.G * Tint.G, C.B * Tint.B, C.A); };
 	// distance outside the board's rectangle (negative inside)
 	auto OutOfRect = [HalfX, HalfY](const FVector& P) { return FMath::Max(FMath::Abs(P.X) - HalfX, FMath::Abs(P.Y) - HalfY); };
-
-	// ---- dunes: broad, low swells of sand further out, darker the further they are, so the floor fades into the deep ----
-	for (int32 Attempt = 0, Count = 0; Attempt < 300 && Count < 26; ++Attempt)
-	{
-		const FVector P(R.FRandRange(-HalfX - 1700.0f, HalfX + 1700.0f), R.FRandRange(-HalfY - 1700.0f, HalfY + 1700.0f), 0.0f);
-		const float Out = OutOfRect(P);
-		if (Out < 340.0f || FVector::Dist2D(P, SpawnWorld) < 600.0f)
-		{
-			continue;
-		}
-		++Count;
-		const float Len = R.FRandRange(320.0f, 720.0f);
-		const float H = R.FRandRange(40.0f, 70.0f);	// mostly sunk into the floor: a gentle swell 4-7 units high, not a boulder
-		const float Far = FMath::Clamp((Out - 340.0f) / 1200.0f, 0.0f, 1.0f);
-		const FLinearColor Sand = Tinted(FMath::Lerp(FLinearColor(0.042f, 0.114f, 0.152f), FLinearColor(0.024f, 0.08f, 0.116f), Far));
-		UStaticMeshComponent* Dune = TD::AddShape(this, Root, ETDShape::Sphere, FVector(P.X, P.Y, FloorZ - H * 0.4f),
-			FVector(Len, Len * R.FRandRange(0.45f, 0.8f), H), Sand, FRotator(0, R.FRandRange(0, 180), 0));
-		Dune->SetCastShadow(false);
-	}
 
 	// ---- light shafts from the surface, standing beyond the far edges and leaning away from the board ----
 	for (int32 i = 0; i < 7; ++i)
@@ -920,12 +901,12 @@ void ATDGrid::BuildAmbience(USceneComponent* Root, const TFunctionRef<bool(const
 		UMaterialInstanceDynamic* Mat = UMaterialInstanceDynamic::Create(RangeMaterial(), this);
 		Mat->SetVectorParameterValue(TEXT("Color"), FLinearColor(0.496f, 0.791f, 1.0f));
 		Mat->SetScalarParameterValue(TEXT("Opacity"), 0.03f);
-		// nested faint beams, so the shaft fades out towards its sides; its foot sits under the floor so no end cap shows
+		// nested faint beams, so the shaft fades out towards its sides; its foot is sunk deep enough that the end cap stays under the floor even where the lean lifts its edge
 		const float Radius = R.FRandRange(45.0f, 100.0f);
 		for (int32 Layer = 0; Layer < 4; ++Layer)
 		{
 			const float W = Radius * (2.2f - Layer * 0.5f);
-			UStaticMeshComponent* Beam = TD::AddShape(this, Pivot, ETDShape::Cylinder, FVector(0, 0, 775.0f), FVector(W, W, 1600.0f), FLinearColor::White, FRotator::ZeroRotator, Mat);
+			UStaticMeshComponent* Beam = TD::AddShape(this, Pivot, ETDShape::Cylinder, FVector(0, 0, 725.0f), FVector(W, W, 1700.0f), FLinearColor::White, FRotator::ZeroRotator, Mat);
 			Beam->SetCastShadow(false);
 		}
 		Shafts.Add(Pivot);
@@ -933,11 +914,11 @@ void ATDGrid::BuildAmbience(USceneComponent* Root, const TFunctionRef<bool(const
 		ShaftBase.Add(BaseRot);
 	}
 
-	// ---- caustics: soft patches of light drifting across the open floor (three nested discs each) ----
+	// ---- caustics: soft patches of light drifting across the open floor (nested discs each) ----
 	for (int32 Attempt = 0, Count = 0; Attempt < 400 && Count < 16; ++Attempt)
 	{
 		const float Radius = R.FRandRange(70.0f, 160.0f);
-		const FVector P(R.FRandRange(-HalfX - 600.0f, HalfX + 600.0f), R.FRandRange(-HalfY - 600.0f, HalfY + 600.0f), FloorZ + 0.8f);
+		const FVector P(R.FRandRange(-HalfX - 600.0f, HalfX + 600.0f), R.FRandRange(-HalfY - 600.0f, HalfY + 600.0f), FloorZ + 9.0f);	// above the ripples, which would cut the discs into slivers
 		if (!ClearOfBoard(P, Radius + 40.0f) || FVector::Dist2D(P, SpawnWorld) < 300.0f)
 		{
 			continue;
@@ -951,7 +932,7 @@ void ATDGrid::BuildAmbience(USceneComponent* Root, const TFunctionRef<bool(const
 		const float Squash = R.FRandRange(0.55f, 0.85f);
 		for (int32 Ring = 0; Ring < CausticRings; ++Ring)
 		{
-			const float D = Radius * 2.0f * (1.0f - Ring * 0.17f);
+			const float D = Radius * 2.0f * (1.0f - Ring * 0.11f);
 			UStaticMeshComponent* Disc = TD::AddShape(this, Pivot, ETDShape::Cylinder, FVector(0, 0, Ring * 0.2f), FVector(D, D * Squash, 1.0f), FLinearColor::White, FRotator::ZeroRotator, Mat);
 			Disc->SetCastShadow(false);
 			Caustics.Add(Disc);
@@ -1053,9 +1034,14 @@ void ATDGrid::BuildAmbience(USceneComponent* Root, const TFunctionRef<bool(const
 		Part(ETDShape::Sphere, FVector(34.0f, 14.0f, 0), FVector(16.0f, 8.0f, 6.0f), FQuat::Identity);
 		Part(ETDShape::Sphere, FVector(34.0f, -14.0f, 0), FVector(16.0f, 8.0f, 6.0f), FQuat::Identity);
 		Part(ETDShape::Cylinder, FVector(-100.0f, 0, 0), FVector(2.5f, 2.5f, 110.0f), FQuat(FVector::RightVector, PI * 0.5f));
-		Manta = TD::AddPivot(this, Root, FVector::ZeroVector);
-		Manta->SetRelativeScale3D(FVector(1.6f));
-		TD::AddMergedMesh(this, Manta, DecorMesh(TEXT("DecorManta"), DecorKeyBase + 102, [&Parts]() { return Parts; }), false);
+		Manta = MakeInstanced(DecorMesh(TEXT("DecorManta"), DecorKeyBase + 102, [&Parts]() { return Parts; }).Mesh, nullptr);
+		for (int32 i = 0; i < Manta->GetNumMaterials(); ++i)
+		{
+			Manta->SetMaterial(i, TD::BendingMaterial(Manta->GetMaterial(i)));
+		}
+		Manta->SetNumCustomDataFloats(ATDCrowd::BendFloats);
+		Manta->SetBoundsScale(1.3f);	// the wing tips swing out of the resting shape's bounds
+		Manta->AddInstance(FTransform::Identity);
 		MantaX = HalfX + 520.0f;
 		MantaSpan = HalfY + 1500.0f;
 	}
@@ -1082,22 +1068,23 @@ void ATDGrid::TickAmbience()
 	{
 		const float A = T * (0.12f + 0.03f * (i % 3)) + i * 1.7f;
 		const FVector Offset(FMath::Cos(A) * 28.0f, FMath::Sin(A * 0.8f) * 28.0f, 0.0f);
-		// the rings share one pivot: move it once per patch (moving it per ring moved every ring five times a frame)
-		bool bPivotMoved = false;
+		// the rings are placed first and follow when their shared pivot moves, so each one's transform is worked out once a frame
+		USceneComponent* Pivot = nullptr;
 		for (int32 Ring = 0; Ring < CausticRings; ++Ring)
 		{
 			if (UStaticMeshComponent* Disc = Caustics.IsValidIndex(i * CausticRings + Ring) ? Caustics[i * CausticRings + Ring].Get() : nullptr)
 			{
-				if (!bPivotMoved)
-				{
-					Disc->GetAttachParent()->SetRelativeLocation(CausticBase[i] + Offset * 0.5f);
-					bPivotMoved = true;
-				}
 				// inner rings wander a little further, so the patch's shape keeps changing
-				Disc->SetRelativeLocation(FVector(Offset.X * 0.15f * Ring, Offset.Y * 0.15f * Ring, Ring * 0.2f));
+				Disc->SetRelativeLocation_Direct(FVector(Offset.X * 0.09f * Ring, Offset.Y * 0.09f * Ring, Ring * 0.2f));
+				Pivot = Disc->GetAttachParent();
 			}
 		}
-		CausticMats[i]->SetScalarParameterValue(TEXT("Opacity"), 0.004f + 0.007f * (0.5f + 0.5f * FMath::Sin(T * 0.23f + i * 2.3f)));	// per ring; five stack in the middle
+		if (Pivot)
+		{
+			Pivot->SetRelativeLocation_Direct(CausticBase[i] + Offset * 0.5f);
+			Pivot->UpdateComponentToWorld();
+		}
+		CausticMats[i]->SetScalarParameterValue(TEXT("Opacity"), 0.0025f + 0.0045f * (0.5f + 0.5f * FMath::Sin(T * 0.23f + i * 2.3f)));	// per ring; eight stack in the middle
 	}
 
 	auto Drift = [&](UInstancedStaticMeshComponent* Comp, const TArray<FDrifter>& Items, bool bRising, float Wobble, float WobbleRate)
@@ -1185,8 +1172,23 @@ void ATDGrid::TickAmbience()
 	{
 		const float Speed = 35.0f;
 		const float Y = -MantaSpan + FMath::Fmod(T * Speed, 2.0f * MantaSpan);
-		Manta->SetRelativeLocation(FVector(MantaX + FMath::Sin(T * 0.07f) * 60.0f, Y, 180.0f + FMath::Sin(T * 0.4f) * 18.0f));
-		Manta->SetRelativeRotation(FRotator(0, 90.0f, FMath::Sin(T * 0.6f) * 7.0f));
+		// slow, wide wingbeats that roll out to the tips; the body lifts on each downstroke and pitches with it, like the manta creature's
+		const float Flap = T * 2.2f;
+		FTDBend Wings;
+		Wings.Along = FTDBend::Sides;
+		Wings.Start = 11.0f;
+		Wings.Length = 90.0f;
+		Wings.Ramp = 0.6f;
+		Wings.Phase = Flap;
+		Wings.Wave = 1.5f;
+		Wings.SwingUp = 0.75f;
+		Wings.BendUp = 0.08f;
+		const FVector Location(MantaX + FMath::Sin(T * 0.07f) * 60.0f, Y, 180.0f + FMath::Sin(T * 0.4f) * 18.0f - FMath::Sin(Flap - 0.6f) * 9.0f);
+		const FRotator Rotation(FMath::Sin(Flap + 0.5f) * 3.0f, 90.0f, FMath::Sin(T * 0.6f) * 7.0f);
+		Manta->UpdateInstanceTransform(0, FTransform(Rotation, Location, FVector(1.6f)), false, false, true);
+		Manta->SetCustomData(0, MakeArrayView(reinterpret_cast<const float*>(&Wings), ATDCrowd::BendFloats), false);
+		Manta->UpdateBounds();
+		Manta->MarkRenderTransformDirty();
 	}
 }
 

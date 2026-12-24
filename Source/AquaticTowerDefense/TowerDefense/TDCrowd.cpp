@@ -19,6 +19,73 @@ namespace
 	}
 }
 
+static_assert(sizeof(FTDBend) == 18 * sizeof(float), "M_ATD_Creature reads 18 packed floats");
+
+FTransform FTDBend::Follow(const FVector& At) const
+{
+	const int32 Mode = FMath::RoundToInt(Along);
+	const FVector Q = At + FVector(Offset);
+	if (Mode == None)
+	{
+		return FTransform::Identity;
+	}
+	// into the curve's directions (along, sideways, up) and back; swapping or mirroring two axes, so each is its own way back
+	const double Side = Q.Y < 0.0 ? -1.0 : 1.0;
+	const double Radius = FMath::Max(0.01, Q.Size2D());
+	const FVector2D Out(Q.X / Radius, Q.Y / Radius);
+	auto In = [&](const FVector& V)
+	{
+		switch (Mode)
+		{
+		case Backward:	return FVector(-V.X, V.Y, V.Z);
+		case Sides:		return FVector(V.Y * Side, V.X, V.Z);
+		case Outward:	return FVector(V.X * Out.X + V.Y * Out.Y, V.Y * Out.X - V.X * Out.Y, V.Z);
+		default:		return V;
+		}
+	};
+	auto Back = [&](const FVector& V)
+	{
+		switch (Mode)
+		{
+		case Backward:	return FVector(-V.X, V.Y, V.Z);
+		case Sides:		return FVector(V.Y, V.X * Side, V.Z);
+		case Outward:	return FVector(V.X * Out.X - V.Y * Out.Y, V.X * Out.Y + V.Y * Out.X, V.Z);
+		default:		return V;
+		}
+	};
+	const FVector C = In(Q);
+	const double A = C.X - Start;
+	if (A <= 0.0)
+	{
+		return FTransform::Identity;
+	}
+
+	const double From = Phase + (Mode == Outward ? FMath::Atan2(Out.Y, Out.X) : 0.0);
+	auto Angles = [&](double Share)
+	{
+		const double T = Share * A / Length;
+		const double Ease = FMath::SmoothStep(0.0, (double)Ramp, T) * (0.5 + 0.5 * T);
+		return FVector2D(SwingSide * FMath::Sin(From - Wave * T) + BendSide, SwingUp * FMath::Sin(From + UpLead - Wave * T) + BendUp) * Ease;
+	};
+	constexpr int32 Steps = 10;
+	FVector Curve(Start, 0.0, 0.0);
+	for (int32 i = 0; i < Steps; ++i)
+	{
+		const FVector2D Th = Angles((i + 0.5) / Steps);
+		Curve += FVector(FMath::Cos(Th.X) * FMath::Cos(Th.Y), FMath::Sin(Th.X) * FMath::Cos(Th.Y), FMath::Sin(Th.Y)) * (A / Steps);
+	}
+	const FVector2D Th = Angles(1.0);
+	const double SS = FMath::Sin(Th.X), CS = FMath::Cos(Th.X), SU = FMath::Sin(Th.Y), CU = FMath::Cos(Th.Y);
+	auto Turn = [&](const FVector& V)
+	{
+		return FVector(CS * CU, SS * CU, SU) * V.X + FVector(-SS, CS, 0.0) * V.Y + FVector(-CS * SU, -SS * SU, CU) * V.Z;
+	};
+
+	const FQuat Rotation(FMatrix(Back(Turn(In(FVector::XAxisVector))), Back(Turn(In(FVector::YAxisVector))), Back(Turn(In(FVector::ZAxisVector))), FVector::ZeroVector));
+	const FVector Moved = Back(Curve + Turn(FVector(0.0, C.Y, C.Z))) - FVector(Offset);
+	return FTransform(Rotation, Moved - Rotation.RotateVector(At));
+}
+
 ATDCrowd::ATDCrowd()
 {
 	PrimaryActorTick.bCanEverTick = true;
@@ -61,6 +128,11 @@ int32 ATDCrowd::FindBatch(const FTDMergedMesh& Merged)
 	Comp->SetCanEverAffectNavigation(false);
 	Comp->SetCastShadow(false);
 	Comp->SetForcedLodModel(ShownLod + 1);
+	Comp->SetNumCustomDataFloats(BendFloats);
+	for (int32 i = 0; i < Comp->GetNumMaterials(); ++i)
+	{
+		Comp->SetMaterial(i, TD::BendingMaterial(Comp->GetMaterial(i)));
+	}
 	Comp->SetupAttachment(GetRootComponent());
 	Comp->RegisterComponent();
 	AddInstanceComponent(Comp);
@@ -85,6 +157,7 @@ FTDCrowdPart ATDCrowd::AddPart(const FTDMergedMesh& Merged)
 			Batch.FreeSlots.Add(Batch.Transforms.Num() + i);
 		}
 		Batch.Transforms.Append(New);
+		Batch.Bends.SetNum(Batch.Transforms.Num());
 	}
 	Part.Slot = Batch.FreeSlots.Pop(EAllowShrinking::No);
 	return Part;
@@ -102,10 +175,11 @@ void ATDCrowd::RemovePart(FTDCrowdPart& Part)
 	Part = FTDCrowdPart();
 }
 
-void ATDCrowd::SetPartTransform(const FTDCrowdPart& Part, const FTransform& Transform)
+void ATDCrowd::SetPartTransform(const FTDCrowdPart& Part, const FTransform& Transform, const FTDBend& Bend)
 {
 	FBatch& Batch = Batches[Part.Batch];
 	Batch.Transforms[Part.Slot] = Transform;
+	Batch.Bends[Part.Slot] = Bend;
 	Batch.bDirty = true;
 }
 
@@ -133,6 +207,7 @@ void ATDCrowd::Tick(float DeltaTime)
 			Batch.bDirty = false;
 			UInstancedStaticMeshComponent* Comp = Instanced[i];
 			Comp->BatchUpdateInstancesTransforms(0, Batch.Transforms, false, false, true);
+			Comp->SetCustomData(0, Batch.Bends.Num() - 1, MakeArrayView(reinterpret_cast<const float*>(Batch.Bends.GetData()), Batch.Bends.Num() * BendFloats), false);
 			// instances reach the renderer by themselves, but the bounds that keep them from being culled don't
 			Comp->UpdateBounds();
 			Comp->MarkRenderTransformDirty();

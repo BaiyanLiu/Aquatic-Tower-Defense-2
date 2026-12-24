@@ -422,6 +422,87 @@ namespace
 		return C;
 	}
 
+	/** An item's slot marker at a texel of its 64 texel tile: a small jewel in a pale metal setting. Shell is a round cabochon, Pearl a
+	 *  cut diamond and Charm a cut triangle, each in its slot's colour, with a dark edge and a soft shadow so it stands off the icon. */
+	FLinearColor PaintSlotJewel(ETDItemSlot Slot, float TexelX, float TexelY)
+	{
+		const FVector2f P(TexelX / 32.0f - 1.0f, TexelY / 32.0f - 1.0f);
+		const int32 Sides = Slot == ETDItemSlot::Pearl ? 4 : (Slot == ETDItemSlot::Charm ? 3 : 0);
+		const FVector2f ToLight = FVector2f(-0.45f, -0.9f).GetSafeNormal();
+		float D = P.Size() - 0.62f;	// distance to the setting's outer edge
+		float FacetLight = 0.0f;
+		if (Sides > 0)
+		{
+			// a regular polygon with rounded corners; the sides' normals start at the upper right
+			const float InRadius = Sides == 4 ? 0.40f : 0.315f, Round = 0.13f, First = Sides == 4 ? -45.0f : -30.0f;
+			const FVector2f Q = P - FVector2f(0.0f, Sides == 4 ? 0.0f : 0.13f);	// the triangle sits level with the others by its box
+			auto Normal = [First, Sides](int32 i)
+			{
+				const float A = FMath::DegreesToRadians(First + i * 360.0f / Sides);
+				return FVector2f(FMath::Cos(A), FMath::Sin(A));
+			};
+			auto Corner = [&Normal, InRadius](int32 i) { return (Normal(i) + Normal(i + 1)).GetSafeNormal() * (InRadius / FMath::Sqrt((1.0f + FVector2f::DotProduct(Normal(i), Normal(i + 1))) * 0.5f)); };
+			float Inside = -10.0f, Outside = 10.0f;
+			for (int32 i = 0; i < Sides; ++i)
+			{
+				const float Side = FVector2f::DotProduct(Q, Normal(i)) - InRadius;
+				if (Side > Inside)
+				{
+					Inside = Side;
+					FacetLight = 0.5f + 0.5f * FVector2f::DotProduct(Normal(i), ToLight);
+				}
+				const FVector2f A = Corner(i - 1), Edge = Corner(i) - A;
+				const float T = FMath::Clamp(FVector2f::DotProduct(Q - A, Edge) / Edge.SizeSquared(), 0.0f, 1.0f);
+				Outside = FMath::Min(Outside, (Q - A - Edge * T).Size());
+			}
+			D = (Inside > 0.0f ? Outside : Inside) - Round;
+		}
+
+		float Body;
+		if (Sides == 0)
+		{
+			// a dome: lit from the upper left, light gathering at its lower right as it does in a real cabochon
+			const float Lit = 0.5f + 0.5f * FVector2f::DotProduct(P / 0.52f, ToLight);
+			const FVector2f G((P.X - 0.12f) / 0.30f, (P.Y - 0.24f) / 0.16f);
+			Body = 0.34f + 0.62f * SmoothStep01(0.0f, 1.0f, Lit) + 0.40f * FMath::Exp(-G.SizeSquared());
+		}
+		else
+		{
+			// cut facets round a flat table, with a thin bright line where they meet
+			Body = FMath::Lerp(0.30f + 0.72f * FacetLight, 0.82f, SmoothStep01(-0.27f, -0.33f, D)) + 0.10f * FMath::Exp(-FMath::Square((D + 0.30f) / 0.035f));
+		}
+		// darker parts keep a deep colour instead of greying
+		const FLinearColor Base = TD::SlotColor(Slot);
+		const float Depth = 1.0f + 0.7f * FMath::Clamp(1.0f - Body, 0.0f, 1.0f);
+		FLinearColor Gem(FMath::Pow(Base.R, Depth) * Body, FMath::Pow(Base.G, Depth) * Body, FMath::Pow(Base.B, Depth) * Body);
+		const FVector2f H(P.X + 0.17f, P.Y + (Slot == ETDItemSlot::Charm ? 0.02f : 0.26f));
+		const float Glint = 0.85f * FMath::Exp(-FMath::Square((H.X * 0.8f + H.Y * 0.6f) / 0.13f) - FMath::Square((H.Y * 0.8f - H.X * 0.6f) / 0.07f));
+		Gem = FMath::Lerp(Gem.GetClamped(), FLinearColor::White, Glint);
+
+		const float MetalLight = 0.35f + 0.65f * FMath::Clamp(0.5f - 0.5f * (P.X * 0.45f + P.Y * 0.9f) / 0.7f, 0.0f, 1.0f);
+		const FLinearColor Metal = FMath::Lerp(FLinearColor(0.10f, 0.13f, 0.17f), FLinearColor(0.93f, 0.90f, 0.80f), MetalLight);
+
+		// from the back: soft shadow, dark edge, setting, the seam round the stone, the stone
+		FLinearColor C(0.004f, 0.012f, 0.022f, 0.0f);
+		float A = 0.55f * SmoothStep01(0.32f, 0.04f, D);
+		auto Over = [&C, &A, D](const FLinearColor& Color, float Edge, float Opacity)
+		{
+			const float K = Opacity * SmoothStep01(0.02f, -0.02f, D - Edge);
+			const float Sum = K + A * (1.0f - K);
+			if (Sum > 0.0f)
+			{
+				C = FMath::Lerp(C, Color, K / Sum);
+			}
+			A = Sum;
+		};
+		Over(FLinearColor(0.004f, 0.012f, 0.022f), 0.10f, 1.0f);
+		Over(Metal, 0.0f, 1.0f);
+		Over(FLinearColor(0.01f, 0.02f, 0.03f), -0.085f, 0.75f);
+		Over(Gem, -0.11f, 1.0f);
+		C.A = A;
+		return C;
+	}
+
 	/** The bubble's colour at a texel of its 64 texel tile (see BubbleTexture) */
 	FLinearColor PaintBubble(float X, float Y)
 	{
@@ -478,6 +559,18 @@ namespace
 		return Texture;
 	}
 
+	/** An item's slot marker (see PaintSlotJewel) */
+	UTexture2D* SlotJewelTexture(ETDItemSlot Slot)
+	{
+		static UTexture2D* Textures[(int32)ETDItemSlot::Count] = {};
+		UTexture2D*& Texture = Textures[(int32)Slot];
+		if (!Texture)
+		{
+			Texture = MakePaintedTexture(64, [Slot](float X, float Y) { return PaintSlotJewel(Slot, X, Y); }, TEXT("TDHUDSlotJewel"));
+		}
+		return Texture;
+	}
+
 	/** A soap-clear bubble: a faint tinted body, a thin rim brighter on the lit side, a curved glint and a small back reflection.
 	 *  Near white: the draw colour tints it. */
 	UTexture2D* BubbleTexture()
@@ -507,6 +600,7 @@ namespace
 	enum EAtlasKey : int32
 	{
 		AtlasWhite = 1, AtlasFill, AtlasGlow, AtlasPearl, AtlasBubble, AtlasWaveLine, AtlasWaveFilled,
+		AtlasJewel,	// and one per item slot after it
 		AtlasRingBase = 1000, AtlasRimBase = 2000, AtlasLipBase = 3000
 	};
 
@@ -557,6 +651,10 @@ namespace
 		else if (Key == AtlasBubble)
 		{
 			Image.Texels = PaintPremultiplied(64, [](float X, float Y) { return PaintBubble(X, Y); });
+		}
+		else if (Key >= AtlasJewel && Key < AtlasJewel + (int32)ETDItemSlot::Count)
+		{
+			Image.Texels = PaintPremultiplied(64, [Key](float X, float Y) { return PaintSlotJewel((ETDItemSlot)(Key - AtlasJewel), X, Y); });
 		}
 		else if (Key == AtlasWaveLine || Key == AtlasWaveFilled)
 		{
@@ -1329,7 +1427,8 @@ void ATDHUD::FramedPanel(const FBox2D& Rect, const FLinearColor& Edge)
 	// a nacre rim and light caught just inside the edge (no corner pearls: the user removed them)
 	NacreRim(Rect, Edge, R, 2.4f * S);
 	RoundFrame(Rect.ExpandBy(-3.0f * S), WithAlpha(FMath::Lerp(Edge, FLinearColor::White, 0.3f), 0.06f), FMath::Max(1.0f, R - 3.0f * S), 6.0f * S);
-	PanelDecor(Rect, Edge);
+	// the panels on the left and on the right each have their own starfish
+	PanelDecor(Rect, Edge, Rect.GetCenter().X < Canvas->SizeX * 0.5f ? ETDDecorIcon::SunStar : ETDDecorIcon::CushionStar);
 }
 
 void ATDHUD::WaveStrip(float X0, float X1, float Y, float Height, bool bFilled, const FLinearColor& Color, float Phase)
@@ -1426,9 +1525,9 @@ void ATDHUD::Bubble(const FVector2D& Center, float Radius, const FLinearColor& T
 	}
 }
 
-void ATDHUD::Starfish(const FVector2D& Center, float Radius, float AngleDeg, const FLinearColor& Color)
+void ATDHUD::Starfish(const FVector2D& Center, float Radius, float AngleDeg, const FLinearColor& Color, ETDDecorIcon Star)
 {
-	if (UTexture2D* Texture = TDIcons::Decor(ETDDecorIcon::Starfish))
+	if (UTexture2D* Texture = TDIcons::Decor(Star))
 	{
 		// the painted sea star fills about 0.86 of its tile
 		const float Size = Radius * 2.3f;
@@ -1613,7 +1712,7 @@ float ATDHUD::WrappedTextCentered(const FString& InText, float CX, float Y, floa
 	return Lines.Num() * LineH;
 }
 
-void ATDHUD::PanelDecor(const FBox2D& Rect, const FLinearColor& Tint)
+void ATDHUD::PanelDecor(const FBox2D& Rect, const FLinearColor& Tint, ETDDecorIcon Star)
 {
 	// short panels (the top clusters, the next-wave card) have no spare padding for it
 	const float S = UIScale;
@@ -1643,7 +1742,7 @@ void ATDHUD::PanelDecor(const FBox2D& Rect, const FLinearColor& Tint)
 	if (bCorals)
 	{
 		const float Sway = (float)FMath::Sin(Now() * 0.22 + Rect.Min.X * 0.01) * 5.0f;
-		Starfish(FVector2D(Rect.Min.X + 5.0f * S, Rect.Max.Y - 3.0f * S), 9.0f * S, -14.0f + Sway, FLinearColor(1.0f, 0.5f, 0.34f, 0.92f));
+		Starfish(FVector2D(Rect.Min.X + 5.0f * S, Rect.Max.Y - 3.0f * S), 9.0f * S, -14.0f + Sway, FLinearColor(1.0f, 0.5f, 0.34f, 0.92f), Star);
 		Scallop(FVector2D(Rect.Min.X + 22.0f * S, Rect.Max.Y + 4.0f * S), 7.0f * S, FLinearColor(1.0f, 0.78f, 0.58f, 0.9f));
 		// a coral sprig growing up beside them, as in the painted preview
 		CoralSprig(FVector2D(Rect.Min.X + 34.0f * S, Rect.Max.Y + 1.0f * S), 15.0f * S, FLinearColor(1.0f, 0.45f, 0.55f, 0.95f));
@@ -2120,23 +2219,6 @@ float ATDHUD::PearlAmount(const FString& Amount, float X, float Y, float Size, b
 	return IconW + Gap + TextW;
 }
 
-float ATDHUD::KeyCap(const FString& Key, float X, float Y, bool bOnLight)
-{
-	if (Key.IsEmpty())
-	{
-		return 0.0f;
-	}
-	const float S = UIScale;
-	const FVector2D Extent = MeasureText(Key, SizeCaption);
-	const float H = 20.0f * S;
-	const float W = FMath::Max(H, Extent.X + 10.0f * S);
-	const FBox2D Cap(FVector2D(X, Y - H * 0.5f), FVector2D(X + W, Y + H * 0.5f));
-	RoundFill(Cap, bOnLight ? FLinearColor(0.1f, 0.04f, 0.0f, 0.14f) : FLinearColor(0.286f, 0.714f, 1.0f, 0.10f), 5.0f * S);
-	RoundFrame(Cap, bOnLight ? FLinearColor(0.1f, 0.04f, 0.0f, 0.3f) : WithAlpha(PanelEdge, 0.3f), 5.0f * S, 1.0f);
-	Text(Key, Cap.GetCenter().X, Cap.GetCenter().Y, bOnLight ? DarkText : DimText, SizeCaption, true, true);
-	return W;
-}
-
 void ATDHUD::Switch(const FBox2D& Rect, bool bOn)
 {
 	const float R = Rect.GetSize().Y * 0.5f;
@@ -2252,64 +2334,22 @@ void ATDHUD::ItemTile(const FBox2D& Rect, const FTDItem* Item, EButton Id, int32
 		Canvas->DrawItem(Gems);
 	}
 
-	// slot badge in the bottom left corner: a coloured shape per slot (Shell cyan circle, Pearl pink diamond, Charm lime triangle),
-	// ringed in dark so it stands off the icon; shape and colour both differ, so it reads without relying on colour alone
-	if (Id == EButton::StorageItem)
+	// slot marker in the bottom left corner: a small jewel per slot (Shell cyan circle, Pearl pink diamond, Charm lime triangle);
+	// shape and colour both differ, so it reads without relying on colour alone
+	if (Id == EButton::StorageItem && Canvas)
 	{
 		const float S = UIScale;
-		const float B = FMath::Max(11.0f, 15.0f * S);
-		const FVector2D C(Rect.Min.X + 3.0f * S + B * 0.5f, Rect.Max.Y - 3.0f * S - B * 0.5f);
-		const FLinearColor Dark(0.02f, 0.05f, 0.08f, 0.95f);
-		const float Ring = FMath::Max(1.5f, 1.8f * S);	// the same width of dark setting round every shape
-		// a convex polygon (3 or 4 corners) as a triangle fan around its centre; drawn for every stored item each frame, so no heap use
-		using FCorners = TArray<FVector2D, TInlineAllocator<4>>;
-		auto Poly = [this, C](const FCorners& Points, const FLinearColor& Color)
+		const float B = FMath::RoundToFloat(FMath::Max(17.0f, 22.0f * S));	// the tile, with the shadow's margin; the jewel fills about two thirds
+		const FVector2D At(FMath::RoundToFloat(Rect.Min.X + 1.0f * S), FMath::RoundToFloat(Rect.Max.Y - 1.0f * S - B));
+		FBox2f Cell;
+		if (HUDAtlas().Cell(AtlasJewel + (int32)Item->Slot, Cell))
 		{
-			TArray<FCanvasUVTri> Tris;
-			Tris.Reserve(Points.Num());
-			for (int32 i = 0; i < Points.Num(); ++i)
-			{
-				FCanvasUVTri& Tri = Tris.AddDefaulted_GetRef();
-				Tri.V0_Pos = C; Tri.V1_Pos = Points[i]; Tri.V2_Pos = Points[(i + 1) % Points.Num()];
-				Tri.V0_Color = Tri.V1_Color = Tri.V2_Color = Color;
-			}
-			FCanvasTriangleItem Fan(Tris, WhiteTriangles(Tris));
-			Fan.BlendMode = SE_BLEND_Translucent;
-			Canvas->DrawItem(Fan);
-		};
-		const FLinearColor SlotCol = TD::SlotColor(Item->Slot);
-		switch (Item->Slot)
-		{
-		case ETDItemSlot::Pearl:
-		{
-			// diamond
-			// all three shapes fill the same box (about 0.95 B tall) on the same centre
-			auto Diamond = [C](float H) { return FCorners{ C + FVector2D(0, -H), C + FVector2D(H, 0), C + FVector2D(0, H), C + FVector2D(-H, 0) }; };
-			Poly(Diamond(B * 0.5f + Ring * 1.414f), Dark);
-			Poly(Diamond(B * 0.5f), SlotCol);
-			break;
+			AtlasRect(Canvas, Cell, At.X, At.Y, B, B, 0.0f, 0.0f, 1.0f, 1.0f, FLinearColor::White);
 		}
-		case ETDItemSlot::Charm:
+		else if (UTexture2D* Texture = SlotJewelTexture(Item->Slot))
 		{
-			// upward triangle around the centre
-			// centred on its box rather than its centroid, so it sits level with the circle and diamond
-			const FVector2D TC = C + FVector2D(0.0f, B * 0.6f * 0.25f);
-			auto Triangle = [TC](float H) { return FCorners{ TC + FVector2D(0, -H), TC + FVector2D(H * 0.866f, H * 0.5f), TC + FVector2D(-H * 0.866f, H * 0.5f) }; };
-			Poly(Triangle(B * 0.6f + Ring * 2.0f), Dark);
-			Poly(Triangle(B * 0.6f), SlotCol);
-			break;
+			DrawTexture(Texture, At.X, At.Y, B, B, 0.0f, 0.0f, 1.0f, 1.0f, FLinearColor::White, BLEND_Translucent);
 		}
-		default:
-		{
-			// circle
-			const FBox2D Dot(C - FVector2D(B * 0.47f), C + FVector2D(B * 0.47f));
-			RoundFill(Dot.ExpandBy(Ring), Dark, B * 0.47f + Ring);
-			RoundFill(Dot, SlotCol, B * 0.47f);
-			break;
-		}
-		}
-		// an enamel cabochon: a glint on its upper left
-		Blob(C + FVector2D(-B * 0.13f, -B * 0.13f), FVector2D(B * 0.24f, B * 0.17f), -35.0f, FLinearColor(1.0f, 1.0f, 1.0f, 0.5f), true);
 	}
 
 	// locked: a small padlock badge in the top right corner
@@ -2991,7 +3031,7 @@ void ATDHUD::DrawDock(ATDGameMode* GameMode, ATDPlayerController* PC)
 	{
 		const double T = Now();
 		const float Sway = (float)FMath::Sin(T * 0.25) * 4.0f;
-		Starfish(FVector2D(DockRect.Min.X + 20.0f * S, DockRect.Min.Y + 1.0f * S), 11.0f * S, 12.0f + Sway, FLinearColor(1.0f, 0.5f, 0.32f, 0.9f));
+		Starfish(FVector2D(DockRect.Min.X + 20.0f * S, DockRect.Min.Y + 1.0f * S), 11.0f * S, 12.0f + Sway, FLinearColor(1.0f, 0.5f, 0.32f, 0.9f), ETDDecorIcon::Starfish);
 		Scallop(FVector2D(DockRect.Max.X - 22.0f * S, DockRect.Min.Y + 4.0f * S), 11.0f * S, FLinearColor(1.0f, 0.8f, 0.62f, 0.85f));
 		CoralSprig(FVector2D(DockRect.Min.X + 38.0f * S, DockRect.Min.Y + 2.0f * S), 17.0f * S, FLinearColor(1.0f, 0.4f, 0.6f, 0.75f));
 		for (int32 i = 0; i < 2; ++i)

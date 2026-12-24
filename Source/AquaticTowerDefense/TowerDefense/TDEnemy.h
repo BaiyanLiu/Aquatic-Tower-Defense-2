@@ -339,17 +339,21 @@ protected:
 
 	int32 BodyPivot = 0;
 	TArray<int32> LimbPivots;
-	/** Which way each limb points at rest, which the kraken's sway keeps */
+	/** Which way each limb points at rest, which the Kraken's sway keeps */
 	TArray<float> LimbYaws;
 	/** Where each limb sits on its parent at rest (the model's pivot offsets) */
 	TArray<FVector> LimbRest;
 
-	/** Where a section of the Megalodon's rear body (or its tail fin) sits in a swing of the tail */
-	FTransform SharkTailPose(int32 Index, float Phase, float Amount) const;
+	/** How each pivot's parts bend (see FTDBend), worked out anew every tick. The solid parts bend in their material; the shell parts
+	 *  ride along on the curve */
+	TArray<FTDBend> PivotBend;
+	/** The middle of each shell part, on its own pivot */
+	TArray<FVector> ShellCentres;
+	/** The way the creature's rear still points: it trails behind the turns, and long bodies curve round after the head */
+	float TrailYaw = 0.0f;
 
-	/** Poses shock eel segment Index on a sideways wave (WavePhase - Index * PhaseStep, amplitude growing towards the tail), turned
-	 *  to follow the wave's curve, and Height above its rest */
-	void PoseEelSegment(int32 Index, float WavePhase, float PhaseStep, float Amplitude, float AmplitudeGrowth, float Height);
+	/** Bends the body along Bend, whose offsets are from the body pivot, and the given limbs with it as if they were one piece */
+	void BendBody(const FTDBend& Bend, std::initializer_list<int32> LimbsAlong = {});
 
 	/** Rest position of the body pivot, which the idle animation bobs around */
 	FVector BodyBase = FVector::ZeroVector;
@@ -385,6 +389,8 @@ protected:
 	FTransform DeathBody = FTransform::Identity;
 	/** Each limb as it was at the moment of death, which the death pose blends out of */
 	TArray<FTransform> DeathLimbs;
+	/** How each pivot was bent at the moment of death */
+	TArray<FTDBend> DeathBends;
 	float FlinchTime = 0.0f;
 	void TickDying(float DeltaTime);
 

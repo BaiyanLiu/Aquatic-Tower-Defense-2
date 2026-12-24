@@ -8,6 +8,8 @@
 #include "TDItems.h"
 #include "TDHUD.generated.h"
 
+enum class ETDDecorIcon : uint8;
+
 class ATDGameMode;
 class ATDPlayerController;
 class ATDTower;
@@ -238,7 +240,7 @@ protected:
 	void FramedPanel(const FBox2D& Rect, const FLinearColor& Edge);
 
 	/** Quiet underwater touches on a tall panel: a slowly drifting wave line along the bottom and a few bubbles in the corner */
-	void PanelDecor(const FBox2D& Rect, const FLinearColor& Tint);
+	void PanelDecor(const FBox2D& Rect, const FLinearColor& Tint, ETDDecorIcon Star);
 
 	/** Slowly animated sea behind the full-screen menus: light shafts, swaying kelp, passing fish and rising bubbles */
 	void DrawSeaBackdrop(float Strength);
@@ -261,8 +263,8 @@ protected:
 	/** Small see-through bubble: faint fill and a thin rim (Alpha scales both) */
 	void Bubble(const FVector2D& Center, float Radius, const FLinearColor& Tint, float Alpha = 1.0f);
 
-	/** Tiny five-armed starfish emblem */
-	void Starfish(const FVector2D& Center, float Radius, float AngleDeg, const FLinearColor& Color);
+	/** Tiny starfish emblem; Star picks the species */
+	void Starfish(const FVector2D& Center, float Radius, float AngleDeg, const FLinearColor& Color, ETDDecorIcon Star);
 
 	/** Tiny scallop shell emblem: a fan of ribs opening upwards from its hinge at Center */
 	void Scallop(const FVector2D& Center, float Radius, const FLinearColor& Color);
@@ -324,9 +326,6 @@ protected:
 
 	/** A pearl icon then Amount in PearlColor (or Color), starting at X, centred on Y; returns its width (draws nothing when bDraw is false) */
 	float PearlAmount(const FString& Amount, float X, float Y, float Size, bool bDraw = true, const FLinearColor& Color = FLinearColor::Transparent);
-
-	/** Small key cap ("I", "Space") starting at X, centred on Y; returns its width */
-	float KeyCap(const FString& Key, float X, float Y, bool bOnLight = false);
 
 	/** On/off switch drawn inside a rectangle */
 	void Switch(const FBox2D& Rect, bool bOn);

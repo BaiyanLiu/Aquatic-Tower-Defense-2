@@ -21,7 +21,7 @@ A maze-building tower defense game set on the seabed, written in C++ on Unreal E
 | ![Items](docs/screenshots/tower-items.jpg) | ![Skills](docs/screenshots/tower-skills.jpg) |
 | ![Ranges](docs/screenshots/ranges.jpg) | ![Boon](docs/screenshots/boon.jpg) |
 | ![Endless](docs/screenshots/endless-abyss.jpg) | ![Controls](docs/screenshots/controls.jpg) |
-| ![Bosses](docs/screenshots/bosses.jpg) | |
+| ![Bosses](docs/screenshots/bosses.jpg) | ![Evolved towers](docs/screenshots/tower-forms.jpg) |
 
 ## Towers
 
@@ -76,16 +76,16 @@ Tests:
 
 ```
 Config/                      Engine, game and input settings
-Content/ATDModels/           Procedural model data
+Content/ATDModels/           Model data and icon pictures
 Content/AquaticTowerDefense/ Level, materials, audio
 Source/AquaticTowerDefense/TowerDefense/
   TDGameMode, TDGrid         Run flow, board and pathfinding
   TDTower, TDEnemy           Towers and creatures
   TDItems, TDRun             Items, skills, boons, mutators, Abyss tiers
-  TDHUD*, TDIcons*           Canvas HUD and code-painted icons
+  TDHUD*, TDIcons*           Canvas HUD and icons
   TDModel*, TDAudio          Mesh building and sound
   TDDevTools, Tests/         Dev commands and automation tests
 Tools/                       Sound and model tools
-Scripts/                     Editor script for the model material
+Scripts/                     Editor script for the model materials
 docs/screenshots/            README images
 ```

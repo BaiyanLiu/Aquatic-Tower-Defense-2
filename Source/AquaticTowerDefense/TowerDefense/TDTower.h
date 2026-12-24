@@ -269,16 +269,17 @@ public:
 	void SetWallLinks(uint8 Mask);
 	uint8 GetWallLinks() const { return WallLinks; }
 
-	/** Builds the meshes the first tower of a game would otherwise build on the spot: this map's platform now, and the sculpted Coral Walls
-	 *  for every straight link pattern in the background (sculpting one takes 100-500 ms) */
+	/** Adds the names of the Coral Wall's sculpted pieces (see TD::GetBakedPropMesh) */
+	static void AddWallPieces(TArray<FString>& BakedProps);
+
+	/** Builds the platform mesh the first tower of a game would otherwise build on the spot */
 	static void PrewarmBoardMeshes();
 
 protected:
 
 	void BuildVisuals();
 
-	/** Shows the wall mesh for WallLinks. A sculpted wall not merged yet is sculpted in the background; meanwhile the wall keeps the mesh it
-	 *  shows, or a new one borrows the nearest finished pattern. */
+	/** Joins the sculpted pieces for WallLinks: a centre and a ridge towards each linked wall */
 	void ShowWallMesh();
 
 	/** Builds the creature on top of the platform: the base model, or its form's model once a form is chosen */
@@ -392,6 +393,10 @@ protected:
 	UPROPERTY()
 	TObjectPtr<USceneComponent> Muzzle3;
 
+	/** The Capacitor Eel's arcs, each turning about its lightning rod's ball */
+	UPROPERTY()
+	TArray<TObjectPtr<USceneComponent>> Arcs;
+
 	/** Fish tail that wags */
 	UPROPERTY()
 	TObjectPtr<USceneComponent> Tail;
@@ -399,6 +404,10 @@ protected:
 	/** The Twin Archers' second tail, which wags out of step with the first */
 	UPROPERTY()
 	TObjectPtr<USceneComponent> Tail2;
+
+	/** The Archer School's third tail */
+	UPROPERTY()
+	TObjectPtr<USceneComponent> Tail3;
 
 	/** Octopus arms that take turns throwing, and how far through its throw each one is */
 	UPROPERTY()
