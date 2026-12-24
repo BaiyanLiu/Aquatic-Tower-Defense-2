@@ -173,12 +173,14 @@ protected:
 	/** Pooled range indicators (components are owned by this actor) */
 	struct FRangeIndicator
 	{
-		UInstancedStaticMeshComponent* Ring = nullptr;
-		UStaticMeshComponent* Disc = nullptr;
+		UStaticMeshComponent* Ring = nullptr;
 		UMaterialInstanceDynamic* RingMat = nullptr;
-		UMaterialInstanceDynamic* DiscMat = nullptr;
 		FVector Center = FVector(1e9);
 		float Radius = -1.0f;
+		/** The radius on screen, which glides to Radius */
+		float ShownRadius = 0.0f;
+		/** The placement ghost's or the selected tower's, rather than one of all the ranges shown together */
+		bool bMain = false;
 		FLinearColor Color = FLinearColor::Transparent;
 		bool bVisible = false;
 	};
@@ -194,6 +196,10 @@ protected:
 	float TintRadius = -1.0f;
 
 	FRangeIndicator& GetIndicator(int32 Index);
+	void ShowIndicator(FRangeIndicator& Ind);
+
+	/** Runs the selection and range markers' motion, in real seconds */
+	float MarkerTime = 0.0f;
 	UMaterialInterface* RangeMaterial() const;
 
 	UPROPERTY()
@@ -209,11 +215,11 @@ protected:
 	UPROPERTY()
 	TObjectPtr<USceneComponent> SelectionPointer;
 
-	/** How high the pointer hovers over the selected tile: just above the tower's top, rising quickly and settling slowly */
+	/** How high the pointer hovers over the selected tile, gliding to GetPointerHeight */
 	float SelectionPointerHeight = 0.0f;
 
-	/** The top of the selected tower's visible parts, above its tile (0 when there is no tower) */
-	float GetSelectedTowerTop() const;
+	/** Where the pointer belongs: clear of the selected tower's top, its attack motion included, so it holds still while the tower moves */
+	float GetPointerHeight() const;
 
 	FIntPoint SelectedCell = FIntPoint(-1, -1);
 

@@ -44,7 +44,7 @@ namespace
 	// (10-99 and 9000-9199 held the plain pips and badges before the low detail look was removed)
 	constexpr uint64 DetailedPipsKeyBase = 9200;	// the pips set in bezels, clear of the enemies' shadow blob (200)
 	constexpr uint64 DetailedFormBadgeKeyBase = 9300;	// + form (1 or 2) + 10 x advanced form (1 or 2)
-	constexpr uint64 DetailedMasteryKeyBase = 9400;	// + mastery rank (1-4)
+	constexpr uint64 DetailedMasteryKeyBase = 9400;	// + mastery rank (1-5)
 
 	static_assert((int32)ETDModel::AcidVentBlack - (int32)ETDModel::ArcherfishTwin + 1 == ((int32)ETDTowerType::AcidVent - (int32)ETDTowerType::Archerfish + 1) * TD::FormsPerTower,
 		"two form models per tower, in tower order");
@@ -595,6 +595,113 @@ void ATDTower::BuildTowerModel()
 	{
 		AnimBase = AnimPivot->GetRelativeLocation();
 	}
+	if (!bGhost)
+	{
+		MeasureModelTops();
+	}
+}
+
+float ATDTower::MeasureTop() const
+{
+	// the drawn parts only: shadow copies are hidden in game, and badges or pips that are switched off don't count
+	float Top = 0.0f;
+	TInlineComponentArray<UPrimitiveComponent*> Comps(this);
+	for (const UPrimitiveComponent* Comp : Comps)
+	{
+		if (Comp && Comp->IsRegistered() && Comp->IsVisible() && !Comp->bHiddenInGame)
+		{
+			Top = FMath::Max(Top, (float)(Comp->Bounds.GetBox().Max.Z - GetActorLocation().Z));
+		}
+	}
+	return Top;
+}
+
+void ATDTower::GetModelTops(float& OutRest, float& OutMotion) const
+{
+	// a wall never moves, and its pieces change with its neighbours
+	OutRest = ModelBase ? ModelRestTop : MeasureTop();
+	OutMotion = ModelBase ? ModelMotionTop : OutRest;
+}
+
+void ATDTower::MeasureModelTops()
+{
+	ModelRestTop = ModelMotionTop = MeasureTop();
+	auto Sample = [this]() { ModelMotionTop = FMath::Max(ModelMotionTop, MeasureTop()); };
+
+	// smoke at its fullest, just before it thins away
+	for (int32 i = 0; i < Puffs.Num(); ++i)
+	{
+		const FVector Rest = Puffs[i]->GetRelativeScale3D();
+		Puffs[i]->SetRelativeLocation(PuffBases[i] + FVector(0, 0, 0.8f * (i < VentMainPuffs ? 74.0f : 30.0f)));
+		Puffs[i]->SetRelativeScale3D(FVector(2.0f));
+		Sample();
+		Puffs[i]->SetRelativeLocation(PuffBases[i]);
+		Puffs[i]->SetRelativeScale3D(Rest);
+	}
+	if (!AnimPivot)
+	{
+		return;
+	}
+
+	// holds the model in the highest poses Tick gives it, one after another (keep these in step with the motion there)
+	const FTransform PivotRest = AnimPivot->GetRelativeTransform();
+	float Lift = 1.5f;
+	FVector Scale = FVector::OneVector;
+	float Lean = 0.0f;			// degrees, for the whole body
+	float TailSwing = 0.0f;		// degrees of pitch either way
+	float FinSwing = 0.0f;		// degrees of roll either way
+	switch (Type)
+	{
+	case ETDTowerType::Jelly:		Lift = 11.0f; Scale = FVector(0.85f, 0.85f, 1.18f); break;
+	case ETDTowerType::Puffer:		Scale = FVector(1.43f); break;
+	case ETDTowerType::Lionfish:	Scale = FVector(1.18f); FinSwing = 5.0f; break;
+	case ETDTowerType::Eel:			Scale = FVector(1.0f, 1.0f, 1.18f); Lean = 4.0f; break;
+	case ETDTowerType::Humpback:	Lift = 7.0f; Scale = FVector(1.05f); TailSwing = 21.0f; FinSwing = 26.0f; break;
+	case ETDTowerType::Archerfish:	Lean = 11.5f; break;
+	case ETDTowerType::Mantis:		TailSwing = 16.0f; FinSwing = 17.0f; break;
+	case ETDTowerType::Thresher:	TailSwing = (ModelForm == 2 || Adv == ETDAdvForm::Cyclone) ? 55.0f : 22.0f; FinSwing = 13.0f; break;
+	default:						break;
+	}
+
+	auto Swing = [&Sample](USceneComponent* Part, const FQuat& A, const FQuat& B)
+	{
+		const FQuat Rest = Part->GetRelativeRotation().Quaternion();
+		Part->SetRelativeRotation(A);
+		Sample();
+		Part->SetRelativeRotation(B);
+		Sample();
+		Part->SetRelativeRotation(Rest);
+	};
+	auto Roll = [](float Degrees) { return FQuat(FVector::XAxisVector, FMath::DegreesToRadians(Degrees)); };
+	auto Pitch = [](float Degrees) { return FQuat(FVector::YAxisVector, FMath::DegreesToRadians(Degrees)); };
+
+	AnimPivot->SetRelativeLocation(PivotRest.GetLocation() + FVector(0, 0, Lift));
+	AnimPivot->SetRelativeScale3D(PivotRest.GetScale3D() * Scale);
+	Sample();
+	if (Lean > 0.0f)
+	{
+		Swing(AnimPivot, PivotRest.GetRotation() * Pitch(Lean), PivotRest.GetRotation() * Pitch(-Lean));
+	}
+	if (Tail && TailSwing > 0.0f)
+	{
+		Swing(Tail, Pitch(TailSwing), Pitch(-TailSwing));
+	}
+	if (FinSwing > 0.0f)
+	{
+		for (USceneComponent* Fin : Tentacles)
+		{
+			Swing(Fin, Roll(FinSwing), Roll(-FinSwing));
+		}
+	}
+	for (USceneComponent* Thrower : Throwers)
+	{
+		Swing(Thrower, Pitch(78.5f), Pitch(-30.0f));
+	}
+	for (USceneComponent* Club : Clubs)
+	{
+		Swing(Club, Pitch(35.0f), Pitch(-53.0f));
+	}
+	AnimPivot->SetRelativeTransform(PivotRest);
 }
 
 void ATDTower::FaceEntrance(const FIntPoint& InCell)
@@ -781,10 +888,244 @@ void ATDTower::AddWallPieces(TArray<FString>& BakedProps)
 	Add(WallCorners);
 }
 
+namespace
+{
+	/** The level pips: one per tier along the front rim of the platform */
+	TArray<FTDMergedPart> PipParts(int32 Tiers)
+	{
+		TArray<FTDMergedPart> Parts;
+		auto Add = [&Parts](ETDShape Shape, const FVector& At, const FVector& Size, const FLinearColor& Color, ETDSurface Surface)
+		{
+			FTDMergedPart& Part = Parts.AddDefaulted_GetRef();
+			Part.Shape = Shape;
+			Part.Location = At;
+			Part.Size = Size;
+			Part.Color = Color;
+			Part.Surface = Surface;
+			Part.bDetailed = true;
+		};
+		for (int32 i = 0; i < Tiers; ++i)
+		{
+			// a polished gold pearl seated in a dark bezel ringed with tiny beads
+			const float Angle = 180.0f + (i - (PipCount - 1) * 0.5f) * 15.0f;
+			const FVector At = FRotator(0, Angle, 0).RotateVector(FVector(40, 0, PlinthHeight + 2.0f));
+			Add(ETDShape::Sphere, At, FVector(8.5f, 8.5f, 7.5f), FLinearColor(1.0f, 0.8f, 0.25f), ETDSurface::Brass);
+			Add(ETDShape::Cylinder, At - FVector(0, 0, 2.0f), FVector(12.0f, 12.0f, 3.0f), FLinearColor(0.12f, 0.1f, 0.08f), ETDSurface::Metal);
+			for (int32 b = 0; b < 8; ++b)
+			{
+				Add(ETDShape::Sphere, At + FRotator(0, 45.0f * b, 0).RotateVector(FVector(6.2f, 0, -0.8f)), FVector(2.0f), FLinearColor(0.9f, 0.7f, 0.3f), ETDSurface::Brass);
+			}
+		}
+		return Parts;
+	}
+
+	/** The badge of a form (1 or 2) and its advanced form (0 for none) */
+	TArray<FTDMergedPart> FormBadgeParts(int32 Form, int32 AdvancedForm)
+	{
+		// a glowing band around the platform and a gem on its back rim, in the form's colour
+		const FLinearColor Color = TD::FormColor(Form);
+		TArray<FTDMergedPart> Parts;
+		FTDMergedPart& Band = Parts.AddDefaulted_GetRef();
+		Band.Shape = ETDShape::Cylinder;
+		Band.Mat = ETDPartMaterial::Glow;
+		Band.Location = FVector(0, 0, PlinthHeight - 9.0f);
+		Band.Size = FVector(92.0f, 92.0f, 4.0f);
+		Band.Color = Color;
+		FTDMergedPart& Gem = Parts.AddDefaulted_GetRef();
+		Gem.Shape = ETDShape::Sphere;
+		Gem.Mat = ETDPartMaterial::Glow;
+		Gem.Location = FVector(-40.0f, 0.0f, PlinthHeight + 8.0f);
+		Gem.Size = FVector(11.0f, 11.0f, 17.0f);
+		Gem.Color = Color;
+		{
+			// the gem cut into facets and held in a gold setting with four prongs; gold studs along the glowing band
+			const FVector GemAt = Gem.Location;
+			for (int32 f = 0; f < 6; ++f)
+			{
+				FTDMergedPart& Facet = Parts.AddDefaulted_GetRef();
+				Facet.Shape = ETDShape::Cube;
+				Facet.Mat = ETDPartMaterial::Glow;
+				Facet.Location = GemAt + FRotator(0, 60.0f * f, 0).RotateVector(FVector(3.2f, 0, 0));
+				Facet.Rotation = FRotator(0, 60.0f * f, 0).Quaternion();
+				Facet.Size = FVector(1.2f, 5.5f, 13.0f);
+				Facet.Color = FMath::Lerp(Color, FLinearColor::White, 0.35f);
+			}
+			FTDMergedPart& Cup = Parts.AddDefaulted_GetRef();
+			Cup.Shape = ETDShape::Cylinder;
+			Cup.Location = GemAt - FVector(0, 0, 8.0f);
+			Cup.Size = FVector(13.0f, 13.0f, 4.0f);
+			Cup.Color = FLinearColor(0.85f, 0.65f, 0.28f);
+			Cup.Surface = ETDSurface::Brass;
+			for (int32 k = 0; k < 4; ++k)
+			{
+				FTDMergedPart& Prong = Parts.AddDefaulted_GetRef();
+				Prong.Shape = ETDShape::Cylinder;
+				Prong.Location = GemAt + FRotator(0, 45.0f + 90.0f * k, 0).RotateVector(FVector(5.2f, 0, -3.0f));
+				Prong.Rotation = (FRotator(0, 45.0f + 90.0f * k, 0).Quaternion() * FRotator(-14.0f, 0, 0).Quaternion());
+				Prong.Size = FVector(1.6f, 1.6f, 9.0f);
+				Prong.Color = FLinearColor(0.9f, 0.72f, 0.32f);
+				Prong.Surface = ETDSurface::Brass;
+			}
+			for (int32 k = 0; k < 16; ++k)
+			{
+				FTDMergedPart& Stud = Parts.AddDefaulted_GetRef();
+				Stud.Shape = ETDShape::Sphere;
+				Stud.Location = FRotator(0, 22.5f * k + 11.25f, 0).RotateVector(FVector(46.5f, 0, PlinthHeight - 9.0f));
+				Stud.Size = FVector(3.0f, 3.0f, 3.0f);
+				Stud.Color = FLinearColor(0.9f, 0.72f, 0.32f);
+				Stud.Surface = ETDSurface::Brass;
+			}
+		}
+
+		if (AdvancedForm != 0)
+		{
+			// an advanced form adds a smaller gem either side of the first, in the advanced form's shade of the form colour
+			const FLinearColor Shade = FMath::Lerp(Color, AdvancedForm == 1 ? FLinearColor::White : FLinearColor(0.05f, 0.05f, 0.2f), 0.3f);
+			for (int32 Side = -1; Side <= 1; Side += 2)
+			{
+				const FVector At = FRotator(0, 180.0f + Side * 24.0f, 0).RotateVector(FVector(40.5f, 0, 0)) + FVector(0, 0, PlinthHeight + 4.0f);
+				FTDMergedPart& Small = Parts.AddDefaulted_GetRef();
+				Small.Shape = ETDShape::Sphere;
+				Small.Mat = ETDPartMaterial::Glow;
+				Small.Location = At;
+				Small.Size = FVector(7.0f, 7.0f, 11.0f);
+				Small.Color = Shade;
+				FTDMergedPart& Seat = Parts.AddDefaulted_GetRef();
+				Seat.Shape = ETDShape::Cylinder;
+				Seat.Location = At - FVector(0, 0, 5.5f);
+				Seat.Size = FVector(9.0f, 9.0f, 3.0f);
+				Seat.Color = FLinearColor(0.85f, 0.65f, 0.28f);
+				Seat.Surface = ETDSurface::Brass;
+			}
+		}
+
+		for (FTDMergedPart& Part : Parts)
+		{
+			Part.bDetailed = true;
+		}
+		return Parts;
+	}
+
+	uint64 FormBadgeKey(int32 Form, int32 AdvancedForm)
+	{
+		return TD::MakeMergedKey(DetailedFormBadgeKeyBase + Form + 10 * AdvancedForm);
+	}
+
+	/** The trim of a mastery rank (1 and up) */
+	TArray<FTDMergedPart> MasteryTrimParts(int32 Rank)
+	{
+		// metal bands round the plinth, each with a glowing line of the rank's colour, covering more of its side with every rank: one band to
+		// about half way up on Bronze, two to three quarters on Silver, three up to the rim on Gold and Abyssal. Leviathan has its
+		// own outline: glowing crystal spikes round a deep red base. Abyssal and Leviathan shine softly on the floor. The form badge's
+		// gems on top of the plinth stay clear of the trim, and the colours are clear of the teal and violet forms.
+		const FLinearColor Color = TD::MasteryColor(Rank);
+		const FLinearColor Bright = FMath::Lerp(Color, FLinearColor::White, 0.15f);
+		const bool bLeviathan = Rank >= 5;
+		const ETDPartMaterial BandMat = bLeviathan ? ETDPartMaterial::Glow : ETDPartMaterial::Lit;
+		TArray<FTDMergedPart> Parts;
+		auto Add = [&Parts](ETDShape Shape, ETDPartMaterial Mat, const FVector& At, const FVector& Size, const FLinearColor& PartColor) -> FTDMergedPart&
+		{
+			FTDMergedPart& Part = Parts.AddDefaulted_GetRef();
+			Part.Shape = Shape;
+			Part.Mat = Mat;
+			Part.Location = At;
+			Part.Size = Size;
+			Part.Color = PartColor;
+			return Part;
+		};
+		auto Ring = [&Add](ETDPartMaterial Mat, float Z, float Diameter, float Height, const FLinearColor& PartColor) -> FTDMergedPart&
+		{
+			return Add(ETDShape::Cylinder, Mat, FVector(0, 0, Z), FVector(Diameter, Diameter, Height), PartColor);
+		};
+
+		// a dark seat behind the bands, so they read on pale sandstone as well as on basalt
+		const float SeatTop = Rank >= 3 ? 32.0f : (Rank == 2 ? 25.5f : 16.5f);
+		Ring(ETDPartMaterial::Lit, SeatTop * 0.5f + 0.25f, 99.0f, SeatTop - 0.5f, bLeviathan ? FLinearColor(0.16f, 0.005f, 0.02f) : FLinearColor(0.04f, 0.05f, 0.06f));
+		auto Band = [&Ring, &Color, &Bright, BandMat](float Z, float Diameter, float Height)
+		{
+			FTDMergedPart& Metal = Ring(BandMat, Z, Diameter, Height, Color);
+			if (BandMat == ETDPartMaterial::Lit)
+			{
+				Metal.Surface = ETDSurface::Brass;
+			}
+			Ring(ETDPartMaterial::Glow, Z, Diameter + 1.0f, Height * 0.4f, Bright);
+		};
+		if (Rank >= 3)
+		{
+			Band(6.0f, 101.0f, 10.0f);
+			if (!bLeviathan)
+			{
+				Band(17.5f, 100.0f, 5.0f);
+			}
+			Band(27.5f, 100.0f, 7.0f);
+		}
+		else if (Rank == 2)
+		{
+			Band(7.0f, 101.0f, 12.0f);
+			Band(20.5f, 100.0f, 8.0f);
+		}
+		else
+		{
+			Band(8.0f, 101.0f, 13.0f);
+		}
+
+		// a row of glowing beads round the top band
+		for (int32 k = 0; k < 32; ++k)
+		{
+			Add(ETDShape::Sphere, ETDPartMaterial::Glow, FRotator(0, 11.25f * k, 0).RotateVector(FVector(49.6f, 0, SeatTop)), FVector(3.2f), Bright);
+		}
+
+		if (bLeviathan)
+		{
+			// crystal spikes, tall and short in turn, leaning out a little, each with a pale core on its outer face. They end at the
+			// plinth's rim, clear of the model and of the form badge's gems.
+			constexpr int32 Spikes = 32;
+			for (int32 i = 0; i < Spikes; ++i)
+			{
+				const float Yaw = 360.0f * i / Spikes;
+				const bool bTall = i % 2 == 0;
+				const float Height = bTall ? 33.0f : 18.0f;
+				const float Width = bTall ? 8.5f : 6.5f;
+				const FQuat Lean = FRotator(0, Yaw, 0).Quaternion() * FRotator(-9.0f, 0, 0).Quaternion();
+				const FVector Foot = FRotator(0, Yaw, 0).RotateVector(FVector(49.0f, 0, 1.0f));
+				Add(ETDShape::Cone, ETDPartMaterial::Glow, Foot + Lean.RotateVector(FVector(0, 0, Height * 0.5f)), FVector(Width, Width, Height), Color).Rotation = Lean;
+				Add(ETDShape::Cone, ETDPartMaterial::Glow, Foot + Lean.RotateVector(FVector(Width * 0.3f, 0, Height * 0.42f)), FVector(Width * 0.55f, Width * 0.55f, Height * 0.8f),
+					FLinearColor(1.0f, 0.68f, 0.55f)).Rotation = Lean;
+			}
+		}
+		if (Rank >= 4)
+		{
+			// light on the floor, fading outwards in steps (crimson stands out more on the teal floor, so it gets less)
+			for (int32 i = 0; i < 4; ++i)
+			{
+				Ring(ETDPartMaterial::Glass, 0.8f + 0.2f * i, 134.0f - 8.0f * i, 0.2f, FLinearColor(Color.R, Color.G, Color.B, bLeviathan ? 0.07f : 0.09f));
+			}
+		}
+		return Parts;
+	}
+}
+
 void ATDTower::PrewarmBoardMeshes()
 {
 	TD::PrewarmShadowMesh(PlatformMesh(false));
 	PlatformMesh(true);
+
+	// the pips, badges and trims are made ready in the background (merging a trim on the spot stops the game for 25 to 45 ms)
+	for (int32 Tiers = 1; Tiers <= PipCount; ++Tiers)
+	{
+		TD::RequestMergedMeshAsync(TD::MakeMergedKey(DetailedPipsKeyBase + Tiers), PipParts(Tiers));
+	}
+	for (int32 BadgeForm = 1; BadgeForm <= TD::FormsPerTower; ++BadgeForm)
+	{
+		for (int32 Advanced = 0; Advanced <= TD::FormsPerTower; ++Advanced)
+		{
+			TD::RequestMergedMeshAsync(FormBadgeKey(BadgeForm, Advanced), FormBadgeParts(BadgeForm, Advanced));
+		}
+	}
+	for (int32 Rank = 1; Rank <= TD::MasteryRankCount; ++Rank)
+	{
+		TD::RequestDetailedMeshAsync(DetailedMasteryKeyBase + Rank, MasteryTrimParts(Rank));
+	}
 }
 
 void ATDTower::UpdateLevelPips()
@@ -798,46 +1139,7 @@ void ATDTower::UpdateLevelPips()
 	}
 	ShownPips = Tiers;
 
-	TArray<FTDMergedPart> Parts;
-	for (int32 i = 0; i < Tiers; ++i)
-	{
-		const float Angle = 180.0f + (i - (PipCount - 1) * 0.5f) * 15.0f;
-		FTDMergedPart& Pip = Parts.AddDefaulted_GetRef();
-		Pip.Shape = ETDShape::Sphere;
-		Pip.Location = FRotator(0, Angle, 0).RotateVector(FVector(40, 0, PlinthHeight + 2.0f));
-		Pip.Size = FVector(9, 9, 9);
-		Pip.Color = FLinearColor(1.0f, 0.8f, 0.25f);
-	}
-	{
-		// each pip a polished gold pearl seated in a dark bezel ringed with tiny beads
-		const int32 Count = Parts.Num();
-		for (int32 i = 0; i < Count; ++i)
-		{
-			const FVector At = Parts[i].Location;
-			Parts[i].Size = FVector(8.5f, 8.5f, 7.5f);
-			Parts[i].Surface = ETDSurface::Brass;
-			FTDMergedPart& Bezel = Parts.AddDefaulted_GetRef();
-			Bezel.Shape = ETDShape::Cylinder;
-			Bezel.Location = At - FVector(0, 0, 2.0f);
-			Bezel.Size = FVector(12.0f, 12.0f, 3.0f);
-			Bezel.Color = FLinearColor(0.12f, 0.1f, 0.08f);
-			Bezel.Surface = ETDSurface::Metal;
-			for (int32 b = 0; b < 8; ++b)
-			{
-				FTDMergedPart& Bead = Parts.AddDefaulted_GetRef();
-				Bead.Shape = ETDShape::Sphere;
-				Bead.Location = At + FRotator(0, 45.0f * b, 0).RotateVector(FVector(6.2f, 0, -0.8f));
-				Bead.Size = FVector(2.0f, 2.0f, 2.0f);
-				Bead.Color = FLinearColor(0.9f, 0.7f, 0.3f);
-				Bead.Surface = ETDSurface::Brass;
-			}
-		}
-	}
-	for (FTDMergedPart& Part : Parts)
-	{
-		Part.bDetailed = true;
-	}
-	const FTDMergedMesh& Merged = TD::GetMergedMesh(TD::MakeMergedKey(DetailedPipsKeyBase + Tiers), Parts);
+	const FTDMergedMesh& Merged = TD::GetMergedMesh(TD::MakeMergedKey(DetailedPipsKeyBase + Tiers), PipParts(Tiers));
 	if (LevelPips)
 	{
 		LevelPips->SetStaticMesh(Merged.Mesh);
@@ -1432,88 +1734,7 @@ void ATDTower::UpdateFormBadge()
 		return;
 	}
 
-	// a glowing band around the platform and a gem on its back rim, in the form's colour
-	const FLinearColor Color = TD::FormColor(Form);
-	TArray<FTDMergedPart> Parts;
-	FTDMergedPart& Band = Parts.AddDefaulted_GetRef();
-	Band.Shape = ETDShape::Cylinder;
-	Band.Mat = ETDPartMaterial::Glow;
-	Band.Location = FVector(0, 0, PlinthHeight - 9.0f);
-	Band.Size = FVector(92.0f, 92.0f, 4.0f);
-	Band.Color = Color;
-	FTDMergedPart& Gem = Parts.AddDefaulted_GetRef();
-	Gem.Shape = ETDShape::Sphere;
-	Gem.Mat = ETDPartMaterial::Glow;
-	Gem.Location = FVector(-40.0f, 0.0f, PlinthHeight + 8.0f);
-	Gem.Size = FVector(11.0f, 11.0f, 17.0f);
-	Gem.Color = Color;
-	{
-		// the gem cut into facets and held in a gold setting with four prongs; gold studs along the glowing band
-		const FVector GemAt = Gem.Location;
-		for (int32 f = 0; f < 6; ++f)
-		{
-			FTDMergedPart& Facet = Parts.AddDefaulted_GetRef();
-			Facet.Shape = ETDShape::Cube;
-			Facet.Mat = ETDPartMaterial::Glow;
-			Facet.Location = GemAt + FRotator(0, 60.0f * f, 0).RotateVector(FVector(3.2f, 0, 0));
-			Facet.Rotation = FRotator(0, 60.0f * f, 0).Quaternion();
-			Facet.Size = FVector(1.2f, 5.5f, 13.0f);
-			Facet.Color = FMath::Lerp(Color, FLinearColor::White, 0.35f);
-		}
-		FTDMergedPart& Cup = Parts.AddDefaulted_GetRef();
-		Cup.Shape = ETDShape::Cylinder;
-		Cup.Location = GemAt - FVector(0, 0, 8.0f);
-		Cup.Size = FVector(13.0f, 13.0f, 4.0f);
-		Cup.Color = FLinearColor(0.85f, 0.65f, 0.28f);
-		Cup.Surface = ETDSurface::Brass;
-		for (int32 k = 0; k < 4; ++k)
-		{
-			FTDMergedPart& Prong = Parts.AddDefaulted_GetRef();
-			Prong.Shape = ETDShape::Cylinder;
-			Prong.Location = GemAt + FRotator(0, 45.0f + 90.0f * k, 0).RotateVector(FVector(5.2f, 0, -3.0f));
-			Prong.Rotation = (FRotator(0, 45.0f + 90.0f * k, 0).Quaternion() * FRotator(-14.0f, 0, 0).Quaternion());
-			Prong.Size = FVector(1.6f, 1.6f, 9.0f);
-			Prong.Color = FLinearColor(0.9f, 0.72f, 0.32f);
-			Prong.Surface = ETDSurface::Brass;
-		}
-		for (int32 k = 0; k < 16; ++k)
-		{
-			FTDMergedPart& Stud = Parts.AddDefaulted_GetRef();
-			Stud.Shape = ETDShape::Sphere;
-			Stud.Location = FRotator(0, 22.5f * k + 11.25f, 0).RotateVector(FVector(46.5f, 0, PlinthHeight - 9.0f));
-			Stud.Size = FVector(3.0f, 3.0f, 3.0f);
-			Stud.Color = FLinearColor(0.9f, 0.72f, 0.32f);
-			Stud.Surface = ETDSurface::Brass;
-		}
-	}
-
-	if (AdvancedForm != 0)
-	{
-		// an advanced form adds a smaller gem either side of the first, in the advanced form's shade of the form colour
-		const FLinearColor Shade = FMath::Lerp(Color, AdvancedForm == 1 ? FLinearColor::White : FLinearColor(0.05f, 0.05f, 0.2f), 0.3f);
-		for (int32 Side = -1; Side <= 1; Side += 2)
-		{
-			const FVector At = FRotator(0, 180.0f + Side * 24.0f, 0).RotateVector(FVector(40.5f, 0, 0)) + FVector(0, 0, PlinthHeight + 4.0f);
-			FTDMergedPart& Small = Parts.AddDefaulted_GetRef();
-			Small.Shape = ETDShape::Sphere;
-			Small.Mat = ETDPartMaterial::Glow;
-			Small.Location = At;
-			Small.Size = FVector(7.0f, 7.0f, 11.0f);
-			Small.Color = Shade;
-			FTDMergedPart& Seat = Parts.AddDefaulted_GetRef();
-			Seat.Shape = ETDShape::Cylinder;
-			Seat.Location = At - FVector(0, 0, 5.5f);
-			Seat.Size = FVector(9.0f, 9.0f, 3.0f);
-			Seat.Color = FLinearColor(0.85f, 0.65f, 0.28f);
-			Seat.Surface = ETDSurface::Brass;
-		}
-	}
-
-	for (FTDMergedPart& Part : Parts)
-	{
-		Part.bDetailed = true;
-	}
-	const FTDMergedMesh& Merged = TD::GetMergedMesh(TD::MakeMergedKey(DetailedFormBadgeKeyBase + Form + 10 * AdvancedForm), Parts);
+	const FTDMergedMesh& Merged = TD::GetMergedMesh(FormBadgeKey(Form, AdvancedForm), FormBadgeParts(Form, AdvancedForm));
 	if (FormBadge)
 	{
 		FormBadge->SetStaticMesh(Merged.Mesh);
@@ -1537,72 +1758,7 @@ void ATDTower::UpdateMasteryTrim()
 		return;
 	}
 
-	// a metal band round the foot of the plinth (two from Silver up, with four studs from Gold up); Abyssal glows.
-	// Low on the plinth, below the form badge's band, and in colours clear of the teal and violet forms.
-	const FLinearColor Color = TD::MasteryColor(Rank);
-	const ETDPartMaterial Mat = Rank >= 4 ? ETDPartMaterial::Glow : ETDPartMaterial::Lit;
-	TArray<FTDMergedPart> Parts;
-	auto Band = [&Parts, &Color, Mat](float Z, float Diameter, float Height)
-	{
-		FTDMergedPart& Part = Parts.AddDefaulted_GetRef();
-		Part.Shape = ETDShape::Cylinder;
-		Part.Mat = Mat;
-		Part.Location = FVector(0, 0, Z);
-		Part.Size = FVector(Diameter, Diameter, Height);
-		Part.Color = Color;
-	};
-	{
-		// a dark seat behind the bands, so they read on pale sandstone as well as on basalt
-		FTDMergedPart& Seat = Parts.AddDefaulted_GetRef();
-		Seat.Shape = ETDShape::Cylinder;
-		Seat.Mat = ETDPartMaterial::Lit;
-		Seat.Location = FVector(0, 0, Rank >= 2 ? 9.5f : 5.0f);
-		Seat.Size = FVector(98.6f, 98.6f, Rank >= 2 ? 17.5f : 10.0f);
-		Seat.Color = FLinearColor(0.04f, 0.05f, 0.06f);
-	}
-	Band(5.0f, 100.0f, 7.0f);
-	if (Rank >= 2)
-	{
-		Band(15.0f, 98.0f, 4.0f);
-	}
-	if (Rank >= 3)
-	{
-		for (int32 i = 0; i < 4; ++i)
-		{
-			FTDMergedPart& Stud = Parts.AddDefaulted_GetRef();
-			Stud.Shape = ETDShape::Sphere;
-			Stud.Mat = Mat;
-			Stud.Location = FRotator(0, 45.0f + 90.0f * i, 0).RotateVector(FVector(50.0f, 0, 10.0f));
-			Stud.Size = FVector(10.0f, 10.0f, 10.0f);
-			Stud.Color = Rank >= 4 ? FLinearColor(0.55f, 0.75f, 1.0f) : Color;
-		}
-	}
-
-	{
-		// worked metal: the bands read as metal, and a row of small beads runs round the top of the upper band
-		for (FTDMergedPart& Part : Parts)
-		{
-			if (Part.Mat == ETDPartMaterial::Lit && Part.Color.R > 0.1f)
-			{
-				Part.Surface = ETDSurface::Brass;
-			}
-		}
-		const float BeadZ = Rank >= 2 ? 17.5f : 8.8f;
-		for (int32 k = 0; k < 32; ++k)
-		{
-			FTDMergedPart& Bead = Parts.AddDefaulted_GetRef();
-			Bead.Shape = ETDShape::Sphere;
-			Bead.Mat = Mat;
-			Bead.Location = FRotator(0, 11.25f * k, 0).RotateVector(FVector(Rank >= 2 ? 49.2f : 50.2f, 0, BeadZ));
-			Bead.Size = FVector(2.4f, 2.4f, 2.4f);
-			Bead.Color = Color;
-			if (Mat == ETDPartMaterial::Lit)
-			{
-				Bead.Surface = ETDSurface::Brass;
-			}
-		}
-	}
-	const FTDMergedMesh& Merged = TD::GetDetailedMergedMesh(DetailedMasteryKeyBase + Rank, Parts);
+	const FTDMergedMesh& Merged = TD::GetDetailedMergedMesh(DetailedMasteryKeyBase + Rank, MasteryTrimParts(Rank));
 	if (MasteryTrim)
 	{
 		MasteryTrim->SetStaticMesh(Merged.Mesh);

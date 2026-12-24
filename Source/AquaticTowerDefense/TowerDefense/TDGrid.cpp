@@ -18,25 +18,29 @@
 #include "Materials/MaterialInstanceDynamic.h"
 #include "Engine/World.h"
 #include "HAL/IConsoleManager.h"
+#include "Misc/App.h"
 
 namespace
 {
-	constexpr int32 RingSegments = 72;
-	// the selection pointer (a 52 uu cone, tip down, centred on its pivot): its pivot this far over the tower's top leaves ~30 uu of water under the tip
-	constexpr float PointerClearance = 56.0f;
-	constexpr float MinPointerHeight = 150.0f;
-	constexpr float RangeRingWidth = 8.0f;		// uu (was 15; the user found the range border too thick)
-	constexpr float RingHeight = 4.0f;
+	// the selection pointer (tip down, centred on its pivot): the water kept under its tip, over the tower at rest and at the most its motion reaches
+	constexpr float PointerTip = 20.0f;
+	constexpr float PointerRestGap = 28.0f;
+	constexpr float PointerMotionGap = 8.0f;
+	constexpr float MinPointerHeight = 142.0f;
+	constexpr float PointerBob = 8.0f;
+	constexpr float RangeLineWidth = 5.0f;		// uu (the user found a 15 uu border too thick)
+	constexpr float RangeMargin = 24.0f;		// the ring's square reaches this far past the border, for its soft edge
 	constexpr float RingZ = 7.0f;
-	constexpr float DiscZ = 3.0f;
 	constexpr float TintZ = 1.2f;
 	const TCHAR* const RangeMaterialPath = TEXT("/Game/AquaticTowerDefense/M_ATD_Range.M_ATD_Range");
+	const TCHAR* const RingMaterialPath = TEXT("/Game/AquaticTowerDefense/M_ATD_RangeRing.M_ATD_RangeRing");
 
 	// small seafloor decor around the board, beside the kelp
 	enum class EDecor : uint8 { Rocks, Coral, BrainCoral, Shell, Starfish, Anemone, Count };
 	constexpr int32 DecorVariants = 3;
 	// merged mesh keys, clear of the towers' (up to ~11000) and the unit shapes' (1000s)
 	constexpr uint64 DecorKeyBase = 50000;
+	constexpr uint64 PointerKey = 59000;
 	constexpr uint64 MarkKeyBase = 60000;	// the currents and warm tiles, 8 keys a map
 	constexpr int32 CausticRings = 8;	// nested discs per patch of light, so its edge fades instead of ending in a hard line
 
@@ -1225,10 +1229,29 @@ void ATDGrid::BuildBoardVisuals()
 		Fill->SetMaterial(0, SelectionFillMat);
 		Fill->SetCastShadow(false);
 
-		// a bobbing pointer above the tower, visible even when walls hide the tile
-		SelectionPointer = TD::AddPivot(this, SelectionMarker, FVector(0, 0, 140));
-		UStaticMeshComponent* Tip = TD::AddShape(this, SelectionPointer, ETDShape::Cone, FVector::ZeroVector, FVector(46, 46, 52), Edge * 1.6f, FRotator(180, 0, 0));
-		Tip->SetCastShadow(false);
+		// a floating pointer above the tower, visible even when walls hide the tile: a smooth silver drop, a ball
+		// that runs into a cone down to its tip
+		SelectionPointer = TD::AddPivot(this, SelectionMarker, FVector(0, 0, MinPointerHeight));
+		constexpr float BallRadius = 12.0f;
+		constexpr float BallToTip = 28.0f;
+		const float Join = BallRadius * BallRadius / BallToTip;		// the cone starts where its sides touch the ball, this far below its centre
+		const float JoinWidth = 2.0f * FMath::Sqrt(BallRadius * BallRadius - Join * Join);
+		TArray<FTDMergedPart> Parts;
+		Parts.SetNum(2);
+		Parts[0].Shape = ETDShape::Sphere;
+		Parts[0].Location = FVector(0, 0, BallToTip - PointerTip);
+		Parts[0].Size = FVector(BallRadius * 2.0f);
+		Parts[1].Shape = ETDShape::Cone;
+		Parts[1].Location = FVector(0, 0, (BallToTip - Join) * 0.5f - PointerTip);
+		Parts[1].Rotation = FRotator(180, 0, 0).Quaternion();
+		Parts[1].Size = FVector(JoinWidth, JoinWidth, BallToTip - Join);
+		for (FTDMergedPart& Part : Parts)
+		{
+			Part.Color = FLinearColor(1.0f, 0.98f, 0.98f);
+			Part.Surface = ETDSurface::Metal;
+			Part.Segments = 48;
+		}
+		TD::AddMergedMesh(this, SelectionPointer, TD::GetMergedMesh(TD::MakeMergedKey(PointerKey), Parts), false);
 	}
 	SelectionMarker->SetVisibility(false, true);
 
@@ -1264,24 +1287,14 @@ ATDGrid::FRangeIndicator& ATDGrid::GetIndicator(int32 Index)
 	{
 		FRangeIndicator& New = Indicators.AddDefaulted_GetRef();
 
-		New.Ring = NewObject<UInstancedStaticMeshComponent>(this);
-		// rounded beads that overlap into a smooth, softly lit band
-		New.Ring->SetStaticMesh(TD::UnitShapeMesh(ETDShape::Sphere, 12.0f));
-		New.Ring->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+		// one flat square: the material draws the border and the glow inside it
+		New.Ring = TD::AddShape(this, GetRootComponent(), ETDShape::Plane, FVector::ZeroVector, FVector(100, 100, 100), FLinearColor::White);
 		New.Ring->SetCastShadow(false);
-		// solid (lit) ring reads best over the seabed; the disc and tile tint stay see-through
-		New.RingMat = TD::MakeColorMaterial(this, FLinearColor::White);
+		New.Ring->SetTranslucentSortPriority(1);	// over the tinted tiles
+		New.RingMat = UMaterialInstanceDynamic::Create(LoadObject<UMaterialInterface>(nullptr, RingMaterialPath), this);
+		New.RingMat->SetScalarParameterValue(TEXT("LineWidth"), RangeLineWidth);
 		New.Ring->SetMaterial(0, New.RingMat);
-		New.Ring->SetupAttachment(GetRootComponent());
-		New.Ring->RegisterComponent();
-		AddInstanceComponent(New.Ring);
 		New.Ring->SetVisibility(false);
-
-		New.Disc = TD::AddShape(this, GetRootComponent(), ETDShape::Cylinder, FVector::ZeroVector, FVector(100, 100, 1), FLinearColor::White);
-		New.Disc->SetCastShadow(false);
-		New.DiscMat = UMaterialInstanceDynamic::Create(RangeMaterial(), this);
-		New.Disc->SetMaterial(0, New.DiscMat);
-		New.Disc->SetVisibility(false);
 	}
 	return Indicators[Index];
 }
@@ -1296,7 +1309,6 @@ void ATDGrid::SetRangeViews(const TArray<FTDRangeView>& Views)
 			if (Indicators.IsValidIndex(i) && Indicators[i].bVisible)
 			{
 				Indicators[i].Ring->SetVisibility(false);
-				Indicators[i].Disc->SetVisibility(false);
 				Indicators[i].bVisible = false;
 			}
 			continue;
@@ -1307,35 +1319,25 @@ void ATDGrid::SetRangeViews(const TArray<FTDRangeView>& Views)
 		const float Radius = View.RangeTiles * TD::TileSize;
 		const FVector Center(View.Center.X, View.Center.Y, 0.0f);
 
-		// rebuild the ring only when it moved or changed size
-		if (!Ind.Center.Equals(Center, 0.5f) || !FMath::IsNearlyEqual(Ind.Radius, Radius, 0.5f))
+		// a new range opens up from a little inside; a changed one (a level, an item) glides to its new size in Tick
+		const bool bMoved = !Ind.bVisible || !Ind.Center.Equals(Center, 0.5f);
+		const bool bChanged = bMoved || Ind.bMain != View.bTintTiles || Ind.Color != View.Color;
+		if (bMoved)
 		{
+			Ind.ShownRadius = Ind.bVisible ? Radius : Radius * 0.88f;
 			Ind.Center = Center;
-			Ind.Radius = Radius;
-
-			TArray<FTransform> Segments;
-			Segments.Reserve(RingSegments);
-			const float SegmentLength = 2.0f * PI * Radius / RingSegments * 1.9f;
-			for (int32 Seg = 0; Seg < RingSegments; ++Seg)
-			{
-				const float Angle = 2.0f * PI * Seg / RingSegments;
-				const FVector Pos(Center.X + FMath::Cos(Angle) * Radius, Center.Y + FMath::Sin(Angle) * Radius, RingZ);
-				Segments.Add(FTransform(FRotator(0.0f, FMath::RadiansToDegrees(Angle) + 90.0f, 0.0f), Pos,
-					FVector(SegmentLength, RangeRingWidth, RingHeight) / 100.0f));
-			}
-			Ind.Ring->ClearInstances();
-			Ind.Ring->AddInstances(Segments, false, false, false);
-
-			Ind.Disc->SetRelativeLocation(FVector(Center.X, Center.Y, DiscZ));
-			Ind.Disc->SetRelativeScale3D(FVector(Radius * 2.0f / 100.0f, Radius * 2.0f / 100.0f, 0.01f));
 		}
-
+		Ind.Radius = Radius;
+		Ind.bMain = View.bTintTiles;
 		Ind.Color = View.Color;
 		if (!Ind.bVisible)
 		{
 			Ind.Ring->SetVisibility(true);
-			Ind.Disc->SetVisibility(true);
 			Ind.bVisible = true;
+		}
+		if (bChanged)
+		{
+			ShowIndicator(Ind);	// (at once; Tick keeps it moving)
 		}
 	}
 
@@ -1375,6 +1377,22 @@ void ATDGrid::SetRangeViews(const TArray<FTDRangeView>& Views)
 	}
 	TileTint->ClearInstances();
 	TileTint->AddInstances(Tiles, false, false, false);
+}
+
+void ATDGrid::ShowIndicator(FRangeIndicator& Ind)
+{
+	const float Pulse = 0.5f + 0.5f * FMath::Sin(MarkerTime * 2.2f);
+	const float Extent = Ind.ShownRadius + RangeMargin;
+	Ind.Ring->SetRelativeLocation(FVector(Ind.Center.X, Ind.Center.Y, RingZ));
+	Ind.Ring->SetRelativeScale3D(FVector(Extent / 50.0f, Extent / 50.0f, 1.0f));
+	Ind.RingMat->SetVectorParameterValue(TEXT("Color"), Ind.Color);
+	Ind.RingMat->SetScalarParameterValue(TEXT("Extent"), Extent);
+	Ind.RingMat->SetScalarParameterValue(TEXT("Radius"), Ind.ShownRadius);
+	// the ranges shown all together (Alt) are plainer, so many overlapping ones stay readable
+	Ind.RingMat->SetScalarParameterValue(TEXT("Strength"), Ind.bMain ? 1.0f : 0.75f);
+	Ind.RingMat->SetScalarParameterValue(TEXT("Fill"), Ind.bMain ? 0.04f : 0.015f);
+	Ind.RingMat->SetScalarParameterValue(TEXT("Glow"), Ind.bMain ? 0.24f + 0.08f * Pulse : 0.13f);
+	Ind.RingMat->SetScalarParameterValue(TEXT("Whiten"), 0.12f + 0.16f * Pulse);
 }
 
 bool ATDGrid::GetPreviewRangeView(FTDRangeView& OutView) const
@@ -1458,30 +1476,29 @@ void ATDGrid::Tick(float DeltaTime)
 		WarmMat->SetScalarParameterValue(TEXT("Opacity"), 0.33f + 0.09f * FMath::Sin(AnimTime * 1.3f));
 	}
 
-	// gentle pulse on the range indicators (bright unlit ring, soft disc and tiles)
-	const float Pulse = 0.5f + 0.5f * FMath::Sin(AnimTime * 3.0f);
+	// the selection and range markers keep the same calm pace at every game speed
+	const float MarkerDelta = FMath::Min((float)FApp::GetDeltaTime(), 0.1f);
+	MarkerTime += MarkerDelta;
+	const float Pulse = 0.5f + 0.5f * FMath::Sin(MarkerTime * 2.2f);
 
 	if (SelectionMarker && TD::InBounds(SelectedCell))
 	{
-		SelectionFillMat->SetScalarParameterValue(TEXT("Opacity"), 0.35f + 0.25f * Pulse);
-		// clear the tower's top (its level 30 form, upgrades and attack motion included) by a gap, never lower than the old fixed height
-		const float Target = FMath::Max(MinPointerHeight, GetSelectedTowerTop() + PointerClearance);
-		SelectionPointerHeight = FMath::FInterpTo(SelectionPointerHeight, Target, GetWorld()->GetDeltaSeconds(), Target > SelectionPointerHeight ? 12.0f : 1.5f);
-		SelectionPointer->SetRelativeLocation(FVector(0, 0, SelectionPointerHeight + 14.0f * Pulse));
-		SelectionPointer->SetRelativeRotation(FRotator(0, AnimTime * 90.0f, 0));
+		SelectionFillMat->SetScalarParameterValue(TEXT("Opacity"), 0.35f + 0.2f * Pulse);
+		// the height only changes with the tower's model (a new form), never with its animation
+		SelectionPointerHeight = FMath::FInterpTo(SelectionPointerHeight, GetPointerHeight(), MarkerDelta, 6.0f);
+		SelectionPointer->SetRelativeLocation(FVector(0, 0, SelectionPointerHeight + PointerBob * Pulse));
 	}
 	for (FRangeIndicator& Ind : Indicators)
 	{
 		if (Ind.bVisible)
 		{
-			Ind.RingMat->SetVectorParameterValue(TEXT("Color"), FMath::Lerp(Ind.Color, FLinearColor::White, 0.15f + 0.35f * Pulse));
-			Ind.DiscMat->SetVectorParameterValue(TEXT("Color"), Ind.Color);
-			Ind.DiscMat->SetScalarParameterValue(TEXT("Opacity"), 0.10f + 0.06f * Pulse);
+			Ind.ShownRadius = FMath::FInterpTo(Ind.ShownRadius, Ind.Radius, MarkerDelta, 14.0f);
+			ShowIndicator(Ind);
 		}
 	}
 	if (TileTintMat && TileTint->GetInstanceCount() > 0)
 	{
-		TileTintMat->SetScalarParameterValue(TEXT("Opacity"), 0.16f + 0.08f * Pulse);
+		TileTintMat->SetScalarParameterValue(TEXT("Opacity"), 0.08f + 0.03f * Pulse);
 	}
 
 	// keep the preview fresh as enemies move around
@@ -1627,24 +1644,16 @@ void ATDGrid::ShowHiddenWall()
 	HiddenWall = nullptr;
 }
 
-float ATDGrid::GetSelectedTowerTop() const
+float ATDGrid::GetPointerHeight() const
 {
 	const ATDTower* Tower = GetTowerAt(SelectedCell);
 	if (!Tower || Tower->IsHidden())
 	{
-		return 0.0f;
+		return MinPointerHeight;
 	}
-	// the drawn parts only: shadow copies are hidden in game, and badges or pips that are switched off don't count
-	float Top = -UE_BIG_NUMBER;
-	TInlineComponentArray<UPrimitiveComponent*> Comps(Tower);
-	for (const UPrimitiveComponent* Comp : Comps)
-	{
-		if (Comp && Comp->IsRegistered() && Comp->IsVisible() && !Comp->bHiddenInGame)
-		{
-			Top = FMath::Max(Top, Comp->Bounds.GetBox().Max.Z);
-		}
-	}
-	return Top > -UE_BIG_NUMBER ? Top - SelectionMarker->GetComponentLocation().Z : 0.0f;
+	float RestTop = 0.0f, MotionTop = 0.0f;
+	Tower->GetModelTops(RestTop, MotionTop);
+	return FMath::Max3(MinPointerHeight, RestTop + PointerRestGap + PointerTip, MotionTop + PointerMotionGap + PointerTip);
 }
 
 void ATDGrid::SetSelectedCell(const FIntPoint& Cell)
@@ -1659,7 +1668,7 @@ void ATDGrid::SetSelectedCell(const FIntPoint& Cell)
 	if (bShow)
 	{
 		SelectionMarker->SetRelativeLocation(TD::CellToWorld(Cell));
-		SelectionPointerHeight = FMath::Max(MinPointerHeight, GetSelectedTowerTop() + PointerClearance);
+		SelectionPointerHeight = GetPointerHeight();
 	}
 }
 

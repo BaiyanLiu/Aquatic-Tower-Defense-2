@@ -2094,6 +2094,21 @@ namespace
 		TD::SharedDetailMaterial(FLinearColor::White, ETDSurface::Plain);	// settles HasDetailMaterial
 		MakeSlotTemplates();
 	}
+
+	/** Puts a mesh in line for the workers (LaunchMergedMeshes starts them), unless it is there or on its way */
+	void QueueMergedMesh(FPrewarmRequest&& Request)
+	{
+		if (!MergedMeshes().Contains(Request.Key) && !AsyncMergedMeshes().Contains(Request.Key))
+		{
+			AsyncMergedMeshes().Add(Request.Key);
+			WaitingMergedMeshes().Add(MoveTemp(Request));
+		}
+	}
+
+	uint64 DetailedMeshKey(uint64 Id)
+	{
+		return TD::MakeMergedKey(Id | (1ull << 40));
+	}
 }
 
 void TD::RequestModelAsync(ETDModel Id, float MinSize)
@@ -2116,20 +2131,33 @@ void TD::RequestModelAsync(ETDModel Id, float MinSize)
 		{
 			for (FPrewarmRequest& Request : Requests)
 			{
-				if (!MergedMeshes().Contains(Request.Key) && !AsyncMergedMeshes().Contains(Request.Key))
-				{
-					AsyncMergedMeshes().Add(Request.Key);
-					WaitingMergedMeshes().Add(MoveTemp(Request));
-				}
+				QueueMergedMesh(MoveTemp(Request));
 			}
 			LaunchMergedMeshes();
 		});
 	}, UE::Tasks::ETaskPriority::BackgroundLow));
 }
 
+void TD::RequestMergedMeshAsync(uint64 Key, TArray<FTDMergedPart>&& Parts)
+{
+	check(IsInGameThread());
+	SetUpAsyncMergedMeshes();
+	FPrewarmRequest Request;
+	Request.Key = Key;
+	Request.Parts = MoveTemp(Parts);
+	QueueMergedMesh(MoveTemp(Request));
+	LaunchMergedMeshes();
+}
+
+void TD::RequestDetailedMeshAsync(uint64 Id, TArray<FTDMergedPart>&& Parts)
+{
+	TDModelDetail::AddDetail((int32)(Id & 0x7FFFF), 0.0f, Parts);
+	RequestMergedMeshAsync(DetailedMeshKey(Id), MoveTemp(Parts));
+}
+
 const FTDMergedMesh& TD::GetDetailedMergedMesh(uint64 Id, const TArray<FTDMergedPart>& Parts)
 {
-	const uint64 Key = MakeMergedKey(Id | (1ull << 40));
+	const uint64 Key = DetailedMeshKey(Id);
 	if (const FTDMergedMesh* Found = MergedMeshes().Find(Key))
 	{
 		return *Found;
@@ -2525,17 +2553,16 @@ UMaterialInterface* TD::SharedDetailMaterial(const FLinearColor& Color, ETDSurfa
 	MID->SetScalarParameterValue(TEXT("Paint"), P.Paint);
 	MID->SetScalarParameterValue(TEXT("BaseZ"), bBase ? BaseZ : TD::NoBaseZ);
 	MID->SetScalarParameterValue(TEXT("BasePattern"), P.BasePattern);
-	float Vivid = VividGlow;
-	FParse::Value(FCommandLine::Get(), TEXT("ATDVivid="), Vivid);	// (for trying other strengths)
-	MID->SetScalarParameterValue(TEXT("Vivid"), Surface == ETDSurface::Vivid ? Vivid : 0.0f);
+	MID->SetScalarParameterValue(TEXT("Vivid"), Surface == ETDSurface::Vivid ? VividGlow : 0.0f);
 	Cache.Add(Key, TStrongObjectPtr<UMaterialInstanceDynamic>(MID));
 	return MID;
 }
 
-UMaterialInterface* TD::BendingMaterial(UMaterialInterface* Material)
+UMaterialInterface* TD::BendingMaterial(UMaterialInterface* Material, float EliteHue)
 {
-	static TMap<const UMaterialInterface*, TStrongObjectPtr<UMaterialInstanceDynamic>> Cache;
-	if (const TStrongObjectPtr<UMaterialInstanceDynamic>* Found = Cache.Find(Material))
+	static TMap<TPair<const UMaterialInterface*, float>, TStrongObjectPtr<UMaterialInstanceDynamic>> Cache;
+	const TPair<const UMaterialInterface*, float> Key(Material, EliteHue);
+	if (const TStrongObjectPtr<UMaterialInstanceDynamic>* Found = Cache.Find(Key))
 	{
 		return Found->Get();
 	}
@@ -2552,7 +2579,8 @@ UMaterialInterface* TD::BendingMaterial(UMaterialInterface* Material)
 	}
 	UMaterialInstanceDynamic* Bending = UMaterialInstanceDynamic::Create(Base, GetTransientPackage());
 	Bending->CopyParameterOverrides(Plain);
-	Cache.Add(Material, TStrongObjectPtr<UMaterialInstanceDynamic>(Bending));
+	Bending->SetScalarParameterValue(TEXT("EliteHue"), EliteHue);
+	Cache.Add(Key, TStrongObjectPtr<UMaterialInstanceDynamic>(Bending));
 	return Bending;
 }
 

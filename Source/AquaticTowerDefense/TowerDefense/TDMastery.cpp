@@ -6,7 +6,7 @@ namespace
 {
 	TArray<int32> GLifetimeKills;
 
-	constexpr int32 Thresholds[TD::MasteryRankCount + 1] = { 0, 500, 2500, 10000, 40000 };
+	constexpr int32 Thresholds[TD::MasteryRankCount + 1] = { 0, 2500, 12500, 50000, 200000, 1000000 };
 }
 
 int32 TD::MasteryThreshold(int32 Rank)
@@ -32,6 +32,7 @@ const TCHAR* TD::MasteryName(int32 Rank)
 	case 2:		return TEXT("Silver");
 	case 3:		return TEXT("Gold");
 	case 4:		return TEXT("Abyssal");
+	case 5:		return TEXT("Leviathan");
 	default:	return TEXT("No rank");
 	}
 }
@@ -44,6 +45,7 @@ FLinearColor TD::MasteryColor(int32 Rank)
 	case 2:		return FLinearColor(0.92f, 0.95f, 1.0f);
 	case 3:		return FLinearColor(1.0f, 0.76f, 0.22f);
 	case 4:		return FLinearColor(0.22f, 0.36f, 1.0f);
+	case 5:		return FLinearColor(1.0f, 0.06f, 0.12f);
 	default:	return FLinearColor(0.4f, 0.45f, 0.5f);
 	}
 }

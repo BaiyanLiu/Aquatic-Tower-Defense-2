@@ -22,6 +22,7 @@ def one(a):
 		P = P @ W.T + (A(*J[i][2]) if i > 1 else 0) - (A(*J[1][2]) if i == 0 and not wall and n != 'AcidVent' else 0); N = N @ W.T
 		if n == 'ShockEel' and i > 1: P[:, 1] += s * (3 + (i - 2) * 1.1)
 		c = np.where(np.array([l['vert'] for l in m.looks])[o.col[:, 3]][:, None] > 0, o.col[:, :3], np.clip(np.array([l['color'][:3] for l in m.looks])[o.col[:, 3]], 0, 1) ** .45 * 255).astype(float)
+		if n == 'Crab': c = c * .87	# (the studio light is stronger than the game's)
 		if n == 'Eel' and i: c = c * (1.25, 1.2, .42)	# (its own light turns it lime in the game)
 		q = Piece(P, o.idx[:, ::-1].astype(int), 255 * (np.clip(c, 0, 255) / 255) ** (1 / br)); q.normals = (lambda N=N: N); pcs.append(q)
 	if n == 'Eel':	# the moray's body runs on below its den: leave that out

@@ -2590,6 +2590,8 @@ void ATDHUD::DrawWorldOverlays(ATDGameMode* GameMode)
 	const ATDPlayerController* PC = Cast<ATDPlayerController>(PlayerOwner);
 	if (PC && PC->IsAltHeld() && GameMode->GetMenu() == ETDMenu::None)
 	{
+		// smaller when zoomed out, so neighbours don't cover each other
+		const float BadgeZoom = FMath::Clamp(1500.0f / FMath::Max(1.0f, TD::ViewWidth()), 0.7f, 1.0f);
 		if (const ATDGrid* Grid = GameMode->GetGrid())
 		{
 			for (const ATDTower* Tower : Grid->GetTowers())
@@ -2598,28 +2600,67 @@ void ATDHUD::DrawWorldOverlays(ATDGameMode* GameMode)
 				{
 					continue;
 				}
-				const FVector Screen = Project(Tower->GetActorLocation() + FVector(0, 0, 115));
-				const FString Label = Tower->IsMaxLevel() ? FString(TEXT("MAX")) : FString::Printf(TEXT("Lv %d"), Tower->GetLevel());
-				const FVector2D Extent = MeasureText(Label, 16.0f);
-				const float W = Extent.X + 16.0f * S;
-				const float H = Extent.Y + 4.0f * S;
-				const FBox2D Badge(FVector2D(Screen.X - W * 0.5f, Screen.Y - H * 0.5f), FVector2D(Screen.X + W * 0.5f, Screen.Y + H * 0.5f));
-				// pill badge, gold rimmed when the tower has skill points to spend
-				const bool bPoints = Tower->GetSkillPoints() > 0;
-				RoundFill(Badge, TipColor, H * 0.5f);
-				// dark glass with light along its top and a brighter rim; a twinkle on the corner when there are points to spend
-				RoundFill(FBox2D(Badge.Min + FVector2D(H * 0.3f, 1.5f * S), FVector2D(Badge.Max.X - H * 0.3f, Badge.Min.Y + H * 0.42f)), FLinearColor(1.0f, 1.0f, 1.0f, 0.1f), H * 0.2f);
-				RoundFrame(Badge.ExpandBy(1.0f), FLinearColor(0.0f, 0.0f, 0.0f, 0.5f), H * 0.5f + 1.0f, 1.0f);
-				RoundFrame(Badge, bPoints ? PearlColor : WithAlpha(AccentColor, 0.85f), H * 0.5f, 1.5f * S);
-				if (bPoints)
+				// a small plate on the front of the tower's stone base, so the animal above it stays in view: the level, a thin bar with
+				// the way to the next one, and a gold tag with the skill points there are to spend
+				float FrontX = 0.0f, FrontY = -UE_BIG_NUMBER;
+				for (int32 Corner = 0; Corner < 4; ++Corner)
 				{
-					const FVector2D Star(Badge.Max.X - H * 0.3f, Badge.Min.Y + 1.0f * S);
-					const float Pulse = 0.75f + 0.25f * (float)FMath::Sin(Now() * 3.0 + Tower->GetActorLocation().X * 0.01);
-					Blob(Star, FVector2D(2.0f, 11.0f) * S * Pulse, 0.0f, FLinearColor(1.0f, 0.97f, 0.85f, 0.95f));
-					Blob(Star, FVector2D(11.0f, 2.0f) * S * Pulse, 0.0f, FLinearColor(1.0f, 0.97f, 0.85f, 0.95f));
-					Blob(Star, FVector2D(5.0f, 5.0f) * S, 0.0f, WithAlpha(PearlColor, 0.6f), true);
+					const float Half = TD::TileSize * 0.5f;
+					const FVector At = Project(Tower->GetActorLocation() + FVector(Corner & 1 ? Half : -Half, Corner & 2 ? Half : -Half, 0.0f));
+					if (At.Y > FrontY)
+					{
+						FrontX = At.X;
+						FrontY = At.Y;
+					}
 				}
-				Text(Label, Screen.X, Screen.Y, Tower->GetSkillPoints() > 0 ? PearlColor : AccentColor, 16.0f, true, true);
+				const bool bMax = Tower->IsMaxLevel();
+				const int32 Points = Tower->GetSkillPoints();
+				const FLinearColor Accent = bMax ? PearlColor : Tower->GetForm() != 0 ? TD::FormColor(Tower->GetForm()) : AccentColor;
+				const float B = S * BadgeZoom;
+				const float NumberSize = 18.0f * BadgeZoom;
+				const float CaptionSize = 12.0f * BadgeZoom;
+				const FString Caption = bMax ? FString() : FString(TEXT("Lv"));
+				const FString Number = bMax ? FString(TEXT("MAX")) : FString::FromInt(Tower->GetLevel());
+				TGuardValue<bool> Bold(bBoldText, true);
+				const FVector2D NumberExtent = MeasureText(Number, NumberSize);
+				const float CaptionW = bMax ? 0.0f : MeasureText(Caption, CaptionSize).X + 4.0f * B;
+				const float W = FMath::RoundToFloat(FMath::Max(46.0f * B, CaptionW + NumberExtent.X + 18.0f * B));
+				const float H = FMath::RoundToFloat(26.0f * B);
+				const float Radius = 7.0f * B;
+				const FVector2D Min(FMath::RoundToFloat(FrontX - W * 0.5f), FMath::RoundToFloat(FrontY - H * 0.8f));
+				const FBox2D Badge(Min, Min + FVector2D(W, H));
+
+				RoundFill(Badge.ExpandBy(2.0f * B).ShiftBy(FVector2D(0.0f, 1.5f * B)), FLinearColor(0.0f, 0.0f, 0.0f, 0.4f), Radius + 2.0f * B);
+				RoundFill(Badge, WithAlpha(TipColor, 0.94f), Radius);
+				RoundFrame(Badge, WithAlpha(Accent, 0.9f), Radius, FMath::Max(1.0f, 1.5f * B));
+
+				const float BarH = bMax ? 0.0f : FMath::Max(2.0f, 3.0f * B);
+				const float TextY = Badge.GetCenter().Y - (bMax ? 0.0f : 2.0f * B);
+				const float TextX = Badge.GetCenter().X - (CaptionW + NumberExtent.X) * 0.5f;
+				if (!bMax)
+				{
+					Text(Caption, TextX, TextY + 1.5f * B, DimText, CaptionSize, false, true);
+					const FBox2D Track(FVector2D(Badge.Min.X + 7.0f * B, Badge.Max.Y - 4.0f * B - BarH), FVector2D(Badge.Max.X - 7.0f * B, Badge.Max.Y - 4.0f * B));
+					const float Part = FMath::Clamp(Tower->GetXp() / FMath::Max(1.0f, (float)Tower->GetXpToNext()), 0.0f, 1.0f);
+					RoundFill(Track, FLinearColor(1.0f, 1.0f, 1.0f, 0.16f), BarH * 0.5f);
+					if (Part * Track.GetSize().X >= BarH)
+					{
+						RoundFill(FBox2D(Track.Min, FVector2D(Track.Min.X + Part * Track.GetSize().X, Track.Max.Y)), Accent, BarH * 0.5f);
+					}
+				}
+				Text(Number, TextX + CaptionW, TextY, bMax ? PearlColor : FLinearColor::White, NumberSize, false, true);
+
+				if (Points > 0)
+				{
+					const FString Spend = FString::Printf(TEXT("+%d"), Points);
+					const float TagH = FMath::RoundToFloat(17.0f * B);
+					const float TagW = FMath::Max(TagH, (float)MeasureText(Spend, CaptionSize).X + 9.0f * B);
+					const FVector2D TagMin(FMath::RoundToFloat(Badge.Max.X - TagH * 0.4f), FMath::RoundToFloat(Badge.Min.Y - TagH * 0.45f));
+					const FBox2D Tag(TagMin, TagMin + FVector2D(TagW, TagH));
+					RoundFill(Tag.ExpandBy(1.5f * B), TipColor, TagH * 0.5f + 1.5f * B);
+					RoundFill(Tag, PearlColor, TagH * 0.5f);
+					Text(Spend, Tag.GetCenter().X, Tag.GetCenter().Y, DarkText, CaptionSize, true, true);
+				}
 			}
 		}
 	}

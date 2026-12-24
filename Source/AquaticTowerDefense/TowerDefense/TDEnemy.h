@@ -77,6 +77,8 @@ public:
 	/** Wave modifiers (TDMod bits): fast and shielded creatures, and the elite mini-boss */
 	void ApplyModifiers(uint8 InMods);
 	bool IsElite() const { return (Mods & TDMod::Elite) != 0; }
+	/** How far round the colour wheel (0 to 1) an elite of this type has its colours turned */
+	static float EliteHue(ETDEnemyType Type);
 	bool IsTitan() const { return (Mods & TDMod::Titan) != 0; }
 
 	/** Shield of the Shielded modifier, as a share of max health (shields block bleed) */

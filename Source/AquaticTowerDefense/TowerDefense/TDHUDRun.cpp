@@ -765,7 +765,7 @@ void ATDHUD::DrawMasteryMenu(ATDGameMode* GameMode)
 			SetTip(RankTip);
 		}
 
-		// progress to the next rank
+		// progress to the next rank, in the color of the rank already earned, like the chip beside it (a dark grey before Bronze, clear of silver)
 		// fills are darkened so the white label stays readable on the bright silver and abyssal colors
 		const FBox2D Bar(FVector2D(Chip.Max.X + 24.0f * S, Row.GetCenter().Y - 12.0f * S), FVector2D(Row.Max.X - 16.0f * S, Row.GetCenter().Y + 12.0f * S));
 		auto BarColor = [](const FLinearColor& C)
@@ -783,7 +783,7 @@ void ATDHUD::DrawMasteryMenu(ATDGameMode* GameMode)
 			const int32 From = TD::MasteryThreshold(Rank);
 			const int32 To = TD::MasteryThreshold(Rank + 1);
 			const float Fraction = FMath::Clamp((float)(Kills - From) / FMath::Max(1, To - From), 0.0f, 1.0f);
-			Meter(Bar, Fraction, BarColor(TD::MasteryColor(Rank + 1)), FString::Printf(TEXT("%s / %s to %s"), *FText::AsNumber(Kills).ToString(), *FText::AsNumber(To).ToString(), TD::MasteryName(Rank + 1)));
+			Meter(Bar, Fraction, Rank > 0 ? BarColor(RankColor) : RankColor * FLinearColor(0.14f, 0.14f, 0.14f, 1.0f), FString::Printf(TEXT("%s / %s to %s"), *FText::AsNumber(Kills).ToString(), *FText::AsNumber(To).ToString(), TD::MasteryName(Rank + 1)));
 		}
 		Y += (RowH + 6.0f) * S;
 	}

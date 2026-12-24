@@ -337,6 +337,18 @@ return normalize(n);
 '''
 
 
+ELITE_HLSL = r'''
+// turns every colour round the wheel by Turn (0..1) at the same saturation and brightness, seen as on screen (gamma 2.2)
+float3 c = pow(saturate(C), 1.0 / 2.2);
+float hi = max(c.r, max(c.g, c.b)), d = hi - min(c.r, min(c.g, c.b));
+if (Turn <= 0.0 || d < 0.0001) return C;
+float h = hi == c.r ? (c.g - c.b) / d : (hi == c.g ? 2.0 + (c.b - c.r) / d : 4.0 + (c.r - c.g) / d);
+h = frac(h / 6.0 + Turn + 1.0);
+float3 pure = saturate(abs(frac(h + float3(0.0, 2.0 / 3.0, 1.0 / 3.0)) * 6.0 - 3.0) - 1.0);
+return pow(hi - d + d * pure, 2.2);
+'''
+
+
 def expr(mat, cls, x, y):
     return MEL.create_material_expression(mat, cls, x, y)
 
@@ -496,7 +508,13 @@ def main(name):
     for c, v in (('r', True), ('g', True), ('b', True), ('a', False)):
         tinted_rgb.set_editor_property(c, v)
     link(tinted, '', tinted_rgb, '')
-    link(tinted_rgb, '', custom, 'VC')
+    skin = tinted_rgb
+    if creature:
+        # elites: the creature's own colours in other hues (0 for everyone else)
+        elite = scalar(mat, 'EliteHue', 0.0, -550)
+        skin = custom_node(mat, 'Elite', ELITE_HLSL, unreal.CustomMaterialOutputType.CMOT_FLOAT3,
+                           [('C', (tinted_rgb, '')), ('Turn', (elite, ''))], [], -550, -500)
+    link(skin, '', custom, 'VC')
 
     # base colour: the vertex colour times Color, painted by the pattern and shaded by the relief tone (Painted output)
     MEL.connect_material_property(custom, 'Painted', unreal.MaterialProperty.MP_BASE_COLOR)

@@ -82,8 +82,8 @@ public:
 	/** Floats per instance that carry its bend */
 	static constexpr int32 BendFloats = sizeof(FTDBend) / sizeof(float);
 
-	/** Takes a slot for one copy of Merged */
-	FTDCrowdPart AddPart(const FTDMergedMesh& Merged);
+	/** Takes a slot for one copy of Merged, its hues turned by EliteHue (0 for all but elites) */
+	FTDCrowdPart AddPart(const FTDMergedMesh& Merged, float EliteHue = 0.0f);
 
 	/** Hides the part and frees its slot */
 	void RemovePart(FTDCrowdPart& Part);
@@ -103,12 +103,13 @@ private:
 		bool bDirty = false;
 	};
 
-	int32 FindBatch(const FTDMergedMesh& Merged);
+	int32 FindBatch(const FTDMergedMesh& Merged, float EliteHue);
 
 	/** The level of detail the instanced components are held at (see TD::MergedLodForViewWidth) */
 	int32 ShownLod = 0;
 
-	TMap<const UStaticMesh*, int32> BatchIndex;
+	/** By mesh and hue: elites have batches of their own, for their colours */
+	TMap<TPair<const UStaticMesh*, float>, int32> BatchIndex;
 	TArray<FBatch> Batches;
 
 	/** Same order as Batches */

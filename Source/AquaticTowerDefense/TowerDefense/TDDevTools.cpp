@@ -252,7 +252,7 @@ bool FTDTour::Tick(float RealDeltaTime)
 		TEXT("ATDMenu 6"), TEXT("Shot showui"),
 		TEXT("ATDAbyss 4"), TEXT("ATDBoons 0"), TEXT("ATDPickBoon"), TEXT("ATDBoons 1"), TEXT("ATDPickBoon"), TEXT("ATDBoons 0"), TEXT("ATDPickBoon"),
 		TEXT("ATDMenu 0"), TEXT("Shot showui"),
-		TEXT("ATDMastery 0 30"), TEXT("ATDMastery 1 900"), TEXT("ATDMastery 2 4200"), TEXT("ATDMastery 3 99999"), TEXT("ATDMenu 8"), TEXT("Shot showui"),
+		TEXT("ATDMastery 1 1000000"), TEXT("ATDMastery 2 250000"), TEXT("ATDMastery 3 60000"), TEXT("ATDMastery 4 15000"), TEXT("ATDMastery 5 4500"), TEXT("ATDMenu 8"), TEXT("Shot showui"),
 		TEXT("ATDMenu 0"), TEXT("ATDBoons 1"), TEXT("Shot showui"),
 	};
 	const bool bRunOnly = FParse::Param(FCommandLine::Get(), TEXT("ATDTourRun"));

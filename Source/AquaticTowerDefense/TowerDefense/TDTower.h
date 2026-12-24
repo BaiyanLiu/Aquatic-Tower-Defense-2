@@ -120,6 +120,8 @@ public:
 
 	/** Attack speed including auras (and the Frenzy shark's bleeding-prey bonus) */
 	float GetRate() const { return Stats.Rate * (1.0f + AuraRateUp) * (1.0f + NeighbourBonus) * (1.0f + FrenzyBonus); }
+	/** The model's top above its tile, standing still and at the most its idle and attack motion reaches. Neither changes as it moves. */
+	void GetModelTops(float& OutRest, float& OutMotion) const;
 	/** Range including the Sonar Whale aura (support towers' aura radius isn't boosted) */
 	float GetRange() const { return Stats.Range + AuraRangeUp; }
 	float GetAuraRangeUp() const { return AuraRangeUp; }
@@ -272,7 +274,7 @@ public:
 	/** Adds the names of the Coral Wall's sculpted pieces (see TD::GetBakedPropMesh) */
 	static void AddWallPieces(TArray<FString>& BakedProps);
 
-	/** Builds the platform mesh the first tower of a game would otherwise build on the spot */
+	/** Builds the platform mesh the first tower of a game would otherwise build on the spot, and has the pips, badges and trims made in the background */
 	static void PrewarmBoardMeshes();
 
 protected:
@@ -464,6 +466,12 @@ protected:
 	UPROPERTY()
 	TArray<TObjectPtr<USceneComponent>> Puffs;
 	TArray<FVector> PuffBases;
+
+	/** See GetModelTops; measured when the model is built */
+	float ModelRestTop = 0.0f;
+	float ModelMotionTop = 0.0f;
+	void MeasureModelTops();
+	float MeasureTop() const;
 
 	/** Wall pieces, rebuilt when neighboring walls change */
 	UPROPERTY()

@@ -16,7 +16,7 @@ def relief(P):	# the swellings and the H-shaped groove of the shell
 	return np.log(g / 7) / 5
 def disp(P, N):
 	up = ss(0.15, 0.5, N[:, 2]) * (P[:, 2] > Z); d, _, w = cells(P, 1.7, 1); return up * (1.7 * relief(P) - 0.7) + up * (0.12 + 0.30 * w) * ss(0.55, 0.15, d)
-V = paint_of(.62); RED, DK, CR = V(250, 92, 34), V(208, 48, 32), V(255, 236, 200)
+V = paint_of(.62); RED, DK, CR = V(227, 87, 40), V(183, 48, 35), V(255, 236, 200)
 def skin(P, z=None):
 	c = lerp(RED, DK, ss(-0.15, 0.55, fbm(P * 0.16 + 3, 3)) * 0.85); d, _, w = cells(P, 1.3, 9); return lerp(c, V(250, 160, 84), ss(0.5, 0.2, d) * (w > 0.55) * 0.55)
 def col(P, N):

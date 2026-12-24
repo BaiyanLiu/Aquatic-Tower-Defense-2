@@ -11,8 +11,8 @@
  */
 namespace TD
 {
-	/** Ranks above none: Bronze, Silver, Gold, Abyssal */
-	constexpr int32 MasteryRankCount = 4;
+	/** Ranks above none: Bronze, Silver, Gold, Abyssal, Leviathan */
+	constexpr int32 MasteryRankCount = 5;
 
 	/** Kills needed for a rank (1..MasteryRankCount); 0 for rank 0 */
 	int32 MasteryThreshold(int32 Rank);
@@ -22,7 +22,7 @@ namespace TD
 
 	const TCHAR* MasteryName(int32 Rank);
 
-	/** Trim colour of a rank (bronze, silver, gold, deep abyss blue: clear of the teal and violet form badges) */
+	/** Trim colour of a rank (bronze, silver, gold, deep abyss blue, crimson: clear of the teal and violet form badges) */
 	FLinearColor MasteryColor(int32 Rank);
 
 	/** Adds one kill for a tower type when the run counts (bCounts). Returns the rank reached when it just went up, else 0. */

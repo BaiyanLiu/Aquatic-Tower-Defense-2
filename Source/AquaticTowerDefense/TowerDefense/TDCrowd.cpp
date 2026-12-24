@@ -113,9 +113,9 @@ ATDCrowd* ATDCrowd::Get(UWorld* World)
 	return Current.Get();
 }
 
-int32 ATDCrowd::FindBatch(const FTDMergedMesh& Merged)
+int32 ATDCrowd::FindBatch(const FTDMergedMesh& Merged, float EliteHue)
 {
-	const UStaticMesh* Key = Merged.Mesh.Get();
+	const TPair<const UStaticMesh*, float> Key(Merged.Mesh.Get(), EliteHue);
 	if (const int32* Found = BatchIndex.Find(Key))
 	{
 		return *Found;
@@ -131,7 +131,7 @@ int32 ATDCrowd::FindBatch(const FTDMergedMesh& Merged)
 	Comp->SetNumCustomDataFloats(BendFloats);
 	for (int32 i = 0; i < Comp->GetNumMaterials(); ++i)
 	{
-		Comp->SetMaterial(i, TD::BendingMaterial(Comp->GetMaterial(i)));
+		Comp->SetMaterial(i, TD::BendingMaterial(Comp->GetMaterial(i), EliteHue));
 	}
 	Comp->SetupAttachment(GetRootComponent());
 	Comp->RegisterComponent();
@@ -142,10 +142,10 @@ int32 ATDCrowd::FindBatch(const FTDMergedMesh& Merged)
 	return BatchIndex.Add(Key, Batches.Num() - 1);
 }
 
-FTDCrowdPart ATDCrowd::AddPart(const FTDMergedMesh& Merged)
+FTDCrowdPart ATDCrowd::AddPart(const FTDMergedMesh& Merged, float EliteHue)
 {
 	FTDCrowdPart Part;
-	Part.Batch = FindBatch(Merged);
+	Part.Batch = FindBatch(Merged, EliteHue);
 	FBatch& Batch = Batches[Part.Batch];
 	if (Batch.FreeSlots.Num() == 0)
 	{
@@ -206,6 +206,12 @@ void ATDCrowd::Tick(float DeltaTime)
 		{
 			Batch.bDirty = false;
 			UInstancedStaticMeshComponent* Comp = Instanced[i];
+			// once its creatures are gone a batch costs no draw calls (a long game collects one per mesh of every creature met, elites too)
+			const bool bUsed = Batch.FreeSlots.Num() < Batch.Transforms.Num();
+			if (Comp->GetVisibleFlag() != bUsed)
+			{
+				Comp->SetVisibility(bUsed);
+			}
 			Comp->BatchUpdateInstancesTransforms(0, Batch.Transforms, false, false, true);
 			Comp->SetCustomData(0, Batch.Bends.Num() - 1, MakeArrayView(reinterpret_cast<const float*>(Batch.Bends.GetData()), Batch.Bends.Num() * BendFloats), false);
 			// instances reach the renderer by themselves, but the bounds that keep them from being culled don't

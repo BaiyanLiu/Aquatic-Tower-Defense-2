@@ -958,6 +958,19 @@ FString ATDEnemy::GetDisplayName() const
 	return Name;
 }
 
+float ATDEnemy::EliteHue(ETDEnemyType Type)
+{
+	switch (Type)
+	{
+	case ETDEnemyType::Turtle:			return 0.67f;	// violet shell, golden skin
+	case ETDEnemyType::Cuttlefish:		return 0.83f;	// hot pink with blue stripes, purple arms
+	case ETDEnemyType::ShockEel:		return 0.4f;	// red with light blue bands
+	case ETDEnemyType::SeaStar:			return 0.72f;	// violet
+	case ETDEnemyType::HorseshoeCrab:	return 0.33f;	// green
+	default:							return 0.5f;
+	}
+}
+
 void ATDEnemy::ApplyModifiers(uint8 InMods)
 {
 	Mods = InMods;
@@ -972,17 +985,19 @@ void ATDEnemy::ApplyModifiers(uint8 InMods)
 
 	if (Mods & TDMod::Elite)
 	{
-		// mini-boss: much tougher, bigger, gold-ringed and crowned
+		// mini-boss: much tougher, bigger and in other colours
 		MaxHealth *= 6.0f;
 		Health = MaxHealth;
 		SplitHealth = SplitsLeft > 0 ? MaxHealth / SplitsLeft : 0.0f;
 		SetActorScale3D(GetActorScale3D() * 1.5f);
-		Glow(ETDShape::Cylinder, FVector(0, 0, 2), FVector(90, 90, 0.5f), FLinearColor(1.0f, 0.75f, 0.2f), 0.45f);
-		for (int32 i = 0; i < 3; ++i)
+		// its parts move over to the crowd's elite copies, the same colours in other hues
+		if (Crowd)
 		{
-			const FVector Spot = FRotator(0, i * 120.0f, 0).RotateVector(FVector(9, 0, 0));
-			UStaticMeshComponent* Spike = TD::AddShape(this, Root, ETDShape::Cone, Spot + FVector(0, 0, GetBarHeight() / GetActorScale3D().Z - 4.0f), FVector(8, 8, 14), FLinearColor(1.0f, 0.78f, 0.2f));
-			Spike->SetCastShadow(false);
+			for (FSolidPart& Part : SolidParts)
+			{
+				Crowd->RemovePart(Part.Crowd);
+				Part.Crowd = Crowd->AddPart(SolidMeshes[Part.MeshIndex], EliteHue(Type));
+			}
 		}
 	}
 	if (Mods & TDMod::Titan)
@@ -996,15 +1011,8 @@ void ATDEnemy::ApplyModifiers(uint8 InMods)
 		Shield = MaxShield;
 		SpeedMultiplier *= 0.8f;
 		SetActorScale3D(GetActorScale3D() * 2.0f);
-		Glow(ETDShape::Cylinder, FVector(0, 0, 2), FVector(110, 110, 0.5f), FLinearColor(0.9f, 0.1f, 0.25f), 0.5f);
 		const float D = (GetBarHeight() / GetActorScale3D().Z + 10.0f) * 1.2f;
 		ShieldBubble = Glow(ETDShape::Sphere, FVector(0, 0, D * 0.4f), FVector(D, D, D * 0.9f), FLinearColor(0.75f, 0.2f, 0.9f), 0.3f);
-		for (int32 i = 0; i < 5; ++i)
-		{
-			const FVector Spot = FRotator(0, i * 72.0f, 0).RotateVector(FVector(11, 0, 0));
-			UStaticMeshComponent* Spike = TD::AddShape(this, Root, ETDShape::Cone, Spot + FVector(0, 0, GetBarHeight() / GetActorScale3D().Z - 4.0f), FVector(8, 8, 18), FLinearColor(0.85f, 0.1f, 0.2f));
-			Spike->SetCastShadow(false);
-		}
 	}
 	if (Mods & TDMod::Fast)
 	{

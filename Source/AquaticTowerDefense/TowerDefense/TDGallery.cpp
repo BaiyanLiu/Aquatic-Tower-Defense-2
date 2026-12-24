@@ -348,6 +348,14 @@ bool FTDFilm::Tick(float RealDeltaTime)
 			{
 				Game->DebugSpawnEnemy((ETDEnemyType)t, 1.0f, 1.0f);
 				Star = Game->GetEnemies().Last();
+				if (FParse::Param(FCommandLine::Get(), TEXT("ATDFilmElite")))
+				{
+					Star->ApplyModifiers(TDMod::Elite);
+				}
+				if (FParse::Param(FCommandLine::Get(), TEXT("ATDFilmTitan")))
+				{
+					Star->ApplyModifiers(TDMod::Titan);
+				}
 			}
 		}
 		float Pitch = -35.0f, Yaw = 45.0f, Width = 420.0f;

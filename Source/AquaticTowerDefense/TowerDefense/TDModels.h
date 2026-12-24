@@ -316,8 +316,8 @@ namespace TD
 	 *  metalness and relief), or null when that material asset is missing. Never modify them. */
 	UMaterialInterface* SharedDetailMaterial(const FLinearColor& Color, ETDSurface Surface, float BaseZ = NoBaseZ);
 
-	/** The version of a detail material that bends creature parts (M_ATD_Creature, see FTDBend); any other material as it is */
-	UMaterialInterface* BendingMaterial(UMaterialInterface* Material);
+	/** The version of a detail material that bends creature parts (M_ATD_Creature, see FTDBend), its hues turned by EliteHue (0 to 1, see ATDEnemy::EliteHue); any other material as it is */
+	UMaterialInterface* BendingMaterial(UMaterialInterface* Material, float EliteHue = 0.0f);
 
 	/** One shared unlit material per colour/opacity (glowing and see-through parts). Never modify them. */
 	UMaterialInterface* SharedFxMaterial(const FLinearColor& Color, float Opacity);
@@ -349,6 +349,12 @@ namespace TD
 
 	/** Prepares all of a model's meshes (unscaled, at MinSize) in the background, once, so a later BuildModel doesn't stop the game for them */
 	void RequestModelAsync(ETDModel Id, float MinSize);
+
+	/** Makes the mesh GetMergedMesh(Key, Parts) returns ready in the background, once; asked for before it is done, it is built on the spot */
+	void RequestMergedMeshAsync(uint64 Key, TArray<FTDMergedPart>&& Parts);
+
+	/** The same for GetDetailedMergedMesh(Id, Parts) */
+	void RequestDetailedMeshAsync(uint64 Id, TArray<FTDMergedPart>&& Parts);
 
 	/** Builds a merged mesh's shadow copy now instead of when the first shadow-casting component shows it */
 	void PrewarmShadowMesh(const FTDMergedMesh& Merged);

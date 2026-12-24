@@ -1545,16 +1545,18 @@ bool FATDLaterMutatorsTest::RunTest(const FString& Parameters)
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FATDMasteryTest, "ATD.Logic.Progression.Mastery", ATDTestFlags)
 bool FATDMasteryTest::RunTest(const FString& Parameters)
 {
-	TestEqual(TEXT("Bronze at 500"), TD::MasteryThreshold(1), 500);
-	TestEqual(TEXT("Silver at 2,500"), TD::MasteryThreshold(2), 2500);
-	TestEqual(TEXT("Gold at 10,000"), TD::MasteryThreshold(3), 10000);
-	TestEqual(TEXT("Abyssal at 40,000"), TD::MasteryThreshold(4), 40000);
-	const int32 Cases[][2] = { { 0, 0 }, { 499, 0 }, { 500, 1 }, { 2499, 1 }, { 2500, 2 }, { 9999, 2 }, { 10000, 3 }, { 39999, 3 }, { 40000, 4 }, { 5000000, 4 } };
+	TestEqual(TEXT("Bronze at 2,500"), TD::MasteryThreshold(1), 2500);
+	TestEqual(TEXT("Silver at 12,500"), TD::MasteryThreshold(2), 12500);
+	TestEqual(TEXT("Gold at 50,000"), TD::MasteryThreshold(3), 50000);
+	TestEqual(TEXT("Abyssal at 200,000"), TD::MasteryThreshold(4), 200000);
+	TestEqual(TEXT("Leviathan at 1,000,000"), TD::MasteryThreshold(5), 1000000);
+	const int32 Cases[][2] = { { 0, 0 }, { 2499, 0 }, { 2500, 1 }, { 12499, 1 }, { 12500, 2 }, { 49999, 2 }, { 50000, 3 }, { 199999, 3 }, { 200000, 4 }, { 999999, 4 }, { 1000000, 5 }, { 5000000, 5 } };
 	for (const int32* Case : Cases)
 	{
 		TestEqual(FString::Printf(TEXT("%d kills"), Case[0]), TD::MasteryRank(Case[0]), Case[1]);
 	}
 	TestEqual(TEXT("Rank names"), FString(TD::MasteryName(4)), FString(TEXT("Abyssal")));
+	TestEqual(TEXT("Top rank name"), FString(TD::MasteryName(5)), FString(TEXT("Leviathan")));
 
 	// kills only count from runs that count for records
 	TArray<int32> Kills;
@@ -1562,11 +1564,11 @@ bool FATDMasteryTest::RunTest(const FString& Parameters)
 	TestEqual(TEXT("Nothing stored for a cheated run"), Kills.Num() > 0 ? Kills[(int32)ETDTowerType::Archerfish] : 0, 0);
 	TestEqual(TEXT("A counted kill below a rank"), TD::AddMasteryKill(Kills, ETDTowerType::Archerfish, true), 0);
 	TestEqual(TEXT("One kill stored"), Kills[(int32)ETDTowerType::Archerfish], 1);
-	Kills[(int32)ETDTowerType::Archerfish] = 499;
-	TestEqual(TEXT("The 500th kill reaches Bronze"), TD::AddMasteryKill(Kills, ETDTowerType::Archerfish, true), 1);
-	TestEqual(TEXT("The 501st kill reaches nothing new"), TD::AddMasteryKill(Kills, ETDTowerType::Archerfish, true), 0);
+	Kills[(int32)ETDTowerType::Archerfish] = 2499;
+	TestEqual(TEXT("The 2,500th kill reaches Bronze"), TD::AddMasteryKill(Kills, ETDTowerType::Archerfish, true), 1);
+	TestEqual(TEXT("The 2,501st kill reaches nothing new"), TD::AddMasteryKill(Kills, ETDTowerType::Archerfish, true), 0);
 	TestEqual(TEXT("Other towers untouched"), Kills[(int32)ETDTowerType::Eel], 0);
-	Kills[(int32)ETDTowerType::Eel] = 39999;
+	Kills[(int32)ETDTowerType::Eel] = 199999;
 	TestEqual(TEXT("A cheated kill doesn't reach Abyssal"), TD::AddMasteryKill(Kills, ETDTowerType::Eel, false), 0);
 	TestEqual(TEXT("The counted one does"), TD::AddMasteryKill(Kills, ETDTowerType::Eel, true), 4);
 
