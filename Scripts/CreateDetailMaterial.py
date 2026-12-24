@@ -3,7 +3,7 @@
 # Run once from the editor (Python plugin): UnrealEditor-Cmd.exe <project>.uproject -run=pythonscript -script="<this file>"
 # With a name after the file (-script="<this file> M_ATD_Creature") it makes only that one.
 #
-# Lit, opaque: BaseColor = Color * VertexColor * relief tone, plus Roughness, Metallic and Specular parameters, and a procedural
+# Lit, opaque: BaseColor = Color * VertexColor * relief tone (Vivid of it also given off as light), plus Roughness, Metallic and Specular parameters, and a procedural
 # surface relief (pores, chiselled stone, wood grain, shell ridges, brain-coral grooves) computed in the mesh's local space, so it
 # moves with the animated parts. Patterns 6 and up also paint the colour (fish scales, chitin, mottling, shell plates, knobs,
 # speckles, eel net, small scales, wood staves, mineral crust); tower bases low in the root pivot take BasePattern instead. The C++ side (TD::SharedDetailMaterial) sets one instance per colour and surface.
@@ -430,6 +430,7 @@ def main(name):
     paint = scalar(mat, 'Paint', 1.0, 450)
     base_z = scalar(mat, 'BaseZ', -100000.0, 500)
     base_pattern = scalar(mat, 'BasePattern', 15.0, 550)
+    vivid = scalar(mat, 'Vivid', 0.0, 650)
 
     vcol = expr(mat, unreal.MaterialExpressionVertexColor, -900, -300)
 
@@ -499,6 +500,11 @@ def main(name):
 
     # base colour: the vertex colour times Color, painted by the pattern and shaded by the relief tone (Painted output)
     MEL.connect_material_property(custom, 'Painted', unreal.MaterialProperty.MP_BASE_COLOR)
+    # and a share of it given off as light, so the animals' colours stand out in the dim water
+    lift = expr(mat, unreal.MaterialExpressionMultiply, -300, 650)
+    link(custom, 'Painted', lift, 'A')
+    link(vivid, '', lift, 'B')
+    MEL.connect_material_property(lift, '', unreal.MaterialProperty.MP_EMISSIVE_COLOR)
     MEL.connect_material_property(rough, '', unreal.MaterialProperty.MP_ROUGHNESS)
     MEL.connect_material_property(metal, '', unreal.MaterialProperty.MP_METALLIC)
     MEL.connect_material_property(spec, '', unreal.MaterialProperty.MP_SPECULAR)

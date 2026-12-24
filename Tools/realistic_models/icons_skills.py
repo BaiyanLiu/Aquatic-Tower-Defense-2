@@ -166,20 +166,20 @@ def tooth(h, at, tilt=0, rz=0, rx=0):
 
 
 def s25():	# a mouthful of teeth, flung out in a widening spray that comes at the viewer
-	R = np.random.RandomState(3); S = flat(animal('Thresher', 214, 40, 96, (-14, 0, 18), recolor=lambda C, P: np.clip(C * 1.55 + 22, 0, 255))); P = np.vstack([q.P for q in S]); tip = P[(P[:, 0] - P[:, 2] * .6 - 60 * (P[:, 1] < np.median(P[:, 1]))).argmax()]; m = tip + A(-2, 2, -1); L = []; B = []
+	R = np.random.RandomState(3); S = flat(animal('Thresher', 214, 40, 96, (-14, 0, 18))); P = np.vstack([q.P for q in S]); tip = P[(P[:, 0] - P[:, 2] * .6 - 60 * (P[:, 1] < np.median(P[:, 1]))).argmax()]; m = tip + A(-2, 2, -1); L = []; B = []
 	for a, f, h in ((-8, 13, 8), (-44, 12, 8.5), (-84, 14, 8), (8, 30, 13), (-26, 29, 14), (-62, 29, 14), (-98, 31, 13), (-8, 51, 19), (-44, 50, 21), (-80, 51, 19)):
 		t = np.radians(a); d = A(np.cos(t), .25, np.sin(t)); L += tooth(h, m + d * f, a - 90, R.uniform(-28, 28)); s_ = A(-d[2], 0, d[0]); B += [(*(m + d * (f - h * .35 - u * f * .30) + s_ * R.randn() * h * .12), R.uniform(.2, .55) * (1 - .5 * u), 1.6, d) for u in R.uniform(0, 1, 8)]
 	return Icon(S + L + [beads(B, (196, 230, 250), 'liq', 12)])
 def s26():	# sharks feel the faint current of living things: it crackles from a far fish into the lit pores of the snout
-	R = np.random.RandomState(4); b = (110, 214, 255); S = flat(animal('Thresher', 222, 16, 104, (-8, 0, 16), recolor=lambda C, P: np.clip(C * 1.55 + 22, 0, 255))); P = np.vstack([q.P for q in S]); tip = P[P[:, 0].argmax()]; H = P[(P[:, 0] > tip[0] - 9.5) & (np.abs(P[:, 2] - tip[2]) < 9)]; pores = []
+	R = np.random.RandomState(4); b = (110, 214, 255); S = flat(animal('Thresher', 222, 16, 104, (-8, 0, 16))); P = np.vstack([q.P for q in S]); tip = P[P[:, 0].argmax()]; H = P[(P[:, 0] > tip[0] - 9.5) & (np.abs(P[:, 2] - tip[2]) < 9)]; pores = []
 	for _ in range(400):	# the pores lie on the side of the head turned to us
 		p = H[R.randint(len(H))]; k = H[np.hypot(H[:, 0] - p[0], H[:, 2] - p[2]) < 1.2]; p = A(p[0], k[:, 1].max() + .3, p[2])
 		if len(pores) < 16 and all(np.hypot(p[0] - q[0], p[2] - q[2]) > 1.5 for q in pores): pores.append(p)
 	F = A(37, 0, -42); f = fish(tuple(F), 36, 0, (250, 176, 70), 118); dots = lum([ballp(p, R.uniform(.26, .42), (190, 240, 255), 10) for p in pores]); o = []
 	for i, (a, m, e, w) in enumerate((((-11, 8, 5), -9, (-7, -3), .7), ((-3, 8, 8), 0, (-3.5, -2), 1.0), ((5, 8, 8), 9, (-.5, -.5), .7))): p = F + A(*a); q = tip + A(e[0], 6, e[1]); o += bolt([tuple(p), tuple(p * .67 + q * .33 + A(m, 0, 0) * .8), tuple(p * .33 + q * .67 + A(m, 0, 0) * .8), tuple(q)], w, b, s=i + 2)
 	return Icon(S + f + [dots] + o, [(tuple(tip + A(-5, 0, 0)), 15, (70, 200, 255), .3, True), (tuple(F), 22, (70, 200, 255), .6)])
-def s27(): return Icon(animal('Humpback', 246, 12, 86, (4, 0, -12), recolor=lambda C, P: np.clip(C * 1.35 + 12, 0, 255)) + [note((-30, 4, 18), 22), note((-8, 4, 28), 26, (255, 220, 110), True), note((20, 4, 32), 18)] + arcs((26, 2, -6), (21, 27), (150, 220, 255), 1, -28, 28), [((-8, 0, 32), 24, (255, 214, 90), .4), ((-28, 0, 24), 18, (100, 210, 255), .4)])
-def s28(): return Icon([plate((0, 0, -10), 48, 40, (62, 178, 240), (12, 62, 140), rings=4)] + animal('Humpback', 226, 8, 66, (0, 0, 4), recolor=lambda C, P: np.clip(C * 1.35 + 12, 0, 255)) , [((0, 0, -8), 50, (60, 180, 255), .5)], pitch=-32)
+def s27(): return Icon(animal('Humpback', 246, 12, 86, (4, 0, -12)) + [note((-30, 4, 18), 22), note((-8, 4, 28), 26, (255, 220, 110), True), note((20, 4, 32), 18)] + arcs((26, 2, -6), (21, 27), (150, 220, 255), 1, -28, 28), [((-8, 0, 32), 24, (255, 214, 90), .4), ((-28, 0, 24), 18, (100, 210, 255), .4)])
+def s28(): return Icon([plate((0, 0, -10), 48, 40, (62, 178, 240), (12, 62, 140), rings=4)] + animal('Humpback', 226, 8, 66, (0, 0, 4)) , [((0, 0, -8), 50, (60, 180, 255), .5)], pitch=-32)
 def s29(): return Icon(animal('Humpback', 236, 14, 78, (-4, 0, 14)) + animal('Humpback', 236, 14, 42, (20, 12, -24), lod=0) + [note((-22, 6, -18), 17, (255, 220, 110)), note((-34, 6, -4), 13, (255, 220, 110))], [((-26, 0, -12), 18, (255, 214, 90), .5)])
 def s30():
 	g = (132, 214, 36); hole = lambda P: ss(.32, .22, cells(P, 7, 3)[0] / 7); R = np.random.RandomState(6); fz = [(36 * q * np.cos(a), 25 * q * np.sin(a), -15.6, e) for a, q, e in zip(R.uniform(0, 6.28, 150), .74 + .20 * R.rand(150), R.uniform(.25, .95, 150))]

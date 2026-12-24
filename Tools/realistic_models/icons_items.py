@@ -122,7 +122,7 @@ def i13():	# a brass ship's lantern with a glowing pearl for its flame
 def i14(): return Icon(oyster(inner=(176, 170, 206), rim=(84, 80, 94)) + [pearl((2, 6, 15), 15, (52, 58, 70))], [((2, 0, 14), 36, (90, 230, 50), .8), ((2, 22, 6), 20, (100, 240, 50), .35, True)], pitch=-24)
 def i15(): c = (150, 218, 250); return Icon([rock((0, 0, -26), (39, 26, 10), 6, (140, 150, 170), (84, 94, 118)), pearl((0, 0, 6), 26, (226, 242, 255))] + crystals((-27, 6, -20), c, 7, 3, 9, (14, 30)) + crystals((27, 6, -20), c, 7, 8, 9, (12, 28)) + crystals((0, 20, -22), c, 6, 5, 11, (7, 13)) + bubbles([(-29, 0, 27, 3), (30, 0, 17, 2.4), (30, 0, 28, 3.4), (25, 0, 36, 2)]), [((0, 0, 4), 42, (130, 214, 255), .45)])
 def i16():	# light as foam, it goes after whatever swims above: the pearl shoots up at a ray on a rising trail of foam
-	R = np.random.RandomState(6); p = A(-6, 6, 2); M = animal('Manta', 222, -14, 78, (6, -6, 34), recolor=lambda C, P: np.clip(C * 1.5 + (18, 30, 52), 0, 255)); C = spline([(-22, 0, -48), (-19, 2, -32), (-12, 4, -14), tuple(p)], 200); B, D = [], []
+	R = np.random.RandomState(6); p = A(-6, 6, 2); M = animal('Manta', 222, -14, 78, (6, -6, 34)); C = spline([(-22, 0, -48), (-19, 2, -32), (-12, 4, -14), tuple(p)], 200); B, D = [], []
 	T = np.gradient(C, axis=0); T /= np.linalg.norm(T, axis=1)[:, None]
 	for u in R.uniform(0, 1, 5200) ** .8:	# froth, packed close behind the pearl, loose and wide lower down
 		k = int(u * 199); w = 2.6 + 7.0 * (1 - u) ** .8 * (.55 + .45 * np.sin(u * 9 + 1)) + 6.0 * u ** 3; a = R.uniform(0, 6.28); q = np.sqrt(R.uniform(0, 1)) * w; n = A(-T[k][2], 0, T[k][0]); B.append((*(C[k] + n * q * np.cos(a) + A(0, 1, 0) * q * np.sin(a)), (.16 + .62 * R.uniform(0, 1) ** 3) * (1.25 - .7 * q / w)))

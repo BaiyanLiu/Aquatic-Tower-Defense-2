@@ -4,16 +4,16 @@ import json
 from kit import *
 V = paint_of(.74)
 WORMS = [(26.2, 22.7, 43.8), (19.7, 26.7, 49.6), (13.8, 17.2, 47.0), (19.3, 23.3, 38.7), (29.2, 20.8, 35.3), (26.3, 21.6, 50.0), (-20.7, -17.8, 51.7), (-26.6, -13.8, 36.8), (-28.9, -15.4, 42.4), (-31.0, -22.9, 33.7), (-26.7, -24.2, 32.5), (-20.4, -12.5, 38.3), (32.4, 7.4, 44.3), (26.8, -.7, 49.4), (38.7, 6.7, 45.8)]
-HOT = dict(cold=0, rock=V(122, 118, 130), rock2=V(76, 74, 86), body=V(134, 120, 110), dark=V(74, 68, 74), c1=V(240, 128, 40), c2=V(255, 204, 70), mat=V(240, 236, 214), tube=V(238, 236, 224), tube2=V(176, 186, 184), plume=V(236, 52, 58), plume2=V(255, 120, 112), hot=(1.9, .62, .10))
+HOT = dict(cold=0, rock=V(132, 116, 150), rock2=V(80, 70, 108), body=V(176, 124, 96), dark=V(74, 68, 74), c1=V(255, 116, 20), c2=V(255, 214, 40), mat=V(240, 236, 214), tube=V(238, 236, 224), tube2=V(176, 186, 184), plume=V(255, 30, 60), plume2=V(255, 130, 120), hot=(1.9, .62, .10))
 ICE = dict(cold=1, rock=V(146, 184, 216), rock2=V(98, 138, 186), body=V(140, 184, 220), dark=V(84, 128, 180), c1=V(150, 196, 226), c2=V(206, 230, 242), mat=V(244, 250, 252), tube=V(214, 226, 230), tube2=V(140, 164, 184), plume=V(190, 212, 230), plume2=V(246, 226, 246), hot=None)
 FORMS = {
-	'AcidVent': dict(HOT),
-	'AcidVentBlack': dict(HOT, body=V(122, 112, 112), dark=V(66, 62, 70), c1=V(150, 84, 50), c2=V(150, 116, 80), sul=.35, twins=1, crack=.26),
-	'AcidVentChimney': dict(HOT, body=V(112, 104, 108), dark=V(60, 56, 64), c1=V(140, 72, 48), c2=V(140, 104, 78), sul=.3, twins=1, crack=.36, hot=(2.1, .32, .08), tall=1),
-	'AcidVentSulfur': dict(HOT, rock=V(136, 134, 104), rock2=V(96, 96, 74), body=V(150, 138, 90), dark=V(88, 84, 60), c1=V(206, 160, 44), c2=V(246, 222, 62), sul=1.5, twins=1, crack=.14, plume=V(232, 104, 40), plume2=V(255, 176, 104)),
+	'AcidVent': dict(HOT, rock=V(84, 78, 92), rock2=V(48, 45, 58), body=V(74, 64, 68), dark=V(40, 36, 44), mat=V(168, 156, 146), sul=.4),
+	'AcidVentBlack': dict(HOT, body=V(120, 96, 150), dark=V(62, 50, 86), c1=V(230, 84, 40), c2=V(255, 150, 60), sul=.35, twins=1, crack=.26),
+	'AcidVentChimney': dict(HOT, body=V(156, 74, 84), dark=V(78, 36, 60), c1=V(236, 60, 34), c2=V(255, 140, 60), sul=.3, twins=1, crack=.36, hot=(2.1, .32, .08), tall=1),
+	'AcidVentSulfur': dict(HOT, rock=V(160, 156, 80), rock2=V(104, 110, 54), body=V(206, 172, 50), dark=V(120, 104, 36), c1=V(244, 180, 20), c2=V(255, 236, 40), sul=1.5, twins=1, crack=.14, plume=V(232, 104, 40), plume2=V(255, 176, 104)),
 	'AcidVentCold': dict(ICE),
-	'AcidVentBrine': dict(ICE, rock=V(168, 206, 232), rock2=V(116, 160, 204), body=V(170, 208, 234), dark=V(100, 146, 198), c1=V(200, 226, 240), c2=V(232, 244, 250), pool=1),
-	'AcidVentMethane': dict(ICE, rock=V(104, 180, 184), rock2=V(48, 118, 132), body=V(92, 176, 184), dark=V(34, 98, 116), c1=V(150, 216, 212), c2=V(210, 242, 236), plume=V(140, 212, 206), ice=1)}
+	'AcidVentBrine': dict(ICE, rock=V(112, 60, 190), rock2=V(62, 28, 128), body=V(140, 78, 214), dark=V(60, 26, 120), c1=V(178, 110, 240), c2=V(214, 170, 255), pool=1),
+	'AcidVentMethane': dict(ICE, rock=V(60, 200, 180), rock2=V(16, 130, 134), body=V(50, 206, 180), dark=V(12, 110, 120), c1=V(130, 246, 206), c2=V(210, 255, 232), plume=V(255, 150, 220), ice=1)}
 
 
 def stack(pts, r, s, flanges, cold=0, knob=1.0, bore=.55):

@@ -8,8 +8,8 @@ A maze-building tower defense game set on the seabed, written in C++ on Unreal E
 
 - 11 sea-creature towers that level up, learn skills, hold items and evolve into stronger forms
 - 10 kinds of creatures, plus bosses such as the Kraken and the Megalodon
-- 8 maps, some with two entrances, two reefs, currents or warm vents
-- Item drops in four rarities, plus unique legendaries
+- 8 maps
+- Item drops, from common to legendary
 - Boons, mutators and Abyss difficulty tiers to change each run
 - 100 waves, then Endless mode
 
@@ -19,9 +19,8 @@ A maze-building tower defense game set on the seabed, written in C++ on Unreal E
 |---|---|
 | ![Main menu](docs/screenshots/main-menu.jpg) | ![New game](docs/screenshots/new-game.jpg) |
 | ![Items](docs/screenshots/tower-items.jpg) | ![Skills](docs/screenshots/tower-skills.jpg) |
-| ![Ranges](docs/screenshots/ranges.jpg) | ![Boon](docs/screenshots/boon.jpg) |
-| ![Endless](docs/screenshots/endless-abyss.jpg) | ![Controls](docs/screenshots/controls.jpg) |
 | ![Bosses](docs/screenshots/bosses.jpg) | ![Evolved towers](docs/screenshots/tower-forms.jpg) |
+| ![Boon](docs/screenshots/boon.jpg) | ![Endless](docs/screenshots/endless-abyss.jpg) |
 
 ## Towers
 
@@ -46,7 +45,6 @@ A maze-building tower defense game set on the seabed, written in C++ on Unreal E
 | Build / select, cancel | Left click, right click |
 | Build tower | 1-9, 0, - |
 | Send next wave | Space |
-| Show ranges (hold) | Alt |
 | Items, skills, storage | Q, E, I |
 | Pause | P / Esc |
 | Pan, zoom | WASD / screen edge, mouse wheel |

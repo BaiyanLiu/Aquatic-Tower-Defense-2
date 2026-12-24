@@ -1401,13 +1401,14 @@ namespace
 		case ETDModel::Cuttlefish:	return ETDSurface::Mottle;
 		case ETDModel::ShockEel:	return ETDSurface::Net;
 		case ETDModel::HorseshoeCrab:	return ETDSurface::Chitin;
-		case ETDModel::CleanerShrimp:	return ETDSurface::Plain;
+		case ETDModel::CleanerShrimp:	return ETDSurface::Vivid;
 		case ETDModel::Parrotfish:	return ETDSurface::Scales;
-		case ETDModel::Nautilus:	return ETDSurface::Plain;
+		case ETDModel::Nautilus:	return ETDSurface::Vivid;
 		case ETDModel::Anglerfish:	return ETDSurface::MottleLarge;
 		case ETDModel::Megalodon:	return ETDSurface::Speckle;
+		case ETDModel::ShotBomb:	return ETDSurface::Vivid;	// (as bright as the pufferfish that throws it)
 		case ETDModel::Trench: case ETDModel::Goal:
-		case ETDModel::ShotArcherfish: case ETDModel::ShotRock: case ETDModel::ShotLionfish: case ETDModel::ShotThresher: case ETDModel::ShotBomb:
+		case ETDModel::ShotArcherfish: case ETDModel::ShotRock: case ETDModel::ShotLionfish: case ETDModel::ShotThresher:
 		case ETDModel::Spines: case ETDModel::DropShell: case ETDModel::DropPearl: case ETDModel::DropCharm:
 			return ETDSurface::Plain;
 		default:
@@ -1440,7 +1441,7 @@ namespace
 		static const FPrefix Prefixes[] = {
 			{ TEXT("DecorBrainCoral"), ETDSurface::CrustSmall }, { TEXT("DecorCoral"), ETDSurface::Polyps }, { TEXT("DecorRocks"), ETDSurface::CrustSmall },
 			{ TEXT("DecorShell"), ETDSurface::Shell }, { TEXT("DecorStarfish"), ETDSurface::KnobsSmall }, { TEXT("DecorAnemone"), ETDSurface::SpeckleSmall },
-			{ TEXT("DecorVent"), ETDSurface::Crust }, { TEXT("DecorFish"), ETDSurface::ScalesSmall }, { TEXT("DecorManta"), ETDSurface::Speckle },
+			{ TEXT("DecorVent"), ETDSurface::Crust }, { TEXT("DecorFish"), ETDSurface::ScalesSmall }, { TEXT("DecorManta"), ETDSurface::Skin }, { TEXT("ShotBomb"), ETDSurface::Vivid },
 		};
 		for (const FPrefix& P : Prefixes)
 		{
@@ -1450,6 +1451,25 @@ namespace
 			}
 		}
 		return ETDSurface::Plain;
+	}
+
+	/** The surface of a sculpted model's smooth parts: the animals are Vivid, their stands and everything else Plain. The Electric Eel
+	 *  towers (TowerNet) stay Plain: their own lights already make them stand out. */
+	ETDSurface SmoothSurface(ETDSurface Surface, float BaseZ)
+	{
+		if (BaseZ > TD::NoBaseZ * 0.5f)
+		{
+			return ETDSurface::Plain;
+		}
+		switch (Surface)
+		{
+		case ETDSurface::TowerSpeckle: case ETDSurface::PufferSkin: case ETDSurface::TowerChitin: case ETDSurface::TowerMottle: case ETDSurface::TowerScales:
+		case ETDSurface::Chitin: case ETDSurface::Scales: case ETDSurface::Plates: case ETDSurface::Speckle: case ETDSurface::Mottle: case ETDSurface::MottleLarge:
+		case ETDSurface::Knobs: case ETDSurface::Net: case ETDSurface::Vivid:
+			return ETDSurface::Vivid;
+		default:
+			return ETDSurface::Plain;
+		}
 	}
 
 	/** Fills a prepared mesh from a baked one: one section for every vertex-coloured surface (M_ATD_Detail; one per palette colour
@@ -1478,7 +1498,7 @@ namespace
 				int32& VertexSlot = VertexSlots[bSmooth ? 1 : 0];
 				if (VertexSlot == INDEX_NONE)
 				{
-					VertexSlot = Out.Slots.Add({ FLinearColor::White, ETDPartMaterial::Lit, 0, bSmooth ? ETDSurface::Plain : VertexSurface, VertexBaseZ });
+					VertexSlot = Out.Slots.Add({ FLinearColor::White, ETDPartMaterial::Lit, 0, bSmooth ? SmoothSurface(VertexSurface, VertexBaseZ) : VertexSurface, VertexBaseZ });
 				}
 				SlotOfLook[l] = VertexSlot;
 			}
@@ -2479,7 +2499,9 @@ UMaterialInterface* TD::SharedDetailMaterial(const FLinearColor& Color, ETDSurfa
 		{ 0.6f, 0.0f, 0.45f, 0.4f, 0.25f, 14.0f, 0.0f, 1.0f },		// Staves
 		{ 0.8f, 0.0f, 0.4f, 0.4f, 0.3f, 15.0f, 0.0f, 1.25f },		// Crust
 		{ 0.8f, 0.0f, 0.4f, 0.4f, 0.8f, 15.0f, 0.0f, 1.25f },		// CrustSmall
+		{ 0.45f, 0.0f, 0.45f, 0.15f, 0.5f, 0.0f, 0.0f },		// Vivid
 	};
+	constexpr float VividGlow = 0.35f;	// how much of its own colour an animal gives off, against a white surface at 1
 	const FPreset& P = Presets[FMath::Clamp((int32)Surface, 0, (int32)ETDSurface::Count - 1)];
 	FLinearColor Tint(Color.R, Color.G, Color.B, 1.0f);
 	if (Surface == ETDSurface::Brass)
@@ -2503,6 +2525,9 @@ UMaterialInterface* TD::SharedDetailMaterial(const FLinearColor& Color, ETDSurfa
 	MID->SetScalarParameterValue(TEXT("Paint"), P.Paint);
 	MID->SetScalarParameterValue(TEXT("BaseZ"), bBase ? BaseZ : TD::NoBaseZ);
 	MID->SetScalarParameterValue(TEXT("BasePattern"), P.BasePattern);
+	float Vivid = VividGlow;
+	FParse::Value(FCommandLine::Get(), TEXT("ATDVivid="), Vivid);	// (for trying other strengths)
+	MID->SetScalarParameterValue(TEXT("Vivid"), Surface == ETDSurface::Vivid ? Vivid : 0.0f);
 	Cache.Add(Key, TStrongObjectPtr<UMaterialInstanceDynamic>(MID));
 	return MID;
 }

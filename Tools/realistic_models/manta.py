@@ -9,9 +9,9 @@ def disp(P, N):
 	g = 0
 	for i in range(5): g = g + np.exp(-((P[:, 0] - (16 - 4.4 * i) - .12 * (np.abs(P[:, 1]) - 11)) / .5) ** 2)
 	return -.7 * g * ss(4.5, 5.5, np.abs(P[:, 1])) * ss(17, 16, np.abs(P[:, 1])) * (N[:, 2] < -.3) + .06 * fbm(P * .3, 2)
-B1, B2, W = A(34, 42, 66), A(20, 25, 40), A(246, 248, 252)
+B1, B2, W = A(50, 70, 230), A(90, 30, 180), A(255, 240, 170)
 def col(P, N):
-	x, y, z = P[:, 0], np.abs(P[:, 1]), P[:, 2]; w = fbm(P * .10 + 3, 3); c = lerp(B1, B2, ss(-.2, .3, w)); s = x - (9 + .10 * (y - 8)) ; pt = ss(-6, -2, s + 5 * w) * ss(8.5, 5, s + 3 * w) * ss(5, 9, y + 3 * w) * ss(37, 24, y + 5 * w); c = lerp(c, W, pt * .95 * (N[:, 2] > 0)); c = lerp(c, lerp(B1, (110, 124, 156), .5), ss(.1, .5, w) * ss(30, 60, y) * .5)
-	u = ss(.05, -.2, N[:, 2]) * (x > -30) * (1 - (LB(np.column_stack([x, y, z])) < .6) * (x > 31)); be = lerp(W, B1, ss(58, 68, y + 6 * w) * .85 + ss(-8, -15, x) * ss(20, 30, y) * .5); d, _, h = cells(P, 8, 4); be = lerp(be, B2, ss(1.9, 1.4, d) * (h > .72) * (x < 2) * (y < 22)); c = lerp(c, be, u); m = np.sqrt(((x - 33) / 9) ** 2 + (y / 9.0) ** 2 + ((z - .3) / 2.5) ** 2); return lerp(c, (92, 60, 84), ss(1.0, .7, m)) * (1 + .05 * noise(P * .9))[:, None]
+	x, y, z = P[:, 0], np.abs(P[:, 1]), P[:, 2]; w = fbm(P * .10 + 3, 3); c = lerp(B1, B2, ss(-.2, .3, w)); s = x - (9 + .10 * (y - 8)) ; pt = ss(-6, -2, s + 5 * w) * ss(8.5, 5, s + 3 * w) * ss(5, 9, y + 3 * w) * ss(37, 24, y + 5 * w); c = lerp(c, W, pt * .95 * (N[:, 2] > 0)); c = lerp(c, lerp(B1, (0, 220, 240), .85), ss(34, 62, y + 8 * w)); sp, _, sw = cells(P, 6.5, 9); c = lerp(c, (120, 246, 255), ss(1.5, 1.0, sp) * (sw > .55) * (N[:, 2] > 0) * ss(66, 50, y))
+	u = ss(.05, -.2, N[:, 2]) * (x > -30) * (1 - (LB(np.column_stack([x, y, z])) < .6) * (x > 31)); be = lerp(W, B1, ss(58, 68, y + 6 * w) * .85 + ss(-8, -15, x) * ss(20, 30, y) * .5); d, _, h = cells(P, 8, 4); be = lerp(be, B2, ss(1.9, 1.4, d) * (h > .72) * (x < 2) * (y < 22)); c = lerp(c, be, u); m = np.sqrt(((x - 33) / 9) ** 2 + (y / 9.0) ** 2 + ((z - .3) / 2.5) ** 2); return lerp(c, (255, 90, 140), ss(1.0, .7, m)) * (1 + .05 * noise(P * .9))[:, None]
 out = [mesh(f, (-106, -76, -10), (51, 76, 16), .5, disp, col)]
-p, n = hit(f, (26.5, 0, 1.6), (.10, 1, .35)); e = eye(p - n * .3, n, 2.0, (120, 134, 170), B1, pupil=.55, rim=(16, 18, 28), dome=.75, lid=.3); out += e + [flip(q) for q in e]
+p, n = hit(f, (26.5, 0, 1.6), (.10, 1, .35)); e = eye(p - n * .3, n, 2.0, (255, 220, 90), B1, pupil=.55, rim=(16, 18, 28), dome=.75, lid=.3); out += e + [flip(q) for q in e]

@@ -1,6 +1,6 @@
 from kit import *
 # a real octopus: the bag of the body behind and above a small head, raised eyes with bar pupils, a siphon, webbed arm roots, eight tapering arms with two rows of suckers
-TOP, DEEP, PALE, WART, IRIS = [A(*c) for c in opt('pal', ((222, 104, 50), (170, 70, 36), (240, 190, 150), (246, 160, 86), (240, 208, 90)))]; CROWN = opt('crown', (238, 158, 58)); up = opt('raised', 1); rings = opt('rings'); N_ = 200
+TOP, DEEP, PALE, WART, IRIS = [A(*c) for c in opt('pal', ((255, 108, 30), (226, 44, 40), (255, 214, 160), (255, 196, 80), (255, 226, 80)))]; CROWN = opt('crown', (255, 186, 40)); up = opt('raised', 1); rings = opt('rings'); N_ = 200
 rs = np.random.RandomState(4); arms = []; tips = []; z = A(0, 0, 1); c0 = A(8, 0, 0)
 def ground(a, L, s): o = A(np.cos(a), np.sin(a), 0); s = A(-np.sin(a), np.cos(a), 0) * s; return tube([c0 + o * 6 + z * 20, c0 + o * 15 + z * 18, c0 + o * 24 * L + z * 9 - s * 2, c0 + o * 34 * L + z * 3.5 + s * 5, c0 + o * 43 * L + z * 1.5 - s * 5, c0 + o * 50 * L + z * 2 - s * 1, c0 + o * 49 * L + z * 5 + s * 5, c0 + o * 43 * L + z * 6.5 + s * 4], [6.2, 6.0, 5.2, 4.1, 3.0, 2.0, 1.2, .35], n=N_)
 for k, a in enumerate(np.radians((78, 118, 158))): arms += [ground(a, (1.0, 1.0, .98)[k], (1, -1, 1)[k]), ground(-a, (1.0, 1.0, .98)[k], (-1, 1, -1)[k])]

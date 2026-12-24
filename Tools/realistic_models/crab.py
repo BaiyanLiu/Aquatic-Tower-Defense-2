@@ -16,11 +16,11 @@ def relief(P):	# the swellings and the H-shaped groove of the shell
 	return np.log(g / 7) / 5
 def disp(P, N):
 	up = ss(0.15, 0.5, N[:, 2]) * (P[:, 2] > Z); d, _, w = cells(P, 1.7, 1); return up * (1.7 * relief(P) - 0.7) + up * (0.12 + 0.30 * w) * ss(0.55, 0.15, d)
-V = paint_of(.62); RED, DK, CR = V(240, 108, 40), V(206, 78, 32), V(243, 226, 200)
+V = paint_of(.62); RED, DK, CR, BLU, SUN = V(255, 84, 30), V(222, 30, 44), V(255, 236, 200), V(30, 130, 250), V(255, 206, 50)
 def skin(P, z=None):
 	c = lerp(RED, DK, ss(-0.15, 0.55, fbm(P * 0.16 + 3, 3)) * 0.85); d, _, w = cells(P, 1.3, 9); return lerp(c, V(250, 160, 84), ss(0.5, 0.2, d) * (w > 0.55) * 0.55)
 def col(P, N):
-	c = skin(P); g = relief(P); up = ss(0.1, 0.4, N[:, 2]) * (P[:, 2] > Z); d, _, w = cells(P, 1.7, 1); c = lerp(c, DK * 0.85, up * ss(0.45, 0.12, g) * 0.55 * ss(33, 27, np.hypot(P[:, 0] * 1.5, P[:, 1]))); c = lerp(c, V(246, 164, 90), up * ss(0.55, 0.2, d) * (w > 0.4) * 0.5)
+	c = skin(P); g = relief(P); c = lerp(c, SUN, ss(.75, .15, np.hypot((P[:, 0] - 2) / 22, P[:, 1] / 30) + .12 * fbm(P * .12, 2)) * .75); sp, _, sw = cells(P, 6.5, 21); c = lerp(c, BLU, ss(1.9, 1.4, sp) * (sw > .45) * ss(.1, .4, N[:, 2]) * .95); up = ss(0.1, 0.4, N[:, 2]) * (P[:, 2] > Z); d, _, w = cells(P, 1.7, 1); c = lerp(c, DK * 0.85, up * ss(0.45, 0.12, g) * 0.55 * ss(33, 27, np.hypot(P[:, 0] * 1.5, P[:, 1]))); c = lerp(c, V(246, 164, 90), up * ss(0.55, 0.2, d) * (w > 0.4) * 0.5)
 	return lerp(c, CR * (0.92 + 0.08 * fbm(P * 0.5))[:, None], ss(1.2, -1.0, P[:, 2]) * ss(0.2, -0.2, N[:, 2]))
 out = [mesh(f, (-24, -42, -13), (29, 42, 16), 0.46, disp, col)]
 def seg(a, b, r0, r1, mid=None, flat=0.6, chord=(0, 0, 1), swell=1.0):
@@ -29,7 +29,7 @@ def limb(parts, h, tip, ridge=0.0):
 	"""Joined segments: each reaches into the next, pinched to a soft pale joint"""
 	g = lambda P: np.minimum.reduce([p(P) for p in parts]); Cs = np.vstack([p.C for p in parts]); lo, hi = Cs.min(0) - 7, Cs.max(0) + 7; J = [parts[i].C[-1] for i in range(len(parts) - 1)]
 	def cc(P, N):
-		c = skin(P + 40); j = np.min([np.linalg.norm(P - q, axis=1) for q in J], 0); c = lerp(c, CR, ss(1.9, 1.0, j) * 0.8); c = lerp(c, CR, ss(-0.35, -0.8, N[:, 2]) * 0.6); return lerp(c, (30, 24, 24), tip(P))
+		c = lerp(skin(P + 40), BLU, ss(24, 34, np.abs(P[:, 1])) * .92); j = np.min([np.linalg.norm(P - q, axis=1) for q in J], 0); c = lerp(c, CR, ss(1.9, 1.0, j) * 0.8); c = lerp(c, CR, ss(-0.35, -0.8, N[:, 2]) * 0.6); return lerp(c, (30, 24, 24), tip(P))
 	def dd(P, N): d, _, w = cells(P, 1.2, 4); return 0.20 * ss(0.4, 0.1, d) * (w > 0.4)
 	return mesh(g, lo, hi, h, dd, cc)
 for i, (bx, ang, L) in enumerate(((7, 24, 1.0), (0.5, 2, 1.12), (-6, -20, 1.08), (-11.5, -46, 0.92))):	# walking legs: up and out to the knee, then down to a dark claw
@@ -47,7 +47,7 @@ mov = tube([pl - d * 0.5 + A(0, 0, 3.4), pl + d * 6.5 + A(0, 0, 5.4), pl + d * 1
 teeth = [ball(pl + d * u + A(0, 0, z), 0.75 - 0.03 * i) for i, (u, z) in enumerate(((2.6, -.6), (4.6, -1.5), (6.6, -1.9), (8.6, -1.9), (10.3, -1.6), (3.4, 2.5), (5.4, 3.2), (7.4, 3.2), (9.4, 2.3)))]
 g = lambda P: np.minimum(np.minimum(arm(P), smin(palm(P), fix(P), 1.6)), smin(mov(P), np.minimum.reduce([t(P) for t in teeth]), 0.4))
 def cc(P, N):
-	u = (P - pl) @ d; c = skin(P + 90); c = lerp(c, V(246, 160, 88), ss(0.6, 0.2, cells(P, 1.5, 5)[0]) * 0.45 * (N[:, 2] > -0.2)); c = lerp(c, CR, ss(-0.3, -0.8, N[:, 2]) * 0.75); j = np.minimum(np.linalg.norm(P - wr, axis=1), np.linalg.norm(P - el, axis=1)); c = lerp(c, CR, ss(3.6, 2.8, j) * 0.4); c = lerp(c, (34, 26, 26), ss(3.6, 6.2, u)); return lerp(c, CR, np.max([ss(0.35, 0.0, t(P)) for t in teeth], 0) * 0.8)
+	u = (P - pl) @ d; c = skin(P + 90); c = lerp(c, BLU, ss(-9, -3, u) * .95); c = lerp(c, V(255, 190, 90), ss(0.6, 0.2, cells(P, 1.5, 5)[0]) * 0.45 * (N[:, 2] > -0.2)); c = lerp(c, CR, ss(-0.3, -0.8, N[:, 2]) * 0.75); j = np.minimum(np.linalg.norm(P - wr, axis=1), np.linalg.norm(P - el, axis=1)); c = lerp(c, CR, ss(3.6, 2.8, j) * 0.4); c = lerp(c, SUN, ss(3.6, 6.2, u)); return lerp(c, CR, np.max([ss(0.35, 0.0, t(P)) for t in teeth], 0) * 0.8)
 def dd(P, N): dd_, _, w = cells(P, 1.5, 5); return 0.34 * ss(0.55, 0.12, dd_) * ss(5, 2, (P - pl) @ d) * (N[:, 2] > -0.5)
 q = mesh(g, (6, 2, -14), (62, 38, 12), 0.40, dd, cc); out += [q, flip(q)]
 for p, v in ((el + A(3, 3.4, 2.8), (2.4, 2.2, 1.4)), ((el + wr) / 2 + A(1.2, -1.5, 3.6), (2.2, -1.6, 1.8)), (el + A(-6, -1.0, 3.6), (1.6, 1.6, 1.6))): s = swept([p - A(*v) * .4, p + A(*v) * .5, p + A(*v)], [1.0, .6, .05], V(243, 214, 164), 10, 8); out += [s, flip(s)]

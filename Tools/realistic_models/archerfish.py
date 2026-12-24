@@ -1,6 +1,6 @@
 from kit import *
 # archerfish: a deep flat-sided body with a nearly straight back, a pointed snout with a big upturned mouth, large eyes near the front, and the spiny back fin set far to the rear over a long anal fin
-SL = opt('slim', 1.0); pat = opt('pattern', 'bars'); TOPC, SIDE, BEL, DARK, FIN, IRIS = [A(*c) for c in opt('pal', ((150, 138, 56), (198, 180, 96), (238, 240, 234), (62, 58, 44), (202, 184, 92), (232, 190, 84)))]
+SL = opt('slim', 1.0); pat = opt('pattern', 'bars'); TOPC, SIDE, BEL, DARK, FIN, IRIS = [A(*c) for c in opt('pal', ((236, 160, 30), (255, 212, 62), (255, 250, 232), (34, 34, 70), (255, 176, 50), (255, 120, 50)))]
 Z0 = 22.5; r = lambda x, t, m, b, w, e=2: (x, Z0 + (t - Z0) * SL, Z0 + (m - Z0) * SL, Z0 + (b - Z0) * SL, w, e)
 F = body([r(-40, 27.5, 23.4, 19.4, 1.3), r(-32, 29, 23.4, 17.8, 2.2), r(-20, 36, 22.6, 9.5, 4.8), r(-4, 41.5, 21.6, 2.0, 7.8), r(10, 41.5, 21.2, -0.8, 9.2), r(24, 38.4, 21.8, 1.6, 9.0), r(36, 34.4, 23.4, 8.0, 7.4), r(45, 31.0, 24.6, 14.8, 5.2), r(51.5, 28.2, 25.4, 20.6, 2.9), r(54.6, 26.3, 25.4, 24.4, .1)])
 MZ = Z0 + (25.6 - Z0) * SL; zm = lambda x: MZ + 0.62 * SL * (x - 54)

@@ -1,6 +1,6 @@
 from kit import *
 # peacock mantis shrimp: smooth overlapping back plates, a short shield, oval banded eyes on stalks, paired feelers with red paddles, three pairs of thin walking legs, folded striking arms and a broad tail fan
-P_ = dict(back=(52, 150, 140), deep=(28, 92, 112), edge=(236, 128, 60), shield=(72, 184, 150), belly=(244, 214, 160), arm=(222, 112, 150), joint=(66, 104, 200), club=(214, 44, 40), knob=(212, 224, 70), leg=(222, 62, 44), fan=(240, 140, 70), fan2=(70, 110, 200), eye=(214, 226, 170), band=(90, 60, 130), spot=(120, 50, 70)); P_.update(opt('pal', {})); G = type('G', (), {k: A(*v) for k, v in P_.items()}); W = opt('weapon', 'club'); CS = opt('club', 1.0)
+P_ = dict(back=(20, 206, 160), deep=(10, 140, 190), edge=(255, 140, 40), shield=(70, 236, 150), belly=(255, 226, 150), arm=(255, 100, 180), joint=(70, 110, 255), club=(255, 40, 36), knob=(240, 246, 60), leg=(255, 64, 44), fan=(255, 150, 50), fan2=(60, 130, 255), eye=(230, 246, 150), band=(120, 50, 190), spot=(120, 50, 70)); P_.update(opt('pal', {})); G = type('G', (), {k: A(*v) for k, v in P_.items()}); W = opt('weapon', 'club'); CS = opt('club', 1.0)
 PT = [(-40, 0, 9), (-28, 0, 14), (-14, 0, 24), (-2, 0, 36), (8, 0, 47), (18, 0, 53), (27, 0, 54)]; T = tube(PT, [7.0, 9.6, 11, 11.2, 11.2, 10.4, 5.5], (0, 1, 0), [.72, .72, .76, .82, .90, .92, .8], 300)
 B = lambda P: T(P)
 sh = tube([(2, 0, 42), (12, 0, 50.5), (22, 0, 54), (30, 0, 54.5)], [11.8, 12.6, 11.2, 4.6], (0, 1, 0), [.90, .94, .86, .6], 120)

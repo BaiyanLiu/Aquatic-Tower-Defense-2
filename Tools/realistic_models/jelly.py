@@ -1,7 +1,7 @@
 from kit import *
 # true jellyfish: a clear bell with radial canals and a scalloped edge, horseshoe-shaped organs, ruffled mouth-arms and fine stinging tentacles. Box jellies get a squared bell, corner pads and eye spots
-K = opt('kind', 'striped'); BELL, INNER, LINE, ARM, TEN, ORG = opt('pal', ((.80, .38, .60), (.86, .50, .72), (206, 62, 134), (232, 172, 214), (232, 130, 186), (240, 226, 170))); BOX = K in ('box', 'wasp', 'nail'); rs = np.random.RandomState(7); out = []
-AL = opt('alpha', .34)
+K = opt('kind', 'striped'); BELL, INNER, LINE, ARM, TEN, ORG = opt('pal', ((1.0, .30, .66), (1.0, .46, .80), (240, 30, 140), (255, 150, 220), (255, 110, 200), (255, 226, 110))); BOX = K in ('box', 'wasp', 'nail'); rs = np.random.RandomState(7); out = []
+AL = opt('alpha', .46)
 R, H, Z = dict(striped=(43, 38, -13), box=(27, 54, -24), wasp=(29, 56, -25), nail=(18, 34, -6), moon=(47, 20, -6), crystal=(46, 25, -8), mane=(47, 24, -8))[K]
 LOB = dict(striped=32, moon=16, crystal=0, mane=8, box=0, wasp=0, nail=0)[K]; DEP = dict(striped=2.2, moon=1.2, mane=6.5).get(K, 0)
 def pr(s):	# bell profile: 0 top, 1 rim

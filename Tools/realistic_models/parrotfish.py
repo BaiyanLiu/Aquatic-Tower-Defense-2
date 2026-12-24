@@ -3,11 +3,11 @@ from kit import *
 F = body([(-34, 4.4, .6, -3.4, 1.5, 2), (-26, 6.6, .5, -5.8, 2.7, 2), (-12, 14.4, .2, -14, 6.8, 2), (3, 18.6, 0, -18.2, 9.6, 2), (16, 17.4, 0, -17, 10, 2), (26, 13, -.4, -12.6, 8.4, 2.1), (33, 7.4, -.8, -8.0, 5.8, 2.1), (37, 3.4, -1.0, -4.8, 3.8, 2.1), (39, -.4, -1, -1.8, .1, 2)])
 f = lambda P: smax(F(P), -(np.linalg.norm((P - (39.2, 0, -1)) / (4.6, 4.0, 2.7), axis=1) - 1) * 2.6, .7)
 gill = lambda P: np.hypot(P[:, 0] - 26, (P[:, 2] + .5) * .85) - 11.5
-B1, B2, GR, PK, YL = A(58, 124, 190), A(38, 156, 184), A(120, 206, 176), A(236, 110, 140), A(240, 200, 74)
+B1, B2, GR, PK, YL = A(30, 120, 255), A(10, 206, 220), A(110, 246, 130), A(255, 80, 150), A(255, 216, 40)
 def bd(P): return ss(1, 3, gill(P)) * ss(24, 20, P[:, 0]) * ss(-33, -29, P[:, 0])
 def disp(P, N): r, _ = fishscale(P, 5.0); s = np.abs(N[:, 1]); g = gill(P); return .34 * r * ss(.1, .4, s) * bd(P) + (-.5 * np.exp(-((g - .3) / .45) ** 2) + .25 * np.exp(-((g + .9) / .8) ** 2)) * ss(24, 20, P[:, 0]) * ss(.3, .7, s) * ss(13, 9, np.abs(P[:, 2]))
 def col(P, N):
-	x, z = P[:, 0], P[:, 2]; w = 2.4 * fbm(P * .1, 3); c = lerp(B2, B1, ss(1, 10, z + w)); c = lerp(c, GR, ss(-4, -12, z + w)); r, h = fishscale(P, 5.0); b = bd(P); c = lerp(c, lerp(PK, (120, 80, 170), ss(4, 12, z)), (1 - r) * b * .72); c = lerp(c, YL, ss(.80, .95, h) * r * b * ss(8, 2, np.abs(z + 2)) * .55)
+	x, z = P[:, 0], P[:, 2]; w = 2.4 * fbm(P * .1, 3); c = lerp(B2, B1, ss(1, 10, z + w)); c = lerp(c, GR, ss(-4, -12, z + w)); r, h = fishscale(P, 5.0); b = bd(P); c = lerp(c, lerp(PK, (170, 70, 250), ss(4, 12, z)), (1 - r) * b * .72); c = lerp(c, YL, ss(.80, .95, h) * r * b * ss(8, 2, np.abs(z + 2)) * .55)
 	a = np.arctan2(z - 5, x - 23.5); rr = np.hypot(x - 23.5, z - 5); hd = 1 - ss(0, 2, gill(P))
 	for t, wd in ((-.45, .10), (.35, .10), (2.75, .13), (-2.6, .12)): c = lerp(c, PK, ss(wd * 1.5, wd * .7, np.abs(np.angle(np.exp(1j * (a - t))) + .02 * np.sin(rr))) * ss(3.5, 5, rr) * ss(17, 12, rr) * hd * .9)
 	m = np.linalg.norm((P - (38, 0, -1)) / (4.6, 5.4, 4.6), axis=1); c = lerp(c, PK, ss(1.28, 1.02, m)); c = lerp(c, (90, 40, 60), ss(.75, .55, m)); return c * (1 + .04 * noise(P * 1.5))[:, None]

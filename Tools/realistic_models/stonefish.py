@@ -1,6 +1,6 @@
 from kit import *
 # reef stonefish: a squat lumpy body lying on the rock, a broad head with an upturned mouth and small raised eyes, thick short venom spines in warty sheaths and big fan-shaped side fins
-B1, B2, PL, OR = A(158, 130, 96), A(122, 98, 70), A(200, 182, 158), A(200, 134, 80)
+B1, B2, PL, OR = A(226, 96, 70), A(150, 48, 110), A(255, 206, 150), A(255, 176, 40)
 F = body([(-38, -13, -17, -21, 2.6, 2), (-28, -9, -16, -24, 5.4, 2), (-14, -1, -14, -29, 12, 2), (2, 7, -13, -31, 18, 2), (16, 7, -13, -31, 20, 2), (28, 2, -13, -29, 16.5, 2.1), (36, -5, -13, -24, 11, 2.1), (40, -10, -14, -18, .1, 2)]); BR = ball((23, 9.5, 5), (7, 5.6, 6)); CH = ball((30, 0, -14), (11, 13, 9))
 Y_ = lambda P: np.column_stack([P[:, 0], np.abs(P[:, 1]), P[:, 2]])
 def mth(P): y = np.abs(P[:, 1]); return P[:, 2] - (-5.6 - .040 * y ** 2 + .55 * (P[:, 0] - 36) * 0)

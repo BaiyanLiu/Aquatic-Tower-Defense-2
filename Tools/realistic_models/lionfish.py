@@ -5,7 +5,7 @@ zm = lambda x: -8.6 + 0.44 * (x - 25)	# the wide mouth slopes up
 def f(P):
 	x, y, z = P.T; Y = np.column_stack([x, np.abs(y), z]); d = smin(F(P), ball((30.8, 0, -7.0), (6.4, 5.0, 3.6))(P), 2.0); d = smin(d, ball((22.6, 6.2, 5.6), (4.8, 3.6, 4.2))(Y), 3.0); return smax(d, -np.maximum(np.abs(z - zm(x)) - 0.55, 24.5 - x) + np.where(d < -2.2, -9, 0), 0.5)
 gill = lambda P: np.hypot(P[:, 0] - 23.0, (P[:, 2] + 2.5) * 0.85) - 11.0
-V = paint_of(.74); RB, RR, CRM = V(158, 50, 42), V(208, 108, 62), V(250, 241, 222); GRN = V(120, 238, 84)
+V = paint_of(.74); RB, RR, CRM = V(224, 34, 40), V(255, 128, 44), V(250, 241, 222); GRN = V(120, 238, 84)
 def bands(P):	# upright bars, broad and narrow in turn, bending into spokes round the eye on the head
 	x, z = P[:, 0], P[:, 2]; w = 1.1 * fbm(P * 0.10 + 6, 2); hd = ss(10, 16, x); a = np.arctan2(z - 5, x - 24); s = (x + 0.10 * z + w) / 7.4; b = np.cos(2 * np.pi * s) * .8 + .1; t = np.cos(4 * np.pi * s + 0.3) ; s2 = np.cos(a * 8 + 1.2 + w * .5) * .8 + .15
 	return ss(-0.15, 0.15, np.where(True, b * (1 - hd) + s2 * hd, 0)), ss(0.93, 0.99, -b * (1 - hd) - s2 * hd + .22)
@@ -27,7 +27,7 @@ def quill(b, t, n, k, w, bow, r=.55, tip=None):
 hs = (11, 18, 24, 27, 28.5, 29, 28.5, 27, 25, 22, 18, 13, 11)
 for i, h in enumerate(hs): x = 17.5 - i * 2.15; lean = .10 + .035 * i; quill((x, 0, F.top(x) - 1), (x - h * lean - 1.5, (.5 if i % 2 else -.5), F.top(x) + h), (-1, 0, 0), 5 + h // 7, 2.5, (.4, 0, 0))
 low = np.linspace(17.5, -8.5, 9); out.append(rayfin([(x, 0, F.top(x) - 1.2) for x in low], [(x - 1.6, 0, F.top(x) + 5.4) for x in low], 13, lambda P, u, v, r: lerp(RR, CRM, ss(.2, .7, noise(P * .5))), thick=.5, ray=.12, notch=.55, close=1))	# the low skin that ties the spines together
-def clear(P, u, v, r): c = lerp(lerp(V(222, 140, 78), V(248, 232, 204), ss(.05, .55, v)), V(252, 244, 228), v); k = ss(-.25, .15, np.sin(v * 21 + 1.5 * np.sin(u * 2.1)) * .7 + .35 * r - .45); return lerp(c, RB, k * ss(.08, .18, v) * .95) * (.86 + .16 * r)[:, None]
+def clear(P, u, v, r): c = lerp(lerp(V(255, 166, 66), V(248, 232, 204), ss(.05, .55, v)), V(252, 244, 228), v); k = ss(-.25, .15, np.sin(v * 21 + 1.5 * np.sin(u * 2.1)) * .7 + .35 * r - .45); return lerp(c, RB, k * ss(.08, .18, v) * .95) * (.86 + .16 * r)[:, None]
 xs = np.linspace(-9, -25, 6); out.append(rayfin([(x, 0, F.top(x) - 1) for x in xs], [(x - 5 - i * 1.0, 0, F.top(x) + h) for i, (x, h) in enumerate(zip(xs, (12, 16.5, 17, 15, 11.5, 6)))], 12, clear, thick=.7, ray=.24, notch=.10, ripple=.3, close=1)); xs = np.linspace(-10, -24, 6); out.append(rayfin([(x, 0, F.bot(x) + 1) for x in xs], [(x - 5 - i * .9, 0, F.bot(x) - h) for i, (x, h) in enumerate(zip(xs, (9, 14, 15, 13, 9.5, 5)))], 10, clear, thick=.7, ray=.24, notch=.10, ripple=.3, close=1))
 out.append(rayfin([(-34.5, 0, 3.6 * z) for z in np.linspace(-1, 1, 7)], [(-45, 0, -12), (-53, 0, -10.5), (-57, 0, -5.5), (-58.3, 0, 0), (-57, 0, 5.5), (-53, 0, 10.5), (-45, 0, 12)], 15, clear, thick=1.0, ray=.28, notch=.08, ripple=.4, close=1))
 nq = 13; a = np.linspace(1.18, -1.05, nq)	# side fins: a joined fan at the root, then free feathers
@@ -38,8 +38,8 @@ for b, t, q in zip(bs, tp, a): quill(b, t, (.25, 0, -np.cos(q) + .15), 6, 2.2, A
 fan = out[k:]; out += [flip(q) for q in fan]; k = len(out)
 xs = np.linspace(0, 1, 5); out.append(rayfin([(9 - 3 * u, 2.6, F.bot(9 - 3 * u) + 1.4) for u in xs], [(4 - 12 * u, 5.5 + 2 * np.sin(u * 3), F.bot(5) - 14.5 + 6.5 * u ** 1.5) for u in xs], 7, lambda P, u, v, r: lerp(lerp(RR, RB, v), (244, 232, 220), ss(.65, .8, noise(P * .55 + 3)) * ss(.2, .4, v)) * (.8 + .3 * r)[:, None], thick=.8, ray=.26, notch=.14, close=1)); out.append(flip(out[-1]))
 def flap(b, t, w, c=RB): s = swept([b, (A(*b) + A(*t)) / 2 + A(-.6, 0, .3), t], [w * .55, w, .10], lambda P, q: lerp(c, CRM, (np.sin(q * 16) > .35) * .85), 9, 16, squash=.35, chord=(1, 0, .2)); out.extend([s, flip(s)])
-e0, en = hit(f, (23.6, 0, 6.2), (.12, 1, .18)); e = eye(e0 - en * .3, en, 2.9, V(214, 200, 74), RB, pupil=.52, rim=(50, 16, 14), dome=.72, lid=.2, streak=.3); out += e + [flip(q) for q in e]
-flap(e0 + A(-.6, -1.4, 2.3), e0 + A(-3.2, 1.2, 12.0), .95, V(206, 122, 56))	# the horns over the eyes
+e0, en = hit(f, (23.6, 0, 6.2), (.12, 1, .18)); e = eye(e0 - en * .3, en, 2.9, V(255, 226, 60), RB, pupil=.52, rim=(50, 16, 14), dome=.72, lid=.2, streak=.3); out += e + [flip(q) for q in e]
+flap(e0 + A(-.6, -1.4, 2.3), e0 + A(-3.2, 1.2, 12.0), .95, V(255, 140, 40))	# the horns over the eyes
 flap((35.6, 2.0, -1.4), (39.2, 3.6, 1.6), .55); 
 for x, y, z, l in ((33, 3.6, -8.6, 4.0), (29, 4.6, -10.4, 5.0), (24.5, 5.4, -11.6, 4.6), (19.5, 6.0, -12.6, 4.0)): flap((x, y, z), (x + 1.0, y + 1.8, z - l), .7)
 if __name__ == '__main__':

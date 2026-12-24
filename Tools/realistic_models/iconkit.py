@@ -124,6 +124,18 @@ class Icon:
 	def __init__(s, parts, halos=(), aura=None, pitch=-12, yaw=-90, frame=None, margin=.44, ink=1.5, shadow=.5): s.ink, s.shadow = ink, shadow; s.parts, s.halos, s.aura, s.pitch, s.yaw, s.frame, s.margin = flat(parts), halos, aura, pitch, yaw, frame, margin
 
 
+def vivid(o, sat=.42, lift=.86):
+	"""Richer, brighter colours for a finished picture: what has a colour gets more of it and a little more light, while white, pearl, silver and black stay as they are"""
+	c = o[..., :3].astype(float) / 255; hi, lo = c.max(2, keepdims=True), c.min(2, keepdims=True); s = (hi - lo) / np.maximum(hi, 1e-4); w = ss(.10, .34, s) * ss(.06, .22, hi)
+	c = c * (1 + w * (np.maximum(hi, 1e-4) ** (lift - 1) - 1)); hi = c.max(2, keepdims=True); c = hi - (hi - c) * (1 + sat * w * (1 - s * .75)); return np.dstack([np.clip(c * 255, 0, 255).round().astype(np.uint8), o[..., 3]])
+
+
+def curl(P, N, k):
+	"""The Kraken's arms are sculpted straight, and the game bends them. For a picture, arm k (0 to 7) sways and rolls up towards its tip"""
+	L = P[:, 0].max(); q = np.linspace(0, 1, 200); a = np.radians((1 if k % 2 else -1) * (-34 * np.sin(q * np.pi * .9) + 215 * q ** 3.2)); C = np.stack([np.cos(a), np.sin(a)], 1) * L / 199; C = np.vstack([(0, 0), np.cumsum((C[1:] + C[:-1]) / 2, 0)]); t = np.clip(P[:, 0] / L, 0, 1); t0 = np.minimum(P[:, 0], 0)
+	b = np.interp(t, q, a); c, s = np.cos(b), np.sin(b); x, y = (np.interp(t, q, C[:, i]) for i in (0, 1)); return np.stack([x + t0 - s * P[:, 1], y + c * P[:, 1], P[:, 2]], 1), np.stack([c * N[:, 0] - s * N[:, 1], s * N[:, 0] + c * N[:, 1], N[:, 2]], 1)
+
+
 def sharpen(c, a, k=.55, g=.9):
 	"""A light unsharp mask that keeps to the picture"""
 	a = a.reshape(a.shape[0], -1)[..., :1]; w = nd.gaussian_filter(a[..., 0], g)[..., None] + 1e-4; return np.clip(c + k * a * (c - np.dstack([nd.gaussian_filter(c[..., i] * a[..., 0], g) for i in range(3)]) / w), 0, 255)
@@ -169,7 +181,7 @@ def render(ic, ss_=4):
 
 
 # ---------------- the game's own animals ----------------
-BR = {'HorseshoeCrab': 1.25, 'Archerfish': .98, 'Jelly': .8, 'Puffer': .9, 'Eel': .95, 'Mantis': .92, 'Octopus': .85, 'Lionfish': .85, 'Thresher': 1.1, 'Humpback': 1.05, 'Crab': .78, 'Piranha': .82, 'Manta': 1.25, 'Kraken': .66, 'SeaStar': .85, 'ShockEel': .9, 'Parrotfish': .82, 'Nautilus': .85, 'Anglerfish': 1.05, 'Megalodon': .95, 'AcidVent': .95}
+BR = dict.fromkeys(('HorseshoeCrab', 'Archerfish', 'Jelly', 'Puffer', 'Eel', 'Mantis', 'Octopus', 'Lionfish', 'Thresher', 'Humpback', 'Crab', 'Piranha', 'Manta', 'Kraken', 'SeaStar', 'ShockEel', 'Parrotfish', 'Nautilus', 'Anglerfish', 'Megalodon', 'AcidVent'), .92)
 def animal(n, view=240, tilt=0, size=60, at=(0, 0, 0), rx=0, recolor=None, lod=None, only=None, pose=None, stand=False, nolure=False):
 	"""A game model seen from the same yaw as its own icon (about 240: facing right, 90 less: facing left), sized and centred. only(pivot) picks parts, pose {pivot: (pitch, yaw, roll)} turns them"""
 	J = json.load(open(f'{RIG}/{n}.json')); base = next(k for k in sorted(BR, key=len, reverse=True) if n.startswith(k)); o = []; lod = (0 if size > 55 else 1) if lod is None else lod
@@ -177,7 +189,7 @@ def animal(n, view=240, tilt=0, size=60, at=(0, 0, 0), rx=0, recolor=None, lod=N
 		i = m.pivot
 		if (i == 0 and not stand) or (n == 'Humpback' and i == 5) or (only and not only(i)) or (base == 'AcidVent' and i > 15): continue
 		l = m.lods[min(lod, len(m.lods) - 1)]; P, N = l.pos.astype(float), l.nrm[:, :3] / 127.; W = np.eye(3); dy = 0
-		if n == 'Kraken' and i > 1: W = ueR(4, 22.5 + 45 * (i - 2))
+		if n == 'Kraken' and i > 1: (P, N), W = curl(P, N, i - 2), ueR(4, 22.5 + 45 * (i - 2))
 		if n == 'Megalodon' and i == 5: W = ueR(-8)
 		if n == 'ShockEel' and i > 1: q = -(i - 2) * .6 + .6; W = ueR(0, np.degrees(np.arctan(.6 * np.cos(q) * (3 + (i - 2) * 1.1) / 8.5))); dy = np.sin(q) * (3 + (i - 2) * 1.1)
 		if pose and i in pose: W = ueR(*pose[i]) @ W
@@ -571,7 +583,7 @@ def centred(o):
 
 def _one(a):
 	import importlib, time, traceback; t = time.time(); m, k, p = a
-	try: o = render(importlib.import_module(m).S[k]()); Image.fromarray(centred(o) if str(k)[0] == 'b' else o, 'RGBA').save(p); return None if time.time() - t < 45 else f'{k} {time.time() - t:.0f}s'
+	try: o = vivid(render(importlib.import_module(m).S[k]()), .8, .78); Image.fromarray(centred(o) if str(k)[0] == 'b' else o, 'RGBA').save(p); return None if time.time() - t < 45 else f'{k} {time.time() - t:.0f}s'
 	except Exception: print(k, traceback.format_exc()[-600:]); return f'{k} failed'
 
 

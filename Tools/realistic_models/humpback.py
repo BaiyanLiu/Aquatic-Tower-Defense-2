@@ -31,7 +31,7 @@ def disp(P, N):
 	for s in (-1, 1): bl = bl - 0.7 * np.exp(-((y - s * (1.2 + 0.10 * (28.5 - x))) / 0.42) ** 4) * ss(25.2, 26, x) * ss(31.5, 30.5, x) * (z > 5)
 	bl = bl + 0.9 * np.exp(-(np.hypot(x - 29, y * 0.9) - 4.2) ** 2 / 1.6) * ss(27, 31, x) * (z > 5)	# the two nostrils of the blowhole and the splash guard ahead of them
 	return -0.85 * m * (1 - r) ** 1.6 + 0.10 * m + 0.95 * np.exp(-(d / 1.15) ** 2) + kn + bl + 0.10 * fbm(P * 0.35, 2)
-V = paint_of(.66); BK, MID, WH = V(80, 95, 124), V(104, 121, 150), V(243, 246, 247)
+V = paint_of(.66); BK, MID, WH = V(40, 112, 226), V(84, 178, 250), V(243, 246, 247)
 def col(P, N):
 	Q = un(P); x, z = Q[:, 0], Q[:, 2]; y = np.abs(Q[:, 1]); w = fbm(P * 0.09 + 2, 3); c = lerp(BK, MID, ss(-0.1, 0.5, w) * 0.65); c = lerp(c, BK * 0.8, ss(8, 17, z)); m, r = pleat(Q)
 	be = ss(-7, -14, z + 5 * w) * ss(-40, -20, x) * ss(24, 20, y); c = lerp(c, WH, be * 0.95); c = lerp(c, lerp(WH, V(206, 214, 222), ss(0, .5, fbm(P * .2))), m * ss(-5, -11, z + 4 * w) * 0.95); c = lerp(c, c * 0.42, m * ss(0.42, 0.08, r))

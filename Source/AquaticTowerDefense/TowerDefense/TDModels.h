@@ -211,6 +211,7 @@ enum class ETDSurface : uint8
 	Staves,			// wood grain running up a barrel (the plain Archerfish shapes, from the old Harpoon Launcher)
 	Crust,			// mineral crust: acid vents, boulders
 	CrustSmall,		// decor rocks and brain coral
+	Vivid,			// the animals themselves: smooth, and lit a little from within so their colours stand out from the seabed
 	Count
 };
 

@@ -1,6 +1,6 @@
 from kit import *
 # scarlet cleaner shrimp: a clear-yellow body with a scarlet back and one white stripe, a toothed beak, an arched tail of overlapping rings, six long white feelers and thin jointed legs
-RED, WH, YL = A(222, 38, 40), A(252, 248, 240), A(248, 200, 118)
+RED, WH, YL = A(255, 30, 50), A(255, 252, 244), A(255, 196, 50)
 T = tube([(28, 0, 7.4), (20, 0, 7), (8, 0, 6.4), (-4, 0, 7.6), (-14, 0, 5.4), (-22, 0, 0), (-28, 0, -4.4)], [2.0, 6.4, 7.6, 7.0, 5.7, 4.2, 2.6], n=300); RO = tube([(18, 0, 12.6), (27, 0, 12.0), (37, 0, 14.4)], [1.9, 1.3, .15], (0, 0, 1), .5)
 Q = lambda P: P * (1, 1.28, 1); f = lambda P: smin(T(Q(P)) / 1.12, RO(P), 1.6)
 def tv(P): _, i = T.tree.query(Q(P)); D = np.column_stack([-T.T[:, 2], 0 * T.T[:, 0], T.T[:, 0]]); D *= np.sign(D[:, 2:3]); return i / 299, np.einsum('ij,ij->i', Q(P) - T.C[i], D[i]) / T.R[i]
@@ -16,7 +16,7 @@ out.append(swept([(-26, 0, -3.6), (-33, 0, -6.4), (-40, 0, -8.2)], [2.4, 2.3, .8
 for a, L in ((.35, 14), (.75, 13)): d = A(-np.cos(a) * .92, np.sin(a), -.36 * np.cos(a)); b = A(-26, 1, -3.8); s = swept([b, b + d * L * .55, b + d * L], [1.5, 3.0, 1.5], fc, 14, 20, squash=.18, chord=(np.sin(a), np.cos(a), 0)); out += [s, flip(s)]
 j = lambda c, tip: lambda P, t: lerp(c, tip, ss(.45, .5, t))
 for i, x in enumerate((11, 5, -1)):	# walking legs: up and out, then a long thin shin
-	s = swept([(x, 3.6, 1), (x + 1 - i, 12, 4.5), (x - 1 - 2.4 * i, 17, -5), (x - 2 - 3.4 * i, 18.5, -16.8)], [.95, .75, .55, .16], lambda P, t: lerp(YL, lerp(YL, RED, .55), ss(.34, .40, t) * ss(.46, .40, t)), 9, 40); out += [s, flip(s)]
+	s = swept([(x, 3.6, 1), (x + 1 - i, 12, 4.5), (x - 1 - 2.4 * i, 17, -5), (x - 2 - 3.4 * i, 18.5, -16.8)], [.95, .75, .55, .16], lambda P, t: lerp((90, 110, 255), (200, 90, 255), ss(.34, .40, t)), 9, 40); out += [s, flip(s)]
 for i, (y, z) in enumerate(((5.5, -5), (9.5, -9))):	# two pairs of slim arms with small pincers
 	h = A(39 - 5 * i, y, z); s = swept([(17 - 3 * i, 3.4, 1), (26 - 4 * i, 6 + 3 * i, -5 - 2 * i), (33 - 5 * i, y, z + 1.5), h], [1.1, 1.0, .9, 1.0], j(RED, WH), 9, 30); out += [s, flip(s)]
 	for q in (1, -1): s = swept([h, h + A(3, .9 * q, .4 * q), h + A(6, .2 * q, 0)], [.85, .55, .06], WH, 8, 9); out += [s, flip(s)]

@@ -1,6 +1,6 @@
 from kit import *
 # sharks from real proportions. thresher: short snout, big eye, small mouth, sickle side fins, a tail as long as the body. megalodon: a huge white-shark build with an open jaw of triangular teeth and a crescent tail
-BIG = opt('kind', 'thresher') == 'megalodon'; BLUE, DEEP, WHT, IRIS = [A(*c) for c in opt('pal', ((86, 92, 128), (66, 70, 100), (240, 238, 234), (236, 224, 178)))]
+BIG = opt('kind', 'thresher') == 'megalodon'; BLUE, DEEP, WHT, IRIS = [A(*c) for c in opt('pal', ((50, 150, 246), (24, 92, 206), (250, 252, 255), (255, 226, 110)))]
 if BIG:
 	rows = [(-94, 9.5, 5.6, 1.5, 3.4, 2), (-82, 11.5, 5.4, -1, 5.2, 2), (-62, 18, 4.6, -9, 9.5, 2), (-38, 26, 4, -18, 16, 2), (-10, 33.5, 3.4, -25, 22.5, 2), (18, 36, 3, -27.5, 25.5, 2), (44, 33, 3.4, -25, 24.4, 2.05), (64, 27.5, 4.5, -19, 20.5, 2.1), (80, 20.5, 5.6, -8, 14.5, 2.1), (91, 13.5, 6.4, 0, 7.5, 2.1), (97, 7.2, 6.2, 5, .1, 2)]
 	tail = [([(-90, 0, 6), (-104, 0, 24), (-122, 0, 50), (-138, 0, 74)], [8.5, 11, 7.5, 1.4], [.2, .15, .16, .4]), ([(-90, 0, 5), (-103, 0, -12), (-117, 0, -32), (-128, 0, -48)], [7.5, 9, 5.5, 1.3], [.2, .16, .18, .4])]
@@ -35,7 +35,7 @@ def col(P, N):
 	c = lerp(c, DEEP * .55, ss(.55, 1, y / (66 if BIG else 37)) * out_ * .8); c = lerp(c, c * .30, gl(P) * ss(.35, .7, np.abs(N[:, 1])) * .9)
 	if BIG:
 		q = P - MC; inn = ss(.3, -.6, F0(P)); c = lerp(c, (150, 44, 54), inn)
-		sc = np.abs((x + .8 * z) % 41 - 20) < .5; c = lerp(c, WHT * .8, (sc & (noise(P * .06 + 2) > .25) & (z > 4)) * .4)
+		st = np.sin(x * .20 + 1.6 * np.sin(z * .10) + 2.0 * w); c = lerp(c, (130, 222, 255), ss(.55, .8, st) * ss(ln(x) + 3, ln(x) + 13, z) * (1 - out_) * (1 - inn) * (y > -1)); c = lerp(c, (130, 222, 255), ss(.6, .95, y / 66) * out_ * .9); c = lerp(c, (130, 222, 255), ss(46, 66, np.abs(z)) * .9); sc = np.abs((x + .8 * z) % 41 - 20) < .5; c = lerp(c, WHT * .8, (sc & (noise(P * .06 + 2) > .25) & (z > 4)) * .4)
 	else: c = lerp(c, (58, 28, 36), us(P, .10, N))
 	mk = opt('mark')
 	if mk: c = lerp(c, A(*mk), ss(.05, .3, fbm(P * .09 + 20, 3)) * ss(ln(x) + 6, ln(x) - 1, z) * ss(-44, -36, x) * ss(46, 40, x) * (1 - out_) * .95)

@@ -17,9 +17,9 @@ KN, KR, KC = np.array(KN), np.array(KR), np.array(KC); KT = cKDTree(KN); MD, _ =
 def kn(P): d, i = KT.query(P); return ss(1.15, .35, d / KR[i]), KC[i], KR[i]
 def disp(P, N): k, _, r = kn(P); d1, d2, h = cells(P, 2.6, 4); u = ss(-.3, .1, N[:, 2]); return u * (.24 * ss(.1, 1.0, d2 - d1) + 1.05 * k * r) 
 def col(P, N):
-	w = fbm(P * .09 + 2, 3); r = np.hypot(P[:, 0], P[:, 1]); c = lerp((234, 164, 108), (216, 138, 86), ss(-.15, .35, w)); c = lerp(c, (206, 84, 56), ss(15, 4, r) * .6); d1, d2, h = cells(P, 2.6, 4); c = lerp(c, (250, 194, 132), ss(.5, 1.2, d2 - d1) * .55); c = lerp(c, (196, 156, 204), ss(45.5, 49.5, r) * .9); k, red, _ = kn(P); kc = np.where(red[:, None], A(208, 46, 40), A(252, 236, 212)); c = lerp(c, kc, ss(.12, .4, k)); m = np.linalg.norm(P - MD, axis=1); c = lerp(c, lerp((250, 232, 200), (220, 170, 120), ss(0, .5, np.sin(np.arctan2(P[:, 1] - MD[1], P[:, 0] - MD[0]) * 14))), ss(2.6, 2.2, m)); return lerp(c, (244, 214, 176), ss(-.3, -.7, N[:, 2]))
+	w = fbm(P * .09 + 2, 3); r = np.hypot(P[:, 0], P[:, 1]); c = lerp((255, 120, 50), (250, 70, 80), ss(-.15, .35, w)); c = lerp(c, (255, 214, 50), ss(19, 5, r)); c = lerp(c, (200, 40, 190), ss(22, 44, r) * .95); d1, d2, h = cells(P, 2.6, 4); c = lerp(c, (255, 190, 130), ss(.5, 1.2, d2 - d1) * .35); c = lerp(c, (90, 90, 255), ss(45.5, 49.5, r) * .9); k, red, _ = kn(P); kc = np.where(red[:, None], A(40, 220, 226), A(255, 240, 170)); c = lerp(c, kc, ss(.12, .4, k)); m = np.linalg.norm(P - MD, axis=1); c = lerp(c, lerp((250, 232, 200), (220, 170, 120), ss(0, .5, np.sin(np.arctan2(P[:, 1] - MD[1], P[:, 0] - MD[0]) * 14))), ss(2.6, 2.2, m)); return lerp(c, (244, 214, 176), ss(-.3, -.7, N[:, 2]))
 out = [mesh(f, (-50, -56, -11), (60, 56, 16), .42, disp, col)]
 for t in arms:
 	for i in np.linspace(44, 140, 7).astype(int):
 		s = np.cross(t.T[i], (0, 0, 1)); s /= np.linalg.norm(s)
-		for g in (1, -1): b = t.C[i] + s * g * t.R[i] * .30 + A(0, 0, -4); q = b + s * g * 1.6 + A(0, 0, -3.4); q[2] = max(q[2], -8.0); out.append(swept([b, (b + q) / 2 + A(0, 0, .4), q], [.62, .5, .85], (246, 226, 196), 8, 9))
+		for g in (1, -1): b = t.C[i] + s * g * t.R[i] * .30 + A(0, 0, -4); q = b + s * g * 1.6 + A(0, 0, -3.4); q[2] = max(q[2], -8.0); out.append(swept([b, (b + q) / 2 + A(0, 0, .4), q], [.62, .5, .85], (255, 220, 160), 8, 9))
