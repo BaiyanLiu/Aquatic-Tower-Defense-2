@@ -15,6 +15,11 @@ namespace
 	constexpr float BombArcHeight = 160.0f;
 	constexpr float PierceRange = 2.0f * TD::TileSize;
 	constexpr float PatchDuration = 2.0f;
+
+	/** Bombs in the puffer forms' colours: the two forms, then the advanced forms from UrchinSwarm on (files in Content/ATDModels) */
+	const TCHAR* const FormBombs[] = {
+		TEXT("ShotBombCluster"), TEXT("ShotBombLobber"),
+		TEXT("ShotBombUrchin"), TEXT("ShotBombChainBurst"), TEXT("ShotBombDepthCharge"), TEXT("ShotBombBarrage") };
 }
 
 ATDProjectile::ATDProjectile()
@@ -67,7 +72,25 @@ ATDProjectile* ATDProjectile::LaunchBolt(UWorld* World, const FVector& InStart, 
 	return Bolt;
 }
 
-ATDProjectile* ATDProjectile::LaunchBomb(UWorld* World, const FVector& InStart, const FVector& InLand, const FTDHit& InHit, float SplashTiles, float InShrapnel, float InSpeed, int32 InBursts)
+const TCHAR* ATDProjectile::BombLook(int32 Form, ETDAdvForm Adv)
+{
+	if (Adv >= ETDAdvForm::UrchinSwarm && Adv <= ETDAdvForm::BarrageLobber)
+	{
+		return FormBombs[2 + (int32)Adv - (int32)ETDAdvForm::UrchinSwarm];
+	}
+	return Form == 1 || Form == 2 ? FormBombs[Form - 1] : nullptr;
+}
+
+void ATDProjectile::AddBombLooks(TArray<FString>& BakedProps)
+{
+	for (const TCHAR* Name : FormBombs)
+	{
+		BakedProps.Add(Name);
+	}
+}
+
+ATDProjectile* ATDProjectile::LaunchBomb(UWorld* World, const FVector& InStart, const FVector& InLand, const FTDHit& InHit, float SplashTiles, float InShrapnel, float InSpeed, int32 InBursts,
+	const TCHAR* InLook)
 {
 	if (!World)
 	{
@@ -84,15 +107,24 @@ ATDProjectile* ATDProjectile::LaunchBomb(UWorld* World, const FVector& InStart, 
 		Bomb->Splash = SplashTiles;
 		Bomb->ShrapnelFraction = InShrapnel;
 		Bomb->Bursts = InBursts;
+		Bomb->Look = InLook;
 		Bomb->BombSpeed = InSpeed;
 		Bomb->Start = InStart;
 		Bomb->Land = InLand;
 		Bomb->FlightTime = FMath::Clamp(FVector::Dist2D(InStart, InLand) / (FMath::Max(1.0f, InSpeed) * TD::TileSize), 0.35f, 1.2f);
 
-		// an angry baby puffer with a lit fuse
-		FTDModelOptions Options;
-		Options.bShadows = false;
-		TD::BuildModel(Bomb, Bomb->GetRootComponent(), ETDModel::ShotBomb, Options);
+		// a baby puffer, in the colours of the tower's form
+		const FTDMergedMesh* FormMesh = InLook ? TD::GetBakedPropMesh(InLook) : nullptr;
+		if (FormMesh)
+		{
+			TD::AddMergedMesh(Bomb, Bomb->GetRootComponent(), *FormMesh, false);
+		}
+		else
+		{
+			FTDModelOptions Options;
+			Options.bShadows = false;
+			TD::BuildModel(Bomb, Bomb->GetRootComponent(), ETDModel::ShotBomb, Options);
+		}
 	}
 	return Bomb;
 }
@@ -230,7 +262,7 @@ void ATDProjectile::Explode()
 			FTDHit Small = Hit;
 			Small.Damage *= 0.5f;
 			const FVector Offset = FRotator(0.0f, Yaw + 180.0f * i, 0.0f).RotateVector(FVector(0.6f * TD::TileSize, 0.0f, 0.0f));
-			LaunchBomb(GetWorld(), Land + FVector(0, 0, 30), Land + Offset, Small, Splash * 0.7f, 0.0f, BombSpeed, Bursts - 1);
+			LaunchBomb(GetWorld(), Land + FVector(0, 0, 30), Land + Offset, Small, Splash * 0.7f, 0.0f, BombSpeed, Bursts - 1, Look);
 		}
 	}
 

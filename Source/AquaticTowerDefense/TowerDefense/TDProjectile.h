@@ -28,8 +28,14 @@ public:
 
 	/** Homing projectile. Speed is in tiles per second; Style picks the look (water jet, rock, venom spine, tooth). */
 	static ATDProjectile* LaunchBolt(UWorld* World, const FVector& Start, ATDEnemy* Target, const FTDHit& Hit, int32 Pierce, float Speed, ETDTowerType Style);
-	/** Bursts: Chain Burst bomblets burst once more into 2 smaller bomblets on landing */
-	static ATDProjectile* LaunchBomb(UWorld* World, const FVector& Start, const FVector& Land, const FTDHit& Hit, float SplashTiles, float ShrapnelFraction, float Speed, int32 Bursts = 0);
+	/** Bursts: Chain Burst bomblets burst once more into 2 smaller bomblets on landing.
+	 *  Look: the bomb's sculpted model, in the colours of the tower's form (see BombLook); null for the plain one */
+	static ATDProjectile* LaunchBomb(UWorld* World, const FVector& Start, const FVector& Land, const FTDHit& Hit, float SplashTiles, float ShrapnelFraction, float Speed, int32 Bursts = 0,
+		const TCHAR* Look = nullptr);
+	/** The bomb of a puffer tower's form (0 for none) and advanced form, null for the plain puffer's */
+	static const TCHAR* BombLook(int32 Form, ETDAdvForm Adv);
+	/** Adds the names of the forms' bombs (see TD::GetBakedPropMesh) */
+	static void AddBombLooks(TArray<FString>& BakedProps);
 
 	virtual void Tick(float DeltaTime) override;
 
@@ -44,6 +50,7 @@ protected:
 	float Splash = 0.0f;
 	float ShrapnelFraction = 0.0f;
 	int32 Bursts = 0;
+	const TCHAR* Look = nullptr;	// a string literal from BombLook
 	float BombSpeed = 1.0f;
 	int32 PierceLeft = 0;
 	float Speed = 1100.0f;		// uu per second

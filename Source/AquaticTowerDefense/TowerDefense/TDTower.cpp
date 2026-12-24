@@ -582,10 +582,11 @@ void ATDTower::BuildTowerModel()
 		Light = NewObject<UPointLightComponent>(this);
 		Light->SetupAttachment(AnimPivot);
 		Light->SetRelativeLocation(FVector(10, 0, 116));
-		Light->SetIntensity(2500.0f);
+		Light->SetIntensity(5500.0f);
 		Light->SetAttenuationRadius(260.0f);
-		// the Storm Eel glows cyan and the Overload Eel orange
-		Light->SetLightColor(ModelForm == 1 ? FLinearColor(0.5f, 0.9f, 1.0f) : ModelForm == 2 ? FLinearColor(1.0f, 0.5f, 0.15f) : FLinearColor(1.0f, 0.95f, 0.35f));
+		// the Storm Eel glows cyan and the Overload Eel orange, but its Capacitor form electric blue
+		const bool bCapacitor = ModelForm == 2 && ModelAdvanced == 1;
+		Light->SetLightColor(bCapacitor ? FLinearColor(0.35f, 0.7f, 1.0f) : ModelForm == 1 ? FLinearColor(0.5f, 0.9f, 1.0f) : ModelForm == 2 ? FLinearColor(1.0f, 0.5f, 0.15f) : FLinearColor(1.0f, 0.95f, 0.35f));
 		Light->SetCastShadows(false);
 		Light->RegisterComponent();
 		AddInstanceComponent(Light);
@@ -2027,7 +2028,7 @@ void ATDTower::Tick(float DeltaTime)
 			if (Light)
 			{
 				// the glow charges up before a zap and flares on it
-				Light->SetIntensity(FMath::Max(0.0f, 2000.0f + Kick * 12000.0f + Windup * 5000.0f + IdleSin(AnimTime * 9.0f) * 300.0f));
+				Light->SetIntensity(FMath::Max(0.0f, (Arcs.Num() > 0 ? 8000.0f : 5500.0f) + Kick * 12000.0f + Windup * 5000.0f + IdleSin(AnimTime * 9.0f) * 300.0f));
 			}
 			break;
 		}
@@ -2584,6 +2585,7 @@ void ATDTower::FirePuffer(ATDEnemy* Target)
 	FVector Land = Target->GetActorLocation();
 	Land.Z = 0.0f;
 	const float Shrapnel = 0.25f * TD::SkillPower(GetSkillRank(PufferShrapnel));
+	const TCHAR* const Look = ATDProjectile::BombLook(Form, Adv);
 	if (Form == 1)
 	{
 		// Cluster Puffer: three bomblets in a ring around the target, each with its own crit roll
@@ -2598,7 +2600,7 @@ void ATDTower::FirePuffer(ATDEnemy* Target)
 			FTDHit Bomblet = MakeHit(Share);
 			Bomblet.XpScale = TD::XpScaleArea;
 			const FVector Offset = FRotator(0.0f, Yaw0 + 360.0f / Count * i, 0.0f).RotateVector(FVector(Spread, 0.0f, 0.0f));
-			ATDProjectile::LaunchBomb(GetWorld(), Start, Land + Offset, Bomblet, Stats.Splash * 0.65f, Spikes, Stats.ProjectileSpeed, Adv == ETDAdvForm::ChainBurst ? 2 : 0);
+			ATDProjectile::LaunchBomb(GetWorld(), Start, Land + Offset, Bomblet, Stats.Splash * 0.65f, Spikes, Stats.ProjectileSpeed, Adv == ETDAdvForm::ChainBurst ? 2 : 0, Look);
 		}
 		return;
 	}
@@ -2610,13 +2612,13 @@ void ATDTower::FirePuffer(ATDEnemy* Target)
 		{
 			FTDHit Shell = MakeHit(0.5f);
 			Shell.XpScale = TD::XpScaleArea;
-			ATDProjectile::LaunchBomb(GetWorld(), Start, Land + Across * (i * 0.8f * TD::TileSize), Shell, Stats.Splash, Shrapnel, Stats.ProjectileSpeed);
+			ATDProjectile::LaunchBomb(GetWorld(), Start, Land + Across * (i * 0.8f * TD::TileSize), Shell, Stats.Splash, Shrapnel, Stats.ProjectileSpeed, 0, Look);
 		}
 		return;
 	}
 	FTDHit Hit = MakeHit();
 	Hit.XpScale = TD::XpScaleArea;
-	ATDProjectile::LaunchBomb(GetWorld(), Start, Land, Hit, Stats.Splash, Shrapnel, Stats.ProjectileSpeed);
+	ATDProjectile::LaunchBomb(GetWorld(), Start, Land, Hit, Stats.Splash, Shrapnel, Stats.ProjectileSpeed, 0, Look);
 }
 
 void ATDTower::FireEel(ATDEnemy* Target)

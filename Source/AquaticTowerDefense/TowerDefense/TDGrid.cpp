@@ -2,6 +2,7 @@
 
 #include "TDGrid.h"
 #include "TDTower.h"
+#include "TDProjectile.h"
 #include "TDEnemy.h"
 #include "TDGameMode.h"
 #include "TDRules.h"
@@ -339,6 +340,7 @@ void ATDGrid::AddPrewarmWork(FTDPrewarmExtras& Extras)
 	}
 	Extras.BakedProps.Append({ TEXT("DecorVent"), TEXT("DecorFish"), TEXT("DecorManta") });
 	ATDTower::AddWallPieces(Extras.BakedProps);
+	ATDProjectile::AddBombLooks(Extras.BakedProps);
 	if (!PaintedCache().Contains(PaintKey(TD::GetMap(), TD::Run().Tier)))
 	{
 		AddPaintedJobs(TD::Run().Tier, Extras.Surfaces);

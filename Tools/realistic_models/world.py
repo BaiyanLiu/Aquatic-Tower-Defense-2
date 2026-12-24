@@ -155,9 +155,12 @@ def stone():
 	return L
 
 
-def bomb():
-	import puffer
-	return scaled(puffer.out, .43, (1, 0, 1))
+def bomb(form=None):
+	"""The puffer in miniature; a form's one wears the form's colours (forms.py)"""
+	from forms import FORMS
+	src = open(os.path.join(os.path.dirname(os.path.abspath(__file__)), 'puffer.py'), encoding='utf-8').read(); g = {'__name__': 'bomb'}
+	for x, y in FORMS['Puffer' + form]['edit'] if form else (): assert x in src, x; src = src.replace(x, y)
+	exec(compile(src, 'puffer.py', 'exec'), g); return scaled(g['out'], .43, (1, 0, 1))
 
 
 def jet():
@@ -228,6 +231,7 @@ MODELS = {
 	'ShotArcherfish': (lambda: {0: jet()}, (6000, 4000, 2000), None), 'ShotRock': (lambda: {0: stone()}, (20000, 9000, 3500), None), 'ShotLionfish': (lambda: {0: spine()}, (9000, 5000, 2400), None), 'ShotThresher': (lambda: {0: tooth()}, (16000, 8000, 3500), None), 'ShotBomb': (lambda: {0: bomb()}, (38000, 15000, 6000), None),
 	'Spines': (lambda: {0: quill(), 2: splat()}, (900, 420, 200), old('Spines', (1,))), 'DropPearl': (lambda: {0: droppearl() + bubble()}, (14000, 7000, 3000), None),
 	'DropShell': (lambda: {0: bubble()}, None, old('DropShell', (0,))), 'DropCharm': (lambda: {0: bubble()}, None, old('DropCharm', (0,)))}
+for f_ in ('Cluster', 'Lobber', 'Urchin', 'ChainBurst', 'DepthCharge', 'Barrage'): MODELS['ShotBomb' + f_] = (lambda f_=f_: {0: bomb(f_)}, (38000, 15000, 6000), None)
 
 
 def bake(j):
