@@ -221,17 +221,17 @@ def m1(): return Icon(heart((0, 0, 0), 60, (250, 70, 104)))
 def m2(): return Icon(wave())
 def m3(): return Icon(biscuitstar((226, 146, 22), (255, 208, 62), (255, 236, 140)), [((0, 0, 0), 46, (255, 214, 60), .85)], pitch=-8)
 def bigshark(k, o, size=116, at=(-13, 6, 11), view=226, tilt=2):
-	"""The shark fills the porthole; what reaches past the rim of the glass is hidden by it"""
+	"""The shark fills the porthole; the tail runs on behind the rim of the glass"""
 	L = animal('Thresher', view, tilt, size, at, lod=0, recolor=lambda C, P: np.clip(C * k + o, 0, 255))
-	for q in L: q.I = q.I[(np.hypot(q.P[q.I][:, :, 0], q.P[q.I][:, :, 2]) < 49).all(1)]; q.P = np.where(np.isin(np.arange(len(q.P)), q.I)[:, None], q.P, q.P[q.I[0, 0]] if len(q.I) else 0.)
+	for q in L: h = np.hypot(q.P[:, 0], q.P[:, 2]); q.P[:, 1] -= (q.P[:, 1] + 9) * ss(43, 48, h) * (q.P[:, 0] < 0); q.I = q.I[(h[q.I] < 51).all(1)]; q.P = np.where(np.isin(np.arange(len(q.P)), q.I)[:, None], q.P, q.P[q.I[0, 0]] if len(q.I) else 0.)
 	return L
 
 
 def logo(small):
-	R = 50; q = lathe([(0, -4), (R, -4), (R, -2), (0, -2)], (0, 0, 0), 160); q = tr([q], rx=-90)[0]; z = q.P[:, 2]; W = ballp((0, -22, 0), (R, 20, R), (0, 0, 0), 120); W = solid(lambda P: np.maximum(np.maximum(np.hypot(P[:, 0], P[:, 2]) - R, -30 - P[:, 1]), P[:, 1] + 27), (-R - 1, -32, -R - 1), (R + 1, -25, R + 1), lambda P, N: lerp((10, 84, 150), lerp((28, 150, 206), (150, 230, 246), ss(24, 46, P[:, 2])), ss(-34, 24, P[:, 2] + 3 * np.sin(P[:, 0] * .10))) * (1 + .10 * ss(.3, 1, np.sin(P[:, 0] * .20 + P[:, 2] * .08)) * ss(-20, 40, P[:, 2]))[:, None], 1.2); W.mat = 'dull'
+	R = 50; q = lathe([(0, -4), (R, -4), (R, -2), (0, -2)], (0, 0, 0), 160); q = tr([q], rx=-90)[0]; z = q.P[:, 2]; W = ballp((0, -22, 0), (R, 20, R), (0, 0, 0), 120); W = solid(lambda P: np.maximum(np.maximum(np.hypot(P[:, 0], P[:, 2]) - R, -30 - P[:, 1]), P[:, 1] + 27), (-R - 1, -32, -R - 1), (R + 1, -25, R + 1), lambda P, N: lerp(lerp((240, 252, 246), (150, 232, 232), ss(6, 34, np.hypot(P[:, 0], (P[:, 2] - 10) * 1.15))), (0, 150, 178), ss(30, 52, np.hypot(P[:, 0], P[:, 2] - 8))), 1.2); W.mat = 'glow'	# bright water behind the blue shark, so it stands out; it shows its colour whatever the light
 	inside = lambda P: np.hypot(P[:, 0], P[:, 2]) - R + .5; S = solid(lambda P: np.maximum(np.maximum(inside(P), P[:, 2] + 28 - 2.2 * np.sin(P[:, 0] * .09 + 1)), np.maximum(P[:, 1] - 8, -26 - P[:, 1])), (-R, -28, -R), (R, 10, -22), lambda P, N: lerp((214, 180, 124), (250, 226, 176), ss(-.4, .4, fbm(P * .1, 2) + .3 * N[:, 2])), 1.0)
-	L = [W, mat(S, 'dull')] + (bigshark(1.2, 44) if small else []) + ([] if small else coral((-29, -2, -31), 3, 34, (246, 96, 124), (255, 210, 214), 2.3, 2, 2) + coral((28, -2, -31), 5, 30, (250, 146, 70), (255, 226, 180), 2.1, 2, 2) + [rock((3, 2, -31), (9, 6, 5), 3)] + pinkstar(turn=20, s=.12, at=(-8, 12, -34)) + bigshark(1.15, 34) + bubbles([(-28, 4, 22, 4), (-20, 4, 31, 2.4), (-32, 4, 32, 2), (30, 4, 27, 2.4), (24, 4, 33, 1.6)]))
-	return Icon(L + [mat(ring(R + (.5 if small else 1), 3.0 if small else 1.9, (188, 238, 250), (0, -2, 0), n=200, na=24), 'wet')] + ([] if small else [mat(ring(R - 1.9, .5, (120, 196, 220), (0, 0, 0), n=200), 'wet')]), pitch=0, margin=.482, ink=1.4, shadow=0)
+	L = [W, mat(S, 'dull')] + (bigshark(1.05, 8) if small else []) + ([] if small else coral((-29, -2, -31), 3, 34, (246, 96, 124), (255, 210, 214), 2.3, 2, 2) + coral((28, -2, -31), 5, 30, (250, 146, 70), (255, 226, 180), 2.1, 2, 2) + [rock((3, 2, -31), (9, 6, 5), 3)] + pinkstar(turn=20, s=.12, at=(-8, 12, -34)) + bigshark(1.05, 8) + bubbles([(-28, 4, 22, 4), (-20, 4, 31, 2.4), (-32, 4, 32, 2), (30, 4, 27, 2.4), (24, 4, 33, 1.6)]))
+	return Icon(L + [mat(ring(R + (.5 if small else 1), 3.0 if small else 1.9, (188, 238, 250), (0, -2, 0), n=200, na=24), 'wet')] + ([] if small else [mat(ring(R - 1.2, .5, (120, 196, 220), (0, 0, 0), n=200), 'wet')]), pitch=0, margin=.482, ink=1.4, shadow=0)
 def m4(): return logo(False)
 def mlogo_small(): return logo(True)
 def d0(): return Icon(hornedstar(turn=8), pitch=-8)

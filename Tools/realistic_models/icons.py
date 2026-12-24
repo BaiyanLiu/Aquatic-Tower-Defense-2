@@ -36,13 +36,14 @@ def one(a):
 	ink = A(9, 20, 32); a1 = ol + sh * (1 - ol); rgbo = (rgb * al[..., None] + ink * (1 - al[..., None]) * ol[..., None] ) if False else rgb * al[..., None] + ink * (1 - al[..., None]); pre = rgbo * ol[..., None] + 0 * sh[..., None] * (1 - ol[..., None])
 	bx = lambda x: x.reshape(G, ss, G, ss, -1).mean((1, 3)); aa = bx(a1); col = iconkit.sharpen(bx(pre) / np.maximum(aa, 1e-6), aa); O = np.dstack([np.clip(col, 0, 255), np.clip(aa * 255, 0, 255)]).round().astype(np.uint8); Image.fromarray(iconkit.vivid(O), 'RGBA').save(f'{od}/{n}.png'); return n
 def pack(od):
-	"""Icons.bin, the pictures by family (the order of ETDIcon), each compressed on its own, and the program's icon"""
+	"""Icons.bin, the pictures by family (the order of ETDIcon), each compressed on its own, the program's icon, and the start-up picture that shows it"""
 	import re; src = open(os.path.join(ROOT, 'Source/AquaticTowerDefense/TowerDefense/TDItems.cpp'), encoding='utf-8').read(); items = len(re.findall(r'^\s*\{ TEXT\(', src[src.index('GItemKinds[] ='):].split('};')[0], re.M)); print('items', items)
 	F = [[x[0] for x in T], [x[0] for x in E], [str(i) if i > 2 else None for i in range(3 * len(T))], [f'slot{i}' for i in range(3)], [f'm{i}' for i in range(5)], [f'i{i}' if i else None for i in range(items + 1)], [f'b{i}' for i in range(22)], [f'd{i}' for i in range(5)]]
 	B = [zlib.compress(np.asarray(Image.open(f'{od}/{n}.png'))[..., [2, 1, 0, 3]].tobytes(), 9) if n else b'' for f in F for n in f]; open(f'{od}/Icons.bin', 'wb').write(struct.pack(f'<4sI{len(F)}I', b'ATDJ', 256, *map(len, F)) + np.cumsum([0] + [len(b) for b in B]).astype('<u4').tobytes() + b''.join(B))
 	big, small = (Image.open(f'{od}/{n}.png') for n in ('m4', 'logo_small')); P = []; size = (256, 64, 48, 40, 32, 24, 20, 16)
 	for s in size: q = (big if s >= 48 else small).convert('RGBa').resize((s, s), Image.LANCZOS).convert('RGBA'); b = io.BytesIO(); q.save(b, 'PNG'); P.append(b.getvalue())
 	o = np.cumsum([6 + 16 * len(P)] + [len(b) for b in P]); open(f'{od}/Application.ico', 'wb').write(struct.pack('<HHH', 0, 1, len(P)) + b''.join(struct.pack('<BBBBHHII', s % 256, s % 256, 0, 0, 1, 32, len(b), k) for s, b, k in zip(size, P, o)) + b''.join(P))
+	import splashscreen; splashscreen.make(f'{od}/Application.ico', f'{od}/Splash.bmp')
 
 
 if __name__ == '__main__':
