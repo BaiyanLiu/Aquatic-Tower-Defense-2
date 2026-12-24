@@ -2863,15 +2863,13 @@ float ATDHUD::DrawBrand(float X, float MidY, float Scale, bool bDraw)
 		}
 	}
 	const float TX = X + LogoSize + 16.0f * S;
-	// the name in bold over a faint glow, with a lighter sheen pass; the subtitle above a slowly drifting wave
-	Blob(FVector2D(TX + Title1W * 0.5f, MidY - 9.0f * S), FVector2D(Title1W + 24.0f * S, 26.0f * S), 0.0f, WithAlpha(AccentColor, 0.07f), true);
+	// the name in the main menu's lettering, on light in the water so that its dark border shows; the subtitle above a slowly drifting wave
+	Blob(FVector2D(TX + TitleColW * 0.5f, MidY), FVector2D(TitleColW + 80.0f * S, 74.0f * S), 0.0f, FLinearColor(0.02f, 0.30f, 0.62f, 0.62f + 0.06f * Breath), true);
 	{
 		TGuardValue<bool> Bold(bBoldText, true);
-		Text(Title1, TX, MidY - 9.0f * S, AccentColor, 19.0f * K, false, true);
-		// the sheen breathes with the halo
-		Text(Title1, TX, MidY - 9.0f * S - FMath::Max(1.0f, FMath::RoundToFloat(S)), FLinearColor(0.829f, 0.955f, 1.0f, 0.12f + 0.12f * Breath), 19.0f * K, false, true);
+		TitleText(Title1, TX + Title1W * 0.5f, MidY - 9.0f * S, FColor(246, 255, 255), FColor(52, 190, 244), 19.0f * K);
 	}
-	Text(Title2, TX, MidY + 11.0f * S, DimText, SizeCaption * K, false, true);
+	TitleText(Title2, TX + (float)MeasureText(Title2, SizeCaption * K).X * 0.5f, MidY + 11.0f * S, FColor(255, 255, 255), FColor(170, 226, 240), SizeCaption * K);
 	WaveStrip(TX, TX + TitleColW, MidY + 19.0f * S, 6.0f * S, false, WithAlpha(AccentColor, 0.4f), (float)FMath::Fmod(T * 0.04, 1.0));
 	// (no coral sprig here: floating beside the title on its own it read as a stray mark)
 	Bubble(FVector2D(TX + TitleColW + 21.0f * S, MidY - 2.0f * S), 3.0f * S, AccentColor, 1.6f);

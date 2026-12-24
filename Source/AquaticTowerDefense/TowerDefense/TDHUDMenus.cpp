@@ -438,7 +438,8 @@ void ATDHUD::DrawMenu(ATDGameMode* GameMode)
 			RoundFill(Pill, WithAlpha(PearlColor * 0.2f, 0.9f), Pill.GetSize().Y * 0.5f);
 			RoundFrame(Pill, WithAlpha(PearlColor, 0.6f), Pill.GetSize().Y * 0.5f, 1.0f * S);
 			TGuardValue<bool> Plain(bPlainText, true);
-			Text(TEXT("PAUSED"), CX, Pill.GetCenter().Y, PearlColor, SizeSmall, true, true);
+			// (capitals sit a little high within their line, so it is nudged down to the middle of the pill)
+			Text(TEXT("PAUSED"), CX, Pill.GetCenter().Y + FMath::Max(1.0f, S), PearlColor, SizeSmall, true, true);
 		}
 		// the run's score and multiplier
 		{
