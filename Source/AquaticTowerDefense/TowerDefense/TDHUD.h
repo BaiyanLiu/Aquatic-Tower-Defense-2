@@ -231,6 +231,9 @@ protected:
 	void Fill(const FBox2D& Rect, const FLinearColor& Color);
 	void Frame(const FBox2D& Rect, const FLinearColor& Color, float Thickness);
 	FVector2D Text(const FString& InText, float X, float Y, const FLinearColor& Color, float Size, bool bCenterX = false, bool bCenterY = false);
+	/** A line of the game's name in capitals, centred on (X, Y), in the splash screen's style: a face running from Top (held for the first third) down to Bottom
+	 *  at the baseline, a lit upper edge, a dark border pulled downward so that the letters stand up, and a soft shadow */
+	void TitleText(const FString& InText, float X, float Y, const FColor& Top, const FColor& Bottom, float Size);
 	FVector2D MeasureText(const FString& InText, float Size) const;
 
 	/** Largest size up to Size at which the text fits the width */

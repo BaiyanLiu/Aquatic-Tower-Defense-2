@@ -44,7 +44,7 @@ def pack(od):
 	big, small = (Image.open(f'{od}/{n}.png') for n in ('m4', 'logo_small')); P = []; size = (256, 64, 48, 40, 32, 24, 20, 16)
 	for s in size: q = (big if s >= 48 else small).convert('RGBa').resize((s, s), Image.LANCZOS).convert('RGBA'); b = io.BytesIO(); q.save(b, 'PNG'); P.append(b.getvalue())
 	o = np.cumsum([6 + 16 * len(P)] + [len(b) for b in P]); open(f'{od}/Application.ico', 'wb').write(struct.pack('<HHH', 0, 1, len(P)) + b''.join(struct.pack('<BBBBHHII', s % 256, s % 256, 0, 0, 1, 32, len(b), k) for s, b, k in zip(size, P, o)) + b''.join(P))
-	import splashscreen; splashscreen.make(f'{od}/Application.ico', f'{od}/Splash.bmp')
+	import logo, splashscreen; logo._big(f'{od}/logo_big.png'); splashscreen.make(f'{od}/logo_big.png', f'{od}/Splash.bmp')
 
 
 if __name__ == '__main__':

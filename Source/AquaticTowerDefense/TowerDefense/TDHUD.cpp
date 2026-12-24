@@ -16,6 +16,10 @@
 #include "CanvasItem.h"
 #include "Fonts/SlateFontInfo.h"
 #include "Fonts/FontMeasure.h"
+#include "Fonts/FontCache.h"
+#include "EngineFontServices.h"
+#include "CanvasTypes.h"
+#include "BatchedElements.h"
 #include "Framework/Application/SlateApplication.h"
 #include "Rendering/SlateRenderer.h"
 #include "Misc/App.h"
@@ -2160,6 +2164,110 @@ FVector2D ATDHUD::Text(const FString& InText, float X, float Y, const FLinearCol
 	}
 	Canvas->DrawItem(Item);
 	return Extent;
+}
+
+void ATDHUD::TitleText(const FString& InText, float X, float Y, const FColor& Top, const FColor& Bottom, float Size)
+{
+	const TSharedPtr<FSlateFontCache> FontCache = FEngineFontServices::Get().GetFontCache();
+	if (!Canvas || !Canvas->Canvas || !FontCache.IsValid() || InText.IsEmpty() || bMeasureOnly)
+	{
+		return;
+	}
+	FCanvas* C = Canvas->Canvas;
+	const FVector2D Extent = MeasureText(InText, Size);
+	const float Left = FMath::RoundToFloat(X - (float)Extent.X * 0.5f);
+	const float LineTop = FMath::RoundToFloat(Y - (float)Extent.Y * 0.5f);
+	const FSlateFontInfo FontInfo = MakeFont(Size, UIScale, bBoldText);
+	const FHitProxyId HitProxy = C->GetHitProxyId();
+
+	// One pass over the line, its glyphs grown by Stroke pixels and moved down by Drop. They are laid out as FCanvasTextItem does,
+	// but each can be cut into bands so that its colour (a function of the height within the line) can change on the way down
+	auto Pass = [&](int32 Stroke, float Drop, int32 Bands, TFunctionRef<FLinearColor(float)> ColorAt)
+	{
+		FFontOutlineSettings Outline;
+		Outline.OutlineSize = Stroke;
+		FCharacterList& Characters = FontCache->GetCharacterList(FontInfo, C->GetDPIScale(), Outline);
+		const float MaxHeight = Characters.GetMaxHeight();
+		float PenX = 0.0f;
+		for (int32 i = 0; i < InText.Len(); ++i)
+		{
+			// (copies: fetching a character can move the ones fetched before it)
+			const FCharacterEntry Entry = Characters.GetCharacter(InText[i], FontInfo.FontFallback);
+			if (Entry.Valid && !FChar::IsWhitespace(InText[i]))
+			{
+				if (i > 0)
+				{
+					const FCharacterEntry Previous = Characters.GetCharacter(InText[i - 1], FontInfo.FontFallback);
+					PenX += Characters.GetKerning(Previous, Entry);
+				}
+				ISlateFontTexture* FontTexture = FontCache->GetFontTexture(Entry.TextureIndex);
+				const FTextureResource* Texture = FontTexture ? FontTexture->GetEngineTexture() : nullptr;
+				if (Texture)
+				{
+					const FVector2f Texel(1.0f / Texture->GetSizeX(), 1.0f / Texture->GetSizeY());
+					const float X0 = Left + PenX + Entry.HorizontalOffset;
+					const float X1 = X0 + Entry.USize * Entry.BitmapRenderScale;
+					const float Y0 = -(float)Entry.VerticalOffset + ((float)Entry.GlobalDescender + MaxHeight) / Entry.BitmapRenderScale;
+					const float Height = Entry.VSize * Entry.BitmapRenderScale;
+					FBatchedElements* Batch = C->GetBatchedElements(FCanvas::ET_Triangle, nullptr, Texture, SE_BLEND_TranslucentAlphaOnly);
+					int32 Above[2] = { 0, 0 };
+					for (int32 Band = 0; Band <= Bands; ++Band)
+					{
+						const float F = (float)Band / Bands;
+						const float GlyphY = Y0 + Height * F;
+						const float V = (Entry.StartV + Entry.VSize * F) * Texel.Y;
+						FLinearColor Color = ColorAt(GlyphY);
+						Color.A *= C->AlphaModulate;
+						const int32 L = Batch->AddVertexf(FVector4f(X0, LineTop + GlyphY + Drop, 0.0f, 1.0f), FVector2f(Entry.StartU * Texel.X, V), Color, HitProxy);
+						const int32 R = Batch->AddVertexf(FVector4f(X1, LineTop + GlyphY + Drop, 0.0f, 1.0f), FVector2f((Entry.StartU + Entry.USize) * Texel.X, V), Color, HitProxy);
+						if (Band > 0)
+						{
+							Batch->AddTriangle(Above[0], Above[1], R, Texture, SE_BLEND_TranslucentAlphaOnly);
+							Batch->AddTriangle(Above[0], R, L, Texture, SE_BLEND_TranslucentAlphaOnly);
+						}
+						Above[0] = L;
+						Above[1] = R;
+					}
+				}
+			}
+			PenX += Entry.XAdvance;
+		}
+	};
+
+	// the first capital sets where the face's colours start and end, so a Q's tail does not shift them
+	float CapTop = 0.0f, CapHeight = 1.0f;
+	{
+		FCharacterList& Characters = FontCache->GetCharacterList(FontInfo, C->GetDPIScale());
+		const FCharacterEntry First = Characters.GetCharacter(InText[0], FontInfo.FontFallback);
+		if (!First.Valid)
+		{
+			return;
+		}
+		CapTop = -(float)First.VerticalOffset + ((float)First.GlobalDescender + Characters.GetMaxHeight()) / First.BitmapRenderScale;
+		CapHeight = FMath::Max(1.0f, First.VSize * First.BitmapRenderScale);
+	}
+
+	// the splash screen's proportions (Tools/realistic_models/splashscreen.py)
+	const float Px = Size * UIScale;
+	const int32 Border = FMath::Max(1, FMath::RoundToInt(Px * 0.055f));
+	const int32 Depth = FMath::Max(1, FMath::RoundToInt(Px * 0.085f));
+	const float Lit = FMath::Max(1.0f, FMath::RoundToFloat(Px / 60.0f));
+	for (int32 i = 3; i >= 1; --i)
+	{
+		Pass(Border + i * FMath::Max(1, Border / 2), Depth * 1.5f, 1, [](float) { return FLinearColor(0.0f, 0.004f, 0.013f, 0.16f); });
+	}
+	const FLinearColor Edge(FColor(3, 24, 56));
+	for (int32 i = Depth; i >= 0; --i)
+	{
+		Pass(Border, (float)i, 1, [&Edge](float) { return Edge; });
+	}
+	Pass(0, 0.0f, 1, [](float) { return FLinearColor::White; });
+	Pass(0, Lit, 10, [&](float GlyphY)
+	{
+		const float T = FMath::Clamp(((GlyphY - CapTop) / CapHeight - 0.3f) / 0.7f, 0.0f, 1.0f);
+		const auto Mix = [T](uint8 A, uint8 B) { return (uint8)FMath::RoundToInt(FMath::Lerp((float)A, (float)B, T)); };
+		return FLinearColor(FColor(Mix(Top.R, Bottom.R), Mix(Top.G, Bottom.G), Mix(Top.B, Bottom.B)));
+	});
 }
 
 void ATDHUD::Button(const FBox2D& Rect, const FString& Label, EButton Id, int32 Param, const FLinearColor& Base, bool bEnabled, bool bHighlighted, float TextSize, float Radius)

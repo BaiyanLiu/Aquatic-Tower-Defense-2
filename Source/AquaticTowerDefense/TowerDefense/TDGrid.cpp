@@ -31,6 +31,8 @@ namespace
 	constexpr float RangeLineWidth = 5.0f;		// uu (the user found a 15 uu border too thick)
 	constexpr float RangeMargin = 24.0f;		// the ring's square reaches this far past the border, for its soft edge
 	constexpr float RingZ = 7.0f;
+	constexpr float FrameHalf = 53.0f;			// the selected tile's frame, just outside the tower's stone base
+	constexpr float FrameZ = 8.0f;
 	constexpr float TintZ = 1.2f;
 	const TCHAR* const RangeMaterialPath = TEXT("/Game/AquaticTowerDefense/M_ATD_Range.M_ATD_Range");
 	const TCHAR* const RingMaterialPath = TEXT("/Game/AquaticTowerDefense/M_ATD_RangeRing.M_ATD_RangeRing");
@@ -1212,22 +1214,19 @@ void ATDGrid::BuildBoardVisuals()
 	// selected tower's tile: walls have no range ring, so this frame is what shows the selection
 	SelectionMarker = TD::AddPivot(this, Root, FVector::ZeroVector);
 	{
-		const FLinearColor Edge(0.45f, 1.0f, 1.0f);
-		const float Half = TD::TileSize * 0.5f - 3.0f;
-		for (int32 i = 0; i < 4; ++i)
-		{
-			const bool bAlongY = i < 2;
-			const float Side = (i % 2) ? -Half : Half;
-			const FVector Pos = bAlongY ? FVector(Side, 0, 5) : FVector(0, Side, 5);
-			const FVector Size = bAlongY ? FVector(9, TD::TileSize - 2.0f, 12) : FVector(TD::TileSize - 2.0f, 9, 12);
-			UStaticMeshComponent* Bar = TD::AddShape(this, SelectionMarker, ETDShape::Cube, Pos, Size, Edge * 1.6f);
-			Bar->SetCastShadow(false);
-		}
-		UStaticMeshComponent* Fill = TD::AddShape(this, SelectionMarker, ETDShape::Plane, FVector(0, 0, 2.0f), FVector(TD::TileSize - 8.0f, TD::TileSize - 8.0f, 1.0f), Edge);
-		SelectionFillMat = UMaterialInstanceDynamic::Create(RangeMaterial(), this);
-		SelectionFillMat->SetVectorParameterValue(TEXT("Color"), Edge);
-		Fill->SetMaterial(0, SelectionFillMat);
-		Fill->SetCastShadow(false);
+		// a silver frame with rounded corners and a soft glow, to go with the pointer above
+		UStaticMeshComponent* Frame = TD::AddShape(this, SelectionMarker, ETDShape::Plane, FVector(0, 0, FrameZ),
+			FVector(2.0f * (FrameHalf + RangeMargin), 2.0f * (FrameHalf + RangeMargin), 100.0f), FLinearColor::White);
+		Frame->SetCastShadow(false);
+		Frame->SetTranslucentSortPriority(2);	// over the range circle
+		SelectionFrameMat = UMaterialInstanceDynamic::Create(LoadObject<UMaterialInterface>(nullptr, RingMaterialPath), this);
+		SelectionFrameMat->SetVectorParameterValue(TEXT("Color"), FLinearColor(0.7f, 0.85f, 0.95f));
+		SelectionFrameMat->SetScalarParameterValue(TEXT("Extent"), FrameHalf + RangeMargin);
+		SelectionFrameMat->SetScalarParameterValue(TEXT("Radius"), FrameHalf);
+		SelectionFrameMat->SetScalarParameterValue(TEXT("Corner"), 14.0f);
+		SelectionFrameMat->SetScalarParameterValue(TEXT("LineWidth"), 3.5f);
+		SelectionFrameMat->SetScalarParameterValue(TEXT("Fill"), 0.03f);
+		Frame->SetMaterial(0, SelectionFrameMat);
 
 		// a floating pointer above the tower, visible even when walls hide the tile: a smooth silver drop, a ball
 		// that runs into a cone down to its tip
@@ -1483,7 +1482,8 @@ void ATDGrid::Tick(float DeltaTime)
 
 	if (SelectionMarker && TD::InBounds(SelectedCell))
 	{
-		SelectionFillMat->SetScalarParameterValue(TEXT("Opacity"), 0.35f + 0.2f * Pulse);
+		SelectionFrameMat->SetScalarParameterValue(TEXT("Glow"), 0.34f + 0.16f * Pulse);
+		SelectionFrameMat->SetScalarParameterValue(TEXT("Whiten"), 0.15f + 0.25f * Pulse);
 		// the height only changes with the tower's model (a new form), never with its animation
 		SelectionPointerHeight = FMath::FInterpTo(SelectionPointerHeight, GetPointerHeight(), MarkerDelta, 6.0f);
 		SelectionPointer->SetRelativeLocation(FVector(0, 0, SelectionPointerHeight + PointerBob * Pulse));

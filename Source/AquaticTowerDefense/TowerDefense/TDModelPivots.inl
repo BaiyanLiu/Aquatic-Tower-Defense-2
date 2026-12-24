@@ -814,8 +814,8 @@ static const FTDModelPivot ThresherJoints[] =
 	{ TEXT("Anim"), 0, { 0.f, 0.f, 16.f }, { 0.f, 0.f, 0.f, 1.f } },
 	{ TEXT("Muzzle"), 1, { 40.f, 0.f, 8.f }, { 0.f, 0.f, 0.f, 1.f } },
 	{ TEXT("Blade"), 1, { 32.f, 0.f, 10.f }, { 0.f, 0.f, 0.f, 1.f } },
-	{ TEXT("Tentacle"), 1, { 15.182f, -10.395f, 10.956f }, { 0.f, 0.f, 0.f, 1.f } },
-	{ TEXT("Tentacle"), 1, { 15.187f, 10.389f, 10.955f }, { 0.f, 0.f, 0.f, 1.f } },
+	{ TEXT("Tentacle"), 1, { 15.186f, -10.395f, 10.956f }, { 0.f, 0.f, 0.f, 1.f } },
+	{ TEXT("Tentacle"), 1, { 15.195f, 10.389f, 10.955f }, { 0.f, 0.f, 0.f, 1.f } },
 	{ TEXT("Tail"), 1, { -39.873f, 0.001f, 20.387f }, { 0.f, 0.f, 0.f, 1.f } },
 };
 
@@ -825,8 +825,8 @@ static const FTDModelPivot ThresherCycloneJoints[] =
 	{ TEXT("Anim"), 0, { 0.f, 0.f, 16.f }, { 0.f, 0.f, 0.f, 1.f } },
 	{ TEXT("Muzzle"), 1, { 40.f, 0.f, 8.f }, { 0.f, 0.f, 0.f, 1.f } },
 	{ TEXT("Blade"), 1, { 32.f, 0.f, 10.f }, { 0.f, 0.f, 0.f, 1.f } },
-	{ TEXT("Tentacle"), 1, { 15.182f, -10.395f, 10.956f }, { 0.f, 0.f, 0.f, 1.f } },
-	{ TEXT("Tentacle"), 1, { 15.187f, 10.389f, 10.955f }, { 0.f, 0.f, 0.f, 1.f } },
+	{ TEXT("Tentacle"), 1, { 15.186f, -10.395f, 10.956f }, { 0.f, 0.f, 0.f, 1.f } },
+	{ TEXT("Tentacle"), 1, { 15.195f, 10.389f, 10.955f }, { 0.f, 0.f, 0.f, 1.f } },
 	{ TEXT("Tail"), 1, { -39.873f, 0.001f, 20.387f }, { 0.f, 0.f, 0.f, 1.f } },
 };
 
@@ -836,8 +836,8 @@ static const FTDModelPivot ThresherFrenzyJoints[] =
 	{ TEXT("Anim"), 0, { 0.f, 0.f, 16.f }, { 0.f, 0.f, 0.f, 1.f } },
 	{ TEXT("Muzzle"), 1, { 40.f, 0.f, 8.f }, { 0.f, 0.f, 0.f, 1.f } },
 	{ TEXT("Blade"), 1, { 32.f, 0.f, 10.f }, { 0.f, 0.f, 0.f, 1.f } },
-	{ TEXT("Tentacle"), 1, { 15.182f, -10.395f, 10.956f }, { 0.f, 0.f, 0.f, 1.f } },
-	{ TEXT("Tentacle"), 1, { 15.187f, 10.389f, 10.955f }, { 0.f, 0.f, 0.f, 1.f } },
+	{ TEXT("Tentacle"), 1, { 15.186f, -10.395f, 10.956f }, { 0.f, 0.f, 0.f, 1.f } },
+	{ TEXT("Tentacle"), 1, { 15.195f, 10.389f, 10.955f }, { 0.f, 0.f, 0.f, 1.f } },
 	{ TEXT("Tail"), 1, { -39.873f, 0.001f, 20.387f }, { 0.f, 0.f, 0.f, 1.f } },
 };
 
@@ -847,8 +847,8 @@ static const FTDModelPivot ThresherHemorrhageJoints[] =
 	{ TEXT("Anim"), 0, { 0.f, 0.f, 16.f }, { 0.f, 0.f, 0.f, 1.f } },
 	{ TEXT("Muzzle"), 1, { 40.f, 0.f, 8.f }, { 0.f, 0.f, 0.f, 1.f } },
 	{ TEXT("Blade"), 1, { 32.f, 0.f, 10.f }, { 0.f, 0.f, 0.f, 1.f } },
-	{ TEXT("Tentacle"), 1, { 15.182f, -10.395f, 10.956f }, { 0.f, 0.f, 0.f, 1.f } },
-	{ TEXT("Tentacle"), 1, { 15.187f, 10.389f, 10.955f }, { 0.f, 0.f, 0.f, 1.f } },
+	{ TEXT("Tentacle"), 1, { 15.186f, -10.395f, 10.956f }, { 0.f, 0.f, 0.f, 1.f } },
+	{ TEXT("Tentacle"), 1, { 15.195f, 10.389f, 10.955f }, { 0.f, 0.f, 0.f, 1.f } },
 	{ TEXT("Tail"), 1, { -39.873f, 0.001f, 20.387f }, { 0.f, 0.f, 0.f, 1.f } },
 };
 
@@ -858,8 +858,8 @@ static const FTDModelPivot ThresherRipperJoints[] =
 	{ TEXT("Anim"), 0, { 0.f, 0.f, 16.f }, { 0.f, 0.f, 0.f, 1.f } },
 	{ TEXT("Muzzle"), 1, { 40.f, 0.f, 8.f }, { 0.f, 0.f, 0.f, 1.f } },
 	{ TEXT("Blade"), 1, { 32.f, 0.f, 10.f }, { 0.f, 0.f, 0.f, 1.f } },
-	{ TEXT("Tentacle"), 1, { 15.182f, -10.395f, 10.956f }, { 0.f, 0.f, 0.f, 1.f } },
-	{ TEXT("Tentacle"), 1, { 15.187f, 10.389f, 10.955f }, { 0.f, 0.f, 0.f, 1.f } },
+	{ TEXT("Tentacle"), 1, { 15.186f, -10.395f, 10.956f }, { 0.f, 0.f, 0.f, 1.f } },
+	{ TEXT("Tentacle"), 1, { 15.195f, 10.389f, 10.955f }, { 0.f, 0.f, 0.f, 1.f } },
 	{ TEXT("Tail"), 1, { -39.873f, 0.001f, 20.387f }, { 0.f, 0.f, 0.f, 1.f } },
 };
 
@@ -869,8 +869,8 @@ static const FTDModelPivot ThresherSweeperJoints[] =
 	{ TEXT("Anim"), 0, { 0.f, 0.f, 16.f }, { 0.f, 0.f, 0.f, 1.f } },
 	{ TEXT("Muzzle"), 1, { 40.f, 0.f, 8.f }, { 0.f, 0.f, 0.f, 1.f } },
 	{ TEXT("Blade"), 1, { 32.f, 0.f, 10.f }, { 0.f, 0.f, 0.f, 1.f } },
-	{ TEXT("Tentacle"), 1, { 15.182f, -10.395f, 10.956f }, { 0.f, 0.f, 0.f, 1.f } },
-	{ TEXT("Tentacle"), 1, { 15.187f, 10.389f, 10.955f }, { 0.f, 0.f, 0.f, 1.f } },
+	{ TEXT("Tentacle"), 1, { 15.186f, -10.395f, 10.956f }, { 0.f, 0.f, 0.f, 1.f } },
+	{ TEXT("Tentacle"), 1, { 15.195f, 10.389f, 10.955f }, { 0.f, 0.f, 0.f, 1.f } },
 	{ TEXT("Tail"), 1, { -39.873f, 0.001f, 20.387f }, { 0.f, 0.f, 0.f, 1.f } },
 };
 
@@ -880,8 +880,8 @@ static const FTDModelPivot ThresherTailWhipJoints[] =
 	{ TEXT("Anim"), 0, { 0.f, 0.f, 16.f }, { 0.f, 0.f, 0.f, 1.f } },
 	{ TEXT("Muzzle"), 1, { 40.f, 0.f, 8.f }, { 0.f, 0.f, 0.f, 1.f } },
 	{ TEXT("Blade"), 1, { 32.f, 0.f, 10.f }, { 0.f, 0.f, 0.f, 1.f } },
-	{ TEXT("Tentacle"), 1, { 15.182f, -10.395f, 10.956f }, { 0.f, 0.f, 0.f, 1.f } },
-	{ TEXT("Tentacle"), 1, { 15.187f, 10.389f, 10.955f }, { 0.f, 0.f, 0.f, 1.f } },
+	{ TEXT("Tentacle"), 1, { 15.186f, -10.395f, 10.956f }, { 0.f, 0.f, 0.f, 1.f } },
+	{ TEXT("Tentacle"), 1, { 15.195f, 10.389f, 10.955f }, { 0.f, 0.f, 0.f, 1.f } },
 	{ TEXT("Tail"), 1, { -39.873f, 0.001f, 20.387f }, { 0.f, 0.f, 0.f, 1.f } },
 };
 

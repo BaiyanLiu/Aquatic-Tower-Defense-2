@@ -1,9 +1,11 @@
-# Aquatic Tower Defense - creates /Game/AquaticTowerDefense/M_ATD_RangeRing, the range circle drawn on one flat square per range.
+# Aquatic Tower Defense - creates /Game/AquaticTowerDefense/M_ATD_RangeRing, the range circle and the frame around the selected tower's
+# base, each drawn on one flat square.
 # Run once from the editor (Python plugin): UnrealEditor-Cmd.exe <project>.uproject -run=pythonscript -script="<this file>" -AllowCommandletRendering -RenderOffscreen
 #
 # Unlit, translucent. A crisp border at Radius with a soft dark edge around it (so it reads on bright sand and dark water alike) and a glow
 # that fades inwards. Everything is in unreal units and smoothed by its size on screen, so the border stays clean at every zoom.
-# ATDGrid::GetIndicator makes an instance per range and ATDGrid::Tick drives it.
+# Corner rounds the shape: a Corner smaller than Radius makes a square with rounded corners, anything else the circle.
+# ATDGrid makes an instance per range and one for the frame, and ATDGrid::Tick drives them.
 
 import unreal
 
@@ -13,9 +15,10 @@ MEL = unreal.MaterialEditingLibrary
 
 RING_HLSL = r'''
 float2 p = (UV - 0.5) * 2.0 * Extent;
-float r = length(p);
-float d = r - Radius;
-float px = max(fwidth(r), 0.001);                              // uu per pixel across the border
+float corner = min(Corner, Radius);
+float2 q = abs(p) - (Radius - corner);
+float d = length(max(q, 0.0)) + min(max(q.x, q.y), 0.0) - corner;
+float px = max(fwidth(d), 0.001);                              // uu per pixel across the border
 
 // the border: LineWidth wide, but never thinner than about two pixels
 float hw = max(LineWidth * 0.5, px);
@@ -49,7 +52,8 @@ def main():
     color.set_editor_property('default_value', unreal.LinearColor(1, 0.7, 0.1, 1))
     sources = [('UV', MEL.create_material_expression(mat, unreal.MaterialExpressionTextureCoordinate, -700, -350)), ('Color', color)]
     for i, (name, value) in enumerate((('Extent', 330.0), ('Radius', 300.0), ('LineWidth', 5.0), ('Strength', 1.0), ('Fill', 0.04),
-                                       ('Glow', 0.25), ('Whiten', 0.2))):
+                                       ('Glow', 0.25), ('Whiten', 0.2),
+                                       ('Corner', 100000.0))):
         e = MEL.create_material_expression(mat, unreal.MaterialExpressionScalarParameter, -700, 100 * i)
         e.set_editor_property('parameter_name', name)
         e.set_editor_property('default_value', value)

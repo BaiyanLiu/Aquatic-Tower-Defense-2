@@ -205,12 +205,12 @@ protected:
 	UPROPERTY()
 	TObjectPtr<UStaticMeshComponent> Highlight;
 
-	/** Selected tile: a pulsing translucent fill and four bright edge bars */
+	/** Selected tile: a silver frame with a softly pulsing glow */
 	UPROPERTY()
 	TObjectPtr<USceneComponent> SelectionMarker;
 
 	UPROPERTY()
-	TObjectPtr<UMaterialInstanceDynamic> SelectionFillMat;
+	TObjectPtr<UMaterialInstanceDynamic> SelectionFrameMat;
 
 	UPROPERTY()
 	TObjectPtr<USceneComponent> SelectionPointer;

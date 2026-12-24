@@ -346,7 +346,7 @@ void ATDHUD::DrawMenu(ATDGameMode* GameMode)
 		}
 		Y += 112.0f * S;
 
-		// a two-line wordmark: "AQUATIC" large and bold, cut in deep water blue under a bright face with a lit top edge,
+		// a two-line wordmark in the splash screen's style and colours (Tools/realistic_models/splashscreen.py): "AQUATIC" large and bold, white to blue,
 		// "TOWER DEFENSE" spaced out beneath it; then a drifting wave flourish with bubbles at its ends, then the subtitle
 		const FString Title = TEXT("AQUATIC");
 		const FString Sub = TEXT("T O W E R   D E F E N S E");
@@ -354,18 +354,11 @@ void ATDHUD::DrawMenu(ATDGameMode* GameMode)
 		{
 			TGuardValue<bool> Bold(bBoldText, true);
 			TitleW = MeasureText(Title, 56.0f).X;
-			const float TY = Y + 24.0f * S;
-			const float Px = FMath::Max(1.0f, FMath::RoundToFloat(S));
-			Blob(FVector2D(CX, TY), FVector2D(TitleW + 90.0f * S, 80.0f * S), 0.0f, WithAlpha(AccentColor, 0.06f + 0.03f * Breath), true);
-			// a deep extruded shadow, the face, then a thin pale sheen nudged upward
-			for (int32 k = 3; k >= 1; --k)
-			{
-				Text(Title, CX, TY + k * Px, FLinearColor(0.0f, 0.06f, 0.14f, 0.9f), 56.0f, true, true);
-			}
-			Text(Title, CX, TY, AccentColor, 56.0f, true, true);
-			Text(Title, CX, TY - Px, FLinearColor(0.85f, 0.97f, 1.0f, 0.22f + 0.1f * Breath), 56.0f, true, true);
+			// light in the water behind the letters, so that their dark border shows
+			Blob(FVector2D(CX, Y + 36.0f * S), FVector2D(TitleW + 210.0f * S, 170.0f * S), 0.0f, FLinearColor(0.02f, 0.30f, 0.62f, 0.62f + 0.06f * Breath), true);
+			TitleText(Title, CX, Y + 24.0f * S, FColor(246, 255, 255), FColor(52, 190, 244), 56.0f);
 		}
-		Text(Sub, CX, Y + 62.0f * S, FLinearColor(0.85f, 0.95f, 1.0f, 0.92f), 19.0f, true, true);
+		TitleText(Sub, CX, Y + 62.0f * S, FColor(255, 255, 255), FColor(170, 226, 240), 19.0f);
 		Y += 40.0f * S;
 		{
 			const float Half = FMath::Min(TitleW * 0.6f, 170.0f * S);
