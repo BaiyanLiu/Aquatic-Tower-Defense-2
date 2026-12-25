@@ -863,6 +863,12 @@ void FTDUITest::BuildScript()
 	Check(TEXT("slot picker Back returns to the main menu"), [G]() { return G()->GetMenu() == ETDMenu::Main; });
 	Do(TEXT("click New game"), [Click]() { Click(EB::MenuNewGame, 0); });
 	Check(TEXT("new game opens the setup screen"), [G]() { return G()->GetMenu() == ETDMenu::Setup; });
+	Do(TEXT("setup: hover the dock slot under the menu"), [Hover]() { Hover(EB::Slot, 5); });
+	Check(TEXT("setup: the covered dock shows no tooltip"), [WeakPC]() { return !HUDOf(WeakPC.Get())->GetLastTipTitle().Contains(TEXT("Mantis")); });
+	Do(TEXT("setup: hover Back"), [Hover]() { Hover(EB::SetupBack, 0); });
+	Check(TEXT("setup: Back shows no tooltip"), [WeakPC]() { return HUDOf(WeakPC.Get())->GetLastTipTitle().IsEmpty(); });
+	Do(TEXT("setup: hover Start"), [Hover]() { Hover(EB::SetupStart, 0); });
+	Check(TEXT("setup: Start shows no tooltip"), [WeakPC]() { return HUDOf(WeakPC.Get())->GetLastTipTitle().IsEmpty(); });
 	Do(TEXT("setup: click Back"), [Click]() { Click(EB::SetupBack, 0); });
 	Check(TEXT("setup Back returns to the main menu"), [G]() { return G()->GetMenu() == ETDMenu::Main; });
 	Do(TEXT("click New game again"), [Click]() { Click(EB::MenuNewGame, 0); });

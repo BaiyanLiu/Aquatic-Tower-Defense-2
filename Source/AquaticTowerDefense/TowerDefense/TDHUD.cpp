@@ -2493,8 +2493,7 @@ void ATDHUD::DrawHUD()
 
 	Buttons.Reset();
 	Panels.Reset();
-	TooltipItem = FTDItem();
-	TipLines.Reset();
+	ClearTips();
 	StorageRect = FBox2D(ForceInit);
 	TopLeftRect = FBox2D(ForceInit);
 	PreviewPillBottom = 0.0f;
@@ -2547,6 +2546,11 @@ void ATDHUD::DrawHUD()
 	{
 		PendingBoon = -1;	// a later boon offer starts with nothing picked
 	}
+	// a menu covers the game screen, so the dock and panels drawn under it must not leave their tooltips behind
+	if (GameMode->IsGameOver() || GameMode->GetMenu() != ETDMenu::None)
+	{
+		ClearTips();
+	}
 	// (the setup screen opened from the game over card draws over it)
 	if (GameMode->IsGameOver() && GameMode->GetMenu() != ETDMenu::Setup)
 	{
@@ -2559,7 +2563,7 @@ void ATDHUD::DrawHUD()
 	}
 	if (GameMode->GetPendingConfirm() != ETDConfirm::None)
 	{
-		TipLines.Reset();	// nothing under the question shows a tooltip
+		ClearTips();	// nothing under the question shows a tooltip
 		DrawConfirm(GameMode);
 	}
 
@@ -3197,6 +3201,12 @@ void ATDHUD::SetTip(const TArray<TPair<FString, FLinearColor>>& Lines, bool bCol
 {
 	TipLines = Lines;
 	bTipColorize = bColorizeEffects;
+}
+
+void ATDHUD::ClearTips()
+{
+	TooltipItem = FTDItem();
+	TipLines.Reset();
 }
 
 void ATDHUD::DrawTooltip()

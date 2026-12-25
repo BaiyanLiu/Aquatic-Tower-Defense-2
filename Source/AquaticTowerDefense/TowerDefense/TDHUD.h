@@ -218,6 +218,8 @@ protected:
 
 	/** Generic tooltip shown at the mouse this frame (first line is the title) */
 	void SetTip(const TArray<TPair<FString, FLinearColor>>& Lines, bool bColorizeEffects = false);
+	/** Forgets the tooltip set so far this frame, for when something is about to cover what set it */
+	void ClearTips();
 
 	/** The current tip's description rows (after the title) color their effect words in their stat colors */
 	bool bTipColorize = false;
