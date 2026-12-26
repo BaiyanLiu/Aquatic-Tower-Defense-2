@@ -1232,6 +1232,11 @@ bool ATDHUD::FindButton(EButton Id, int32 Param, FVector2D& OutCenter) const
 	return false;
 }
 
+bool ATDHUD::IsButtonHovered(EButton Id, int32 Param) const
+{
+	return Buttons.ContainsByPredicate([Id, Param](const FButton& Btn) { return Btn.Id == Id && Btn.Param == Param && Btn.bHovered; });
+}
+
 bool ATDHUD::HandleRightClick(const FVector2D& ScreenPos)
 {
 	ATDPlayerController* PC = Cast<ATDPlayerController>(PlayerOwner);
@@ -2310,7 +2315,7 @@ void ATDHUD::Button(const FBox2D& Rect, const FString& Label, EButton Id, int32 
 	const FLinearColor LabelColor = !bEnabled ? DisabledText : (IsLightFill(Base) ? DarkText : FLinearColor::White);
 	Text(Label, Center.X, Center.Y, LabelColor, FitSize(Label, TextSize, Rect.GetSize().X - 14.0f * S), true, true);
 
-	Buttons.Add({ Rect, Id, Param, bEnabled });
+	Buttons.Add({ Rect, Id, Param, bEnabled, bHovered });
 }
 
 float ATDHUD::PearlAmount(const FString& Amount, float X, float Y, float Size, bool bDraw, const FLinearColor& Color)
@@ -2473,7 +2478,7 @@ void ATDHUD::ItemTile(const FBox2D& Rect, const FTDItem* Item, EButton Id, int32
 		RoundFill(FBox2D(FVector2D(C.X - B * 0.3f, C.Y - B * 0.02f), FVector2D(C.X + B * 0.3f, Badge.Max.Y - B * 0.16f)), PearlColor, B * 0.08f);
 	}
 
-	Buttons.Add({ Rect, Id, Param, true });
+	Buttons.Add({ Rect, Id, Param, true, bHovered });
 
 	if (bHovered)
 	{
@@ -2493,7 +2498,8 @@ void ATDHUD::DrawHUD()
 
 	Buttons.Reset();
 	Panels.Reset();
-	ClearTips();
+	TooltipItem = FTDItem();
+	TipLines.Reset();
 	StorageRect = FBox2D(ForceInit);
 	TopLeftRect = FBox2D(ForceInit);
 	PreviewPillBottom = 0.0f;
@@ -2527,6 +2533,16 @@ void ATDHUD::DrawHUD()
 	TooltipContext = PC->GetSelectedTower() ? PC->GetSelectedTower()->GetTowerType() : ETDTowerType::Count;
 	TooltipTower = PC->GetSelectedTower();
 
+	// only the topmost layer sees the cursor: nothing under a menu, the game over card or a question lights up or shows a tooltip
+	const FVector2D NoCursor(-1, -1);
+	const FVector2D RealMousePos = MousePos;
+	const bool bConfirm = GameMode->GetPendingConfirm() != ETDConfirm::None;
+	const bool bMenu = GameMode->IsGameOver() || GameMode->GetMenu() != ETDMenu::None;
+	if (bMenu || bConfirm)
+	{
+		MousePos = NoCursor;
+	}
+
 	DrawAmbient();
 	DrawWorldOverlays(GameMode);
 	DrawTopBar(GameMode, PC);
@@ -2546,11 +2562,7 @@ void ATDHUD::DrawHUD()
 	{
 		PendingBoon = -1;	// a later boon offer starts with nothing picked
 	}
-	// a menu covers the game screen, so the dock and panels drawn under it must not leave their tooltips behind
-	if (GameMode->IsGameOver() || GameMode->GetMenu() != ETDMenu::None)
-	{
-		ClearTips();
-	}
+	MousePos = bConfirm ? NoCursor : RealMousePos;
 	// (the setup screen opened from the game over card draws over it)
 	if (GameMode->IsGameOver() && GameMode->GetMenu() != ETDMenu::Setup)
 	{
@@ -2561,9 +2573,9 @@ void ATDHUD::DrawHUD()
 	{
 		DrawMenu(GameMode);
 	}
-	if (GameMode->GetPendingConfirm() != ETDConfirm::None)
+	MousePos = RealMousePos;
+	if (bConfirm)
 	{
-		ClearTips();	// nothing under the question shows a tooltip
 		DrawConfirm(GameMode);
 	}
 
@@ -3201,12 +3213,6 @@ void ATDHUD::SetTip(const TArray<TPair<FString, FLinearColor>>& Lines, bool bCol
 {
 	TipLines = Lines;
 	bTipColorize = bColorizeEffects;
-}
-
-void ATDHUD::ClearTips()
-{
-	TooltipItem = FTDItem();
-	TipLines.Reset();
 }
 
 void ATDHUD::DrawTooltip()

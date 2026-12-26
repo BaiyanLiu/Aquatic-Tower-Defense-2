@@ -122,6 +122,9 @@ public:
 	/** For the UI test: centre of a button drawn last frame */
 	bool FindButton(EButton Id, int32 Param, FVector2D& OutCenter) const;
 
+	/** For the UI test: whether a button was drawn with its hover look last frame */
+	bool IsButtonHovered(EButton Id, int32 Param) const;
+
 	/** For the UI test: title of the tooltip shown last frame (empty if none) */
 	const FString& GetLastTipTitle() const { return LastTipTitle; }
 
@@ -133,6 +136,7 @@ protected:
 		EButton Id;
 		int32 Param;
 		bool bEnabled;
+		bool bHovered = false;	// drawn lit up under the cursor (for the UI test)
 	};
 
 	struct FToast
@@ -218,8 +222,6 @@ protected:
 
 	/** Generic tooltip shown at the mouse this frame (first line is the title) */
 	void SetTip(const TArray<TPair<FString, FLinearColor>>& Lines, bool bColorizeEffects = false);
-	/** Forgets the tooltip set so far this frame, for when something is about to cover what set it */
-	void ClearTips();
 
 	/** The current tip's description rows (after the title) color their effect words in their stat colors */
 	bool bTipColorize = false;

@@ -865,7 +865,9 @@ void FTDUITest::BuildScript()
 	Check(TEXT("new game opens the setup screen"), [G]() { return G()->GetMenu() == ETDMenu::Setup; });
 	Do(TEXT("setup: hover the dock slot under the menu"), [Hover]() { Hover(EB::Slot, 5); });
 	Check(TEXT("setup: the covered dock shows no tooltip"), [WeakPC]() { return !HUDOf(WeakPC.Get())->GetLastTipTitle().Contains(TEXT("Mantis")); });
+	Check(TEXT("setup: the covered dock slot doesn't light up"), [WeakPC]() { return !HUDOf(WeakPC.Get())->IsButtonHovered(EB::Slot, 5); });
 	Do(TEXT("setup: hover Back"), [Hover]() { Hover(EB::SetupBack, 0); });
+	Check(TEXT("setup: Back lights up"), [WeakPC]() { return HUDOf(WeakPC.Get())->IsButtonHovered(EB::SetupBack, 0); });
 	Check(TEXT("setup: Back shows no tooltip"), [WeakPC]() { return HUDOf(WeakPC.Get())->GetLastTipTitle().IsEmpty(); });
 	Do(TEXT("setup: hover Start"), [Hover]() { Hover(EB::SetupStart, 0); });
 	Check(TEXT("setup: Start shows no tooltip"), [WeakPC]() { return HUDOf(WeakPC.Get())->GetLastTipTitle().IsEmpty(); });
@@ -888,6 +890,7 @@ void FTDUITest::BuildScript()
 	// ---------------- dock, click placing and placement rules ----------------
 	Do(TEXT("add test pearls"), [G]() { G()->DebugAddPearls(2000); });
 	Do(TEXT("hover dock slot 5"), [Hover]() { Hover(EB::Slot, 5); });
+	Check(TEXT("dock slot lights up with no menu open"), [WeakPC]() { return HUDOf(WeakPC.Get())->IsButtonHovered(EB::Slot, 5); });
 	Check(TEXT("dock tooltip shows Mantis Shrimp"), [WeakPC]() { return HUDOf(WeakPC.Get())->GetLastTipTitle().Contains(TEXT("Mantis")); });
 	Do(TEXT("hover the first next-wave group"), [Hover]() { Hover(EB::PreviewEntry, 0); });
 	Check(TEXT("next-wave tooltip names the creature and count"), [WeakPC]() { return HUDOf(WeakPC.Get())->GetLastTipTitle().Contains(TEXT("  x")); });
@@ -1320,6 +1323,10 @@ void FTDUITest::BuildScript()
 	Do(TEXT("open the slot picker"), [G]() { G()->OpenSlotPicker(); });
 	Do(TEXT("click Delete on slot 2"), [Click]() { Click(EB::SlotDelete, 1); });
 	Check(TEXT("delete asks first"), [G]() { return G()->GetPendingConfirm() == ETDConfirm::DeleteSlot; });
+	Do(TEXT("hover the picker's Back under the question"), [Hover]() { Hover(EB::SlotBack, 0); });
+	Check(TEXT("a menu button under a question doesn't light up"), [WeakPC]() { return !HUDOf(WeakPC.Get())->IsButtonHovered(EB::SlotBack, 0); });
+	Do(TEXT("hover Cancel"), [Hover]() { Hover(EB::ConfirmNo, 0); });
+	Check(TEXT("the question's own button lights up"), [WeakPC]() { return HUDOf(WeakPC.Get())->IsButtonHovered(EB::ConfirmNo, 0); });
 	Do(TEXT("click Cancel"), [Click]() { Click(EB::ConfirmNo, 0); });
 	Check(TEXT("Cancel keeps the slot"), [G]() { return G()->GetPendingConfirm() == ETDConfirm::None && G()->GetSlotInfo(1).bUsed; });
 	Do(TEXT("click Delete again"), [Click]() { Click(EB::SlotDelete, 1); });
